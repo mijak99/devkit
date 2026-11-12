@@ -26,7 +26,8 @@ Change the flow plugin in mijak99/ai-skills so it calls devkit when the reposito
 - [ ] #3 flow README conventions and the ai-skills CLAUDE.md traceability rule describe trailers and the backend choice
 - [ ] #4 flow on a Backlog.md-only repository works as before
 - [ ] #5 flow:spec recommends capability codes of 3-5 letters: a short word or standard abbreviation (STORE, LINK, AGENT)
-- [ ] #6 plugin.json version bumped
+- [ ] #6 flow:spec uses statuses approved and future; removed and superseded requirements are deleted, not tombstoned; drafts stay on branches
+- [ ] #7 plugin.json version bumped
 <!-- AC:END -->
 
 ## Implementation Notes

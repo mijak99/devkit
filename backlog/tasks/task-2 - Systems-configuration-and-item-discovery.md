@@ -24,11 +24,12 @@ Read devkit.toml, resolve systems by path (deepest wins), and discover each syst
 - [ ] #2 An undeclared folder with a backlog/ is ignored (SYS-001)
 - [ ] #3 Unqualified and `system:ID` references resolve as in the SYS-004 scenario
 - [ ] #4 Backlog.md decisions/ files are not loaded as items (STORE-005)
+- [ ] #5 Requirement status is parsed as approved or future (STORE-006)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: SYS-001..004, STORE-005
+Triage: feat; spec written. Spec: SYS-001..004, STORE-005..006
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

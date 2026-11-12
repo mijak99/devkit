@@ -21,7 +21,7 @@ next for tickets, ADRs and requirement codes, counting worktrees and archived it
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 next counts IDs in other worktrees and archived items (IDS-001)
+- [ ] #1 next counts IDs in other worktrees, archived items and requirements deleted from specs in git history (IDS-001, IDS-002)
 - [ ] #2 An archived highest ID is not handed out again (IDS-002)
 - [ ] #3 The IDS-003 collision scenario passes end to end
 - [ ] #4 renumber writes the old and new ID into the ticket notes and leaves commits untouched (IDS-004)
