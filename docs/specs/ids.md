@@ -18,12 +18,12 @@ Gaps in the numbering SHALL NOT be filled.
 
 ### IDS-003: Renumber
 Status: approved
-`renumber <ref>` SHALL give the named item the ID `next` returns and rewrite every reference to it, in every system, in one operation. With two items sharing the ID, the file to renumber SHALL be given explicitly.
+`renumber <ref>` SHALL give the named ticket, requirement or ADR the ID `next` returns and rewrite every reference to it, in every system, in one operation. A reference is an entry in a ticket's `dependencies`, `parent_task_id` or `relations:`, a header line naming a relation, an ADR's `Status: Superseded by`, or a mention in a test file. With two items sharing the ID, the file to renumber SHALL be given explicitly; the references to the shared ID cannot be told apart, so they SHALL be left unchanged and listed with file and line, except in the files named with `--rewrite`.
 
 #### Scenario: Collision after merge
 - GIVEN two branches each created a ticket with the same ID, and both are merged
-- WHEN `renumber` runs on that ID, naming one of the two files
-- THEN that ticket gets the highest ID plus one, references to it are rewritten, and the other ticket and its references are unchanged
+- WHEN `renumber` runs naming one of the two files, with `--rewrite` naming the files that refer to that ticket
+- THEN that ticket gets the highest ID plus one, the references in the named files are rewritten, the other references are listed, and the other ticket is unchanged
 
 ### IDS-004: Commit history untouched
 Status: approved

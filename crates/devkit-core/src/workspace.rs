@@ -428,6 +428,95 @@ impl Workspace {
         })
     }
 
+    /// Applies `changes` as one operation: either every file ends up as
+    /// asked, or every file is left as it was. Each change's `expected` is
+    /// the content read before planning (`None`: the file must not exist).
+    pub fn write_all(&self, changes: &[Change]) -> crate::Result<()> {
+        self.write_all_failing_at(changes, None)
+    }
+
+    /// `write_all`, failing just before change `fail_at` is swapped in; for
+    /// tests of the undo path.
+    #[doc(hidden)]
+    pub fn write_all_failing_at(
+        &self,
+        changes: &[Change],
+        fail_at: Option<usize>,
+    ) -> crate::Result<()> {
+        let abs = |p: &Path| self.root.join(p);
+        let io = |p: &Path, source| crate::Error::Io {
+            path: p.to_path_buf(),
+            source,
+        };
+        for c in changes {
+            match (&c.expected, fs::read_to_string(abs(&c.path))) {
+                (Some(old), Ok(now)) if *old == now => {}
+                (None, Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
+                (None, _) => return Err(crate::Error::Exists(c.path.clone())),
+                _ => return Err(crate::Error::Changed(c.path.clone())),
+            }
+        }
+        let tmp = |p: &Path| sibling(&abs(p), "devkit-tmp");
+        let bak = |p: &Path| sibling(&abs(p), "devkit-bak");
+        let remove_temps = || {
+            for c in changes.iter().filter(|c| c.text.is_some()) {
+                let _ = fs::remove_file(tmp(&c.path));
+            }
+        };
+        for c in changes {
+            if let Some(text) = &c.text {
+                let staged = abs(&c.path)
+                    .parent()
+                    .map_or(Ok(()), fs::create_dir_all)
+                    .and_then(|_| fs::write(tmp(&c.path), text));
+                if let Err(e) = staged {
+                    remove_temps();
+                    return Err(io(&c.path, e));
+                }
+            }
+        }
+        // Per change: 1 once the original is moved aside, 2 once the new
+        // text is in place.
+        let mut stage = vec![0u8; changes.len()];
+        let mut failed = None;
+        for (n, c) in changes.iter().enumerate() {
+            let mut step = || -> std::io::Result<()> {
+                if fail_at == Some(n) {
+                    return Err(std::io::Error::other("injected failure"));
+                }
+                if c.expected.is_some() {
+                    fs::rename(abs(&c.path), bak(&c.path))?;
+                    stage[n] = 1;
+                }
+                if c.text.is_some() {
+                    fs::rename(tmp(&c.path), abs(&c.path))?;
+                    stage[n] = 2;
+                }
+                Ok(())
+            };
+            if let Err(e) = step() {
+                failed = Some(io(&c.path, e));
+                break;
+            }
+        }
+        if let Some(e) = failed {
+            for (n, c) in changes.iter().enumerate().rev() {
+                if stage[n] == 2 && c.text.is_some() {
+                    let _ = fs::remove_file(abs(&c.path));
+                }
+                if stage[n] >= 1 && c.expected.is_some() {
+                    let _ = fs::rename(bak(&c.path), abs(&c.path));
+                }
+            }
+            remove_temps();
+            return Err(e);
+        }
+        for c in changes.iter().filter(|c| c.expected.is_some()) {
+            let _ = fs::remove_file(bak(&c.path));
+        }
+        Ok(())
+    }
+
     /// Resolves the declared relations. A reference to no item is kept as
     /// `End::Missing`; `check` reports it.
     fn link(&mut self, decls: Vec<Decl>) {
@@ -766,6 +855,22 @@ impl FileRecord {
             ticket: None,
         });
     }
+}
+
+/// One file of a `Workspace::write_all` batch, relative to the root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    pub path: PathBuf,
+    /// The content read before the change; `None` for a file to create.
+    pub expected: Option<String>,
+    /// The new content; `None` deletes the file.
+    pub text: Option<String>,
+}
+
+/// `.name.ext` beside `path`.
+fn sibling(path: &Path, ext: &str) -> PathBuf {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    path.with_file_name(format!(".{name}.{ext}"))
 }
 
 /// The system owning `path`: the deepest declared path containing it.

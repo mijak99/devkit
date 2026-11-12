@@ -8,6 +8,7 @@ pub mod frontmatter;
 pub mod git;
 pub mod item;
 pub mod relations;
+pub mod renumber;
 pub mod ticket;
 pub mod workspace;
 mod yaml;

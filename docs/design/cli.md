@@ -14,6 +14,8 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `trace <ref>` | an item's relations to `--depth` ([index.md](index.md)) |
 | `matrix <from> <to>` | items of one kind against the items of another they reach |
 | `check [--since <rev>]` | findings for flow's rules; exit 1 on errors ([check.md](check.md)) |
+| `next task\|adr\|req <CODE>` | the next free ID in the current system ([ids.md](ids.md)) |
+| `renumber <ref> [--rewrite <file>]` | give an item the next ID and rewrite references to it |
 
 `<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
 

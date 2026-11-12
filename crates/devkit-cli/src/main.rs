@@ -43,6 +43,29 @@ enum Cmd {
     Matrix(graph::MatrixArgs),
     /// Check flow's rules and the references between items; exits 1 on errors.
     Check(CheckArgs),
+    /// The next free ID: `next task`, `next adr`, `next req AUTH`.
+    Next(NextArgs),
+    /// Give an item the next ID and rewrite the references to it.
+    Renumber(RenumberArgs),
+}
+
+#[derive(Args)]
+struct NextArgs {
+    /// task, adr or req.
+    kind: String,
+    /// The capability code, for `req`.
+    code: Option<String>,
+}
+
+#[derive(Args)]
+struct RenumberArgs {
+    /// `TASK-5`, `AUTH-003`, `0007`, `system:ID`, or the item's file path
+    /// when two items share the ID.
+    reference: String,
+    /// When the ID is shared, also rewrite the references in this file
+    /// (repeatable).
+    #[arg(long)]
+    rewrite: Vec<String>,
 }
 
 #[derive(Args)]
@@ -225,6 +248,8 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
         Cmd::Check(a) => return check(&ws, scope, &a),
+        Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
+        Cmd::Renumber(a) => return renumber(&ws, scope, &a),
     };
     match t.cmd {
         None => {
@@ -292,6 +317,59 @@ fn check(ws: &Workspace, scope: Option<&SystemDecl>, a: &CheckArgs) -> Result<()
     }
 }
 
+/// IDS-001
+fn next(ws: &Workspace, sys: &SystemDecl, a: &NextArgs) -> Result<(), String> {
+    let kind = match a.kind.to_lowercase().as_str() {
+        "task" | "ticket" => Kind::Ticket,
+        "adr" => Kind::Adr,
+        "req" | "requirement" => Kind::Requirement,
+        other => {
+            return Err(format!(
+                "unknown kind `{other}`; use task, adr or req <CODE>"
+            ));
+        }
+    };
+    let id = devkit_core::renumber::next_id(ws, &sys.name, kind, a.code.as_deref())?;
+    println!("{id}");
+    Ok(())
+}
+
+/// IDS-003, IDS-004
+fn renumber(ws: &Workspace, scope: Option<&SystemDecl>, a: &RenumberArgs) -> Result<(), String> {
+    let item = find(ws, scope, &a.reference, None)?;
+    let n = ws
+        .items
+        .iter()
+        .position(|i| std::ptr::eq(i, item))
+        .expect("find returns an item of the workspace");
+    let rewrite: Vec<std::path::PathBuf> = a
+        .rewrite
+        .iter()
+        .map(|p| p.replace('\\', "/").into())
+        .collect();
+    let plan = devkit_core::renumber::plan(ws, n, &rewrite)?;
+    ws.write_all(&plan.changes)
+        .map_err(|e| format!("renumbering {}: {e}; nothing written", plan.old))?;
+    let mut s = format!("Renumbered {} to {}\n", plan.old, plan.new);
+    if let Some((from, to)) = &plan.moved {
+        s += &format!("  moved {} to {}\n", slash(from), slash(to));
+    }
+    for p in &plan.updated {
+        s += &format!("  updated {}\n", slash(p));
+    }
+    if !plan.ambiguous.is_empty() {
+        s += &format!(
+            "{} is shared, so these references were left unchanged; change the ones meaning this item to {}:\n",
+            plan.old, plan.new
+        );
+        for (p, line) in &plan.ambiguous {
+            s += &format!("  {}:{line}\n", slash(p));
+        }
+    }
+    print!("{s}");
+    Ok(())
+}
+
 fn names(ws: &Workspace) -> String {
     let n: Vec<_> = ws.config.systems.iter().map(|s| s.name.as_str()).collect();
     n.join(", ")
@@ -354,9 +432,7 @@ fn find<'a>(
     }
     if kind.is_none() && found.is_empty() {
         let path = reference.trim().replace('\\', "/");
-        found.extend(ws.items.iter().filter(|i| {
-            matches!(i.kind, Kind::Design | Kind::Test | Kind::Adr) && slash(&i.path) == path
-        }));
+        found.extend(ws.items.iter().filter(|i| slash(&i.path) == path));
     }
     found.retain(|i| kind.is_none_or(|k| i.kind == k));
     match found.as_slice() {
@@ -368,7 +444,7 @@ fn find<'a>(
                 .map(|i| format!("{}:{} ({})", i.system, i.id, slash(&i.path)))
                 .collect();
             Err(format!(
-                "{reference} names several {what}s: {}; give system:ID, or renumber the duplicate",
+                "{reference} names several {what}s: {}; give system:ID or the file path, or renumber the duplicate",
                 at.join(", ")
             ))
         }

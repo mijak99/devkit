@@ -502,3 +502,34 @@ fn check_reports_and_exits_on_errors() {
     assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(json["errors"], 2);
 }
+
+// IDS-001, IDS-003: next and renumber through the binary, with a shared ID.
+#[test]
+fn next_and_renumber() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    assert_eq!(ok(d, &["next", "task"]), "TASK-2\n");
+    fs::write(
+        d.join("backlog/tasks/task-1 - Copy.md"),
+        TICKET.replace("TITLE", "copy"),
+    )
+    .unwrap();
+    ok(d, &["task", "create", "Uses copy", "--dep", "1"]);
+    let out = devkit(d, &["renumber", "TASK-1"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("give system:ID or the file path"));
+    let text = ok(
+        d,
+        &[
+            "renumber",
+            "backlog/tasks/task-1 - Copy.md",
+            "--rewrite",
+            "backlog/tasks/task-2 - Uses-copy.md",
+        ],
+    );
+    assert_eq!(
+        text,
+        "Renumbered TASK-1 to TASK-3\n  moved backlog/tasks/task-1 - Copy.md to backlog/tasks/task-3 - Copy.md\n  updated backlog/tasks/task-2 - Uses-copy.md\n"
+    );
+    assert!(ok(d, &["task", "2"]).contains("Dependencies: TASK-3"));
+    assert!(ok(d, &["task", "1"]).contains("app one"));
+}
