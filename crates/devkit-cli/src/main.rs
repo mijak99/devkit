@@ -1,3 +1,665 @@
-fn main() {
-    println!("devkit {}", env!("CARGO_PKG_VERSION"));
+//! The devkit command line: Backlog.md's ticket commands over devkit-core.
+
+use clap::{Args, Parser, Subcommand};
+use devkit_core::backlog::{now_utc, ticket_file_name};
+use devkit_core::{
+    BacklogConfig, Checklist, Item, Kind, Location, Resolution, Section, SystemDecl, TicketDoc,
+    Value, Workspace,
+};
+use serde_json::{Value as Json, json};
+use std::path::Path;
+use std::process::ExitCode;
+
+/// Version of the `--json` output; see docs/schema/v1.json.
+const SCHEMA: u32 = 1;
+const RULE: &str = "--------------------------------------------------";
+
+#[derive(Parser)]
+#[command(
+    name = "devkit",
+    bin_name = "devkit",
+    version,
+    about = "Tickets, specs and ADRs kept in the repository"
+)]
+struct Cli {
+    /// Act on this system instead of the one containing the working directory.
+    #[arg(long, global = true)]
+    system: Option<String>,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// View a ticket (`task 3`), or create, list and edit tickets.
+    Task(TaskArgs),
+}
+
+#[derive(Args)]
+#[command(args_conflicts_with_subcommands = true)]
+struct TaskArgs {
+    #[command(subcommand)]
+    cmd: Option<TaskCmd>,
+    /// Ticket to view: `3`, `TASK-3` or `system:TASK-3`.
+    id: Option<String>,
+    #[command(flatten)]
+    out: Out,
+}
+
+#[derive(Subcommand)]
+enum TaskCmd {
+    /// Create a ticket in the current system.
+    Create(CreateArgs),
+    /// List active tickets grouped by status.
+    List(ListArgs),
+    /// Change a ticket; nothing is written if any change fails.
+    Edit(EditArgs),
+    /// View a ticket.
+    View {
+        id: String,
+        #[command(flatten)]
+        out: Out,
+    },
+}
+
+#[derive(Args)]
+struct Out {
+    /// Stable plain text (the default).
+    #[arg(long)]
+    plain: bool,
+    /// JSON as described by docs/schema/v1.json.
+    #[arg(long, conflicts_with = "plain")]
+    json: bool,
+}
+
+/// Flags shared by create and edit.
+#[derive(Args)]
+struct Fields {
+    #[arg(short, long, visible_alias = "desc")]
+    description: Option<String>,
+    #[arg(short, long)]
+    status: Option<String>,
+    /// Replace the labels (comma-separated or repeated).
+    #[arg(
+        short = 'l',
+        long = "label",
+        visible_alias = "labels",
+        value_delimiter = ','
+    )]
+    labels: Option<Vec<String>>,
+    /// Replace the assignees; `-a ""` clears them.
+    #[arg(short, long, value_delimiter = ',')]
+    assignee: Option<Vec<String>>,
+    /// Set the milestone; `-m ""` clears it.
+    #[arg(short, long)]
+    milestone: Option<String>,
+    /// Replace the dependencies; `--dep ""` clears them.
+    #[arg(long = "dep", visible_alias = "depends-on", value_delimiter = ',')]
+    deps: Option<Vec<String>>,
+    #[arg(long)]
+    plan: Option<String>,
+    /// Replace the implementation notes.
+    #[arg(long)]
+    notes: Option<String>,
+    #[arg(long)]
+    final_summary: Option<String>,
+    /// Add an acceptance criterion (repeatable).
+    #[arg(long = "ac", visible_alias = "acceptance-criteria")]
+    ac: Vec<String>,
+    /// Accepted for Backlog.md compatibility; output is always plain.
+    #[arg(long, hide = true)]
+    plain: bool,
+}
+
+#[derive(Args)]
+struct CreateArgs {
+    title: String,
+    #[command(flatten)]
+    fields: Fields,
+}
+
+#[derive(Args)]
+struct EditArgs {
+    /// `3`, `TASK-3` or `system:TASK-3`.
+    id: String,
+    #[arg(short, long)]
+    title: Option<String>,
+    #[command(flatten)]
+    fields: Fields,
+    #[arg(long, value_delimiter = ',')]
+    add_label: Vec<String>,
+    #[arg(long, value_delimiter = ',')]
+    remove_label: Vec<String>,
+    /// Add to the implementation notes, keeping what is there (repeatable).
+    #[arg(long)]
+    append_notes: Vec<String>,
+    #[arg(long)]
+    check_ac: Vec<u32>,
+    #[arg(long)]
+    uncheck_ac: Vec<u32>,
+}
+
+#[derive(Args)]
+struct ListArgs {
+    /// Only these statuses (comma-separated or repeated).
+    #[arg(short, long, value_delimiter = ',')]
+    status: Vec<String>,
+    /// Only tickets with every one of these labels.
+    #[arg(
+        short = 'l',
+        long = "labels",
+        visible_alias = "label",
+        value_delimiter = ','
+    )]
+    labels: Vec<String>,
+    #[arg(short, long)]
+    milestone: Option<String>,
+    #[arg(short, long)]
+    assignee: Option<String>,
+    #[command(flatten)]
+    out: Out,
+}
+
+fn main() -> ExitCode {
+    let cli = match Cli::try_parse() {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = e.print();
+            if e.kind() == clap::error::ErrorKind::UnknownArgument {
+                eprintln!(
+                    "\nnote: devkit takes the Backlog.md flags the flow skills use; \
+                     `devkit task <command> --help` lists them. Use `backlog` for the others."
+                );
+            }
+            return ExitCode::from(e.exit_code() as u8);
+        }
+    };
+    match run(cli) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(cli: Cli) -> Result<(), String> {
+    let cwd = std::env::current_dir().map_err(|e| format!("working directory: {e}"))?;
+    let root = Workspace::find_root(&cwd)
+        .ok_or("no devkit.toml in this folder or any above it; run devkit inside a repository that has one")?;
+    let ws = Workspace::open(&root).map_err(|e| e.to_string())?;
+    let scope = match cli.system.as_deref() {
+        Some(name) => Some(
+            ws.system(name)
+                .ok_or_else(|| format!("unknown system `{name}`; systems: {}", names(&ws)))?,
+        ),
+        None => cwd
+            .strip_prefix(&ws.root)
+            .ok()
+            .and_then(|rel| ws.system_of(rel)),
+    };
+    let Cmd::Task(t) = cli.cmd;
+    match t.cmd {
+        None => {
+            let id = t.id.ok_or(
+                "give a ticket ID (`devkit task 3`) or a command: create, list, edit, view",
+            )?;
+            view(&ws, scope, &id, &t.out)
+        }
+        Some(TaskCmd::View { id, out }) => view(&ws, scope, &id, &out),
+        Some(TaskCmd::List(a)) => list(&ws, scope, &a),
+        Some(TaskCmd::Create(a)) => create(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
+        Some(TaskCmd::Edit(a)) => edit(&ws, scope, &a),
+    }
+}
+
+fn names(ws: &Workspace) -> String {
+    let n: Vec<_> = ws.config.systems.iter().map(|s| s.name.as_str()).collect();
+    n.join(", ")
+}
+
+fn no_system(ws: &Workspace) -> String {
+    format!(
+        "the working directory is in no system; pass --system or write the ID as system:ID (systems: {})",
+        names(ws)
+    )
+}
+
+fn config(ws: &Workspace, sys: &SystemDecl) -> Result<BacklogConfig, String> {
+    ws.backlog_config(sys).map_err(|e| e.to_string())
+}
+
+/// The ticket `reference` names: `system:ID` anywhere, otherwise `ID` in the
+/// scoped system, or in every system when there is none.
+fn find<'a>(
+    ws: &'a Workspace,
+    scope: Option<&SystemDecl>,
+    reference: &str,
+) -> Result<&'a Item, String> {
+    let (systems, id): (Vec<&SystemDecl>, &str) = match reference.split_once(':') {
+        Some((s, id)) => (
+            vec![ws.system(s.trim()).ok_or_else(|| {
+                format!(
+                    "unknown system `{s}` in {reference}; systems: {}",
+                    names(ws)
+                )
+            })?],
+            id,
+        ),
+        None => (
+            scope.map_or_else(|| ws.config.systems.iter().collect(), |s| vec![s]),
+            reference,
+        ),
+    };
+    let mut found = Vec::new();
+    for sys in systems {
+        let id = config(ws, sys)?.ticket_id(id);
+        match ws.resolve(&sys.name, &id) {
+            Resolution::Found(i) => found.push(i),
+            Resolution::Ambiguous(v) => found.extend(v),
+            _ => {}
+        }
+    }
+    found.retain(|i| i.kind == Kind::Ticket);
+    match found.as_slice() {
+        [one] => Ok(one),
+        [] => Err(format!("no ticket {reference}")),
+        many => {
+            let at: Vec<_> = many
+                .iter()
+                .map(|i| format!("{}:{} ({})", i.system, i.id, slash(&i.path)))
+                .collect();
+            Err(format!(
+                "{reference} names several tickets: {}; give system:ID, or renumber the duplicate",
+                at.join(", ")
+            ))
+        }
+    }
+}
+
+fn load(ws: &Workspace, item: &Item) -> Result<(String, TicketDoc), String> {
+    let src = std::fs::read_to_string(ws.root.join(&item.path))
+        .map_err(|e| format!("{}: cannot read: {e}", slash(&item.path)))?;
+    let doc = TicketDoc::parse(&src);
+    Ok((src, doc))
+}
+
+fn slash(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+// ---- reading ----
+
+fn summary(item: &Item, doc: &TicketDoc) -> Json {
+    // ponytail: a malformed field reads as missing here; `check` (TASK-6) reports it.
+    let fm = doc.frontmatter();
+    let s = |k: &str| fm.and_then(|f| f.get_str(k).ok().flatten());
+    let l = |k: &str| fm.and_then(|f| f.get_list(k).ok()).unwrap_or_default();
+    let ac = doc.body().checklist(Checklist::AcceptanceCriteria);
+    json!({
+        "system": item.system,
+        "id": item.id,
+        "title": item.title,
+        "status": s("status"),
+        "location": match item.location {
+            Location::Active => "active",
+            Location::Completed => "completed",
+            Location::Archived => "archived",
+        },
+        "path": slash(&item.path),
+        "labels": l("labels"),
+        "assignee": l("assignee"),
+        "milestone": s("milestone"),
+        "dependencies": l("dependencies"),
+        "priority": s("priority"),
+        "created_date": s("created_date"),
+        "updated_date": s("updated_date"),
+        "ac_done": ac.iter().filter(|i| i.checked).count(),
+        "ac_total": ac.len(),
+    })
+}
+
+fn detail(item: &Item, doc: &TicketDoc) -> Json {
+    let body = doc.body();
+    let items = |c| {
+        body.checklist(c)
+            .iter()
+            .map(|i| json!({"index": i.index, "checked": i.checked, "text": i.text}))
+            .collect::<Vec<_>>()
+    };
+    let mut j = summary(item, doc);
+    let m = j.as_object_mut().expect("summary is an object");
+    for (k, s) in [
+        ("description", Section::Description),
+        ("plan", Section::Plan),
+        ("notes", Section::Notes),
+        ("final_summary", Section::FinalSummary),
+    ] {
+        m.insert(k.into(), json!(body.section(s)));
+    }
+    m.insert(
+        "acceptance_criteria".into(),
+        json!(items(Checklist::AcceptanceCriteria)),
+    );
+    m.insert(
+        "definition_of_done".into(),
+        json!(items(Checklist::DefinitionOfDone)),
+    );
+    j
+}
+
+fn view(ws: &Workspace, scope: Option<&SystemDecl>, id: &str, out: &Out) -> Result<(), String> {
+    let item = find(ws, scope, id)?;
+    let (_, doc) = load(ws, item)?;
+    let t = detail(item, &doc);
+    if out.json {
+        return print_json(&json!({"schema": SCHEMA, "kind": "task", "task": t}));
+    }
+    let str_of = |k: &str| t[k].as_str().unwrap_or_default().to_string();
+    let list_of = |k: &str| {
+        let v: Vec<_> = t[k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .collect();
+        v.join(", ")
+    };
+    let mut s = format!(
+        "File: {}\n\nTask {} - {}\n{}\n\n",
+        str_of("path"),
+        str_of("id"),
+        str_of("title"),
+        RULE.replace('-', "=")
+    );
+    for (label, value) in [
+        ("System", str_of("system")),
+        ("Status", str_of("status")),
+        ("Priority", str_of("priority")),
+        ("Assignee", list_of("assignee")),
+        ("Labels", list_of("labels")),
+        ("Milestone", str_of("milestone")),
+        ("Dependencies", list_of("dependencies")),
+        ("Created", str_of("created_date")),
+        ("Updated", str_of("updated_date")),
+    ] {
+        if !value.is_empty() {
+            s += &format!("{label}: {value}\n");
+        }
+    }
+    let checklist = |k: &str| {
+        let lines: Vec<_> = t[k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|i| {
+                let mark = if i["checked"] == true { "x" } else { " " };
+                format!(
+                    "- [{mark}] #{} {}",
+                    i["index"],
+                    i["text"].as_str().unwrap_or_default()
+                )
+            })
+            .collect();
+        lines.join("\n")
+    };
+    for (label, text) in [
+        ("Description", str_of("description")),
+        ("Acceptance Criteria", checklist("acceptance_criteria")),
+        ("Definition of Done", checklist("definition_of_done")),
+        ("Implementation Plan", str_of("plan")),
+        ("Implementation Notes", str_of("notes")),
+        ("Final Summary", str_of("final_summary")),
+    ] {
+        if !text.is_empty() {
+            s += &format!("\n{label}:\n{RULE}\n{text}\n");
+        }
+    }
+    print!("{s}");
+    Ok(())
+}
+
+fn list(ws: &Workspace, scope: Option<&SystemDecl>, a: &ListArgs) -> Result<(), String> {
+    let systems: Vec<&SystemDecl> =
+        scope.map_or_else(|| ws.config.systems.iter().collect(), |s| vec![s]);
+    let mut statuses: Vec<String> = Vec::new();
+    let mut rows = Vec::new();
+    for sys in &systems {
+        let cfg = config(ws, sys)?;
+        for st in cfg.statuses {
+            if !statuses.contains(&st) {
+                statuses.push(st);
+            }
+        }
+        // ponytail: reads every active ticket file; the index (TASK-5) makes this fast (CLI-005).
+        for item in ws.items_of(&sys.name) {
+            if item.kind != Kind::Ticket || item.location != Location::Active {
+                continue;
+            }
+            let (_, doc) = load(ws, item)?;
+            let j = summary(item, &doc);
+            if keep(&j, a) {
+                rows.push(j);
+            }
+        }
+    }
+    rows.sort_by_key(|j| {
+        (
+            j["system"].to_string(),
+            number(j["id"].as_str().unwrap_or("")),
+        )
+    });
+    if a.out.json {
+        return print_json(&json!({"schema": SCHEMA, "kind": "task-list", "tasks": rows}));
+    }
+    for j in &rows {
+        if let Some(st) = j["status"].as_str()
+            && !statuses.iter().any(|s| s == st)
+        {
+            statuses.push(st.to_string());
+        }
+    }
+    let qualify = systems.len() > 1;
+    let mut groups = Vec::new();
+    for st in &statuses {
+        let group: Vec<_> = rows
+            .iter()
+            .filter(|j| j["status"].as_str() == Some(st))
+            .collect();
+        if group.is_empty() {
+            continue;
+        }
+        let mut s = format!("{st}:\n");
+        for j in group {
+            let prio = j["priority"]
+                .as_str()
+                .map(|p| format!("[{}] ", p.to_uppercase()))
+                .unwrap_or_default();
+            let sys = if qualify {
+                format!("{}:", j["system"].as_str().unwrap_or(""))
+            } else {
+                String::new()
+            };
+            let ac = if j["ac_total"] == 0 {
+                String::new()
+            } else {
+                format!(" (ac: {}/{})", j["ac_done"], j["ac_total"])
+            };
+            s += &format!(
+                "  {prio}{sys}{} - {}{ac}\n",
+                j["id"].as_str().unwrap_or(""),
+                j["title"].as_str().unwrap_or("")
+            );
+        }
+        groups.push(s);
+    }
+    print!("{}", groups.join("\n"));
+    Ok(())
+}
+
+fn keep(j: &Json, a: &ListArgs) -> bool {
+    let eq = |x: &str, y: &str| {
+        x.trim_start_matches('@')
+            .eq_ignore_ascii_case(y.trim_start_matches('@'))
+    };
+    let has = |k: &str, v: &str| {
+        j[k].as_array()
+            .is_some_and(|l| l.iter().any(|x| x.as_str().is_some_and(|x| eq(x, v))))
+    };
+    (a.status.is_empty()
+        || a.status
+            .iter()
+            .any(|s| j["status"].as_str().is_some_and(|x| eq(x, s.trim()))))
+        && a.labels.iter().all(|l| has("labels", l.trim()))
+        && a.milestone
+            .as_deref()
+            .is_none_or(|m| j["milestone"].as_str().is_some_and(|x| eq(x, m)))
+        && a.assignee.as_deref().is_none_or(|p| has("assignee", p))
+}
+
+/// The number after the last `-`, for ordering `TASK-2` before `TASK-10`.
+fn number(id: &str) -> u64 {
+    id.rsplit('-')
+        .next()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(u64::MAX)
+}
+
+fn print_json(j: &Json) -> Result<(), String> {
+    println!(
+        "{}",
+        serde_json::to_string_pretty(j).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
+// ---- writing ----
+
+fn strings(v: &[String], cfg: Option<&BacklogConfig>) -> Value {
+    Value::List(
+        v.iter()
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| cfg.map_or(s.to_string(), |c| c.ticket_id(s)))
+            .collect(),
+    )
+}
+
+/// Applies the flags create and edit share. Fails before anything is written.
+fn apply(doc: &mut TicketDoc, cfg: &BacklogConfig, f: &Fields) -> Result<(), String> {
+    let fm = doc.frontmatter_mut().ok_or("the file has no frontmatter")?;
+    if let Some(s) = &f.status {
+        let st = cfg.status(s).ok_or_else(|| {
+            format!(
+                "unknown status `{s}`; statuses: {}",
+                cfg.statuses.join(", ")
+            )
+        })?;
+        fm.set("status", &Value::Str(st.to_string()));
+    }
+    if let Some(v) = &f.labels {
+        fm.set("labels", &strings(v, None));
+    }
+    if let Some(v) = &f.assignee {
+        fm.set("assignee", &strings(v, None));
+    }
+    match f.milestone.as_deref().map(str::trim) {
+        Some("") => {
+            fm.remove("milestone");
+        }
+        Some(m) => fm.set("milestone", &Value::Str(m.to_string())),
+        None => {}
+    }
+    if let Some(v) = &f.deps {
+        fm.set("dependencies", &strings(v, Some(cfg)));
+    }
+    let body = doc.body_mut();
+    for (text, section) in [
+        (&f.description, Section::Description),
+        (&f.plan, Section::Plan),
+        (&f.notes, Section::Notes),
+        (&f.final_summary, Section::FinalSummary),
+    ] {
+        if let Some(t) = text {
+            body.set_section(section, t);
+        }
+    }
+    for ac in &f.ac {
+        body.add_item(Checklist::AcceptanceCriteria, ac);
+    }
+    Ok(())
+}
+
+fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String> {
+    let cfg = config(ws, sys)?;
+    let id = ws.next_ticket_id(&sys.name, &cfg.task_prefix);
+    let title = a.title.trim();
+    if title.is_empty() {
+        return Err("the title is empty".into());
+    }
+    let now = Value::Str(now_utc());
+    let mut doc = TicketDoc::parse("---\n---\n");
+    let fm = doc.frontmatter_mut().expect("frontmatter was just written");
+    fm.set("id", &Value::Str(id.clone()));
+    fm.set("title", &Value::Str(title.to_string()));
+    fm.set("status", &Value::Str(cfg.default_status.clone()));
+    fm.set("assignee", &Value::List(vec![]));
+    fm.set("created_date", &now);
+    fm.set("updated_date", &now);
+    fm.set("labels", &Value::List(vec![]));
+    fm.set("dependencies", &Value::List(vec![]));
+    apply(&mut doc, &cfg, &a.fields).map_err(|e| format!("{e}; nothing written"))?;
+    for item in &cfg.definition_of_done {
+        doc.body_mut().add_item(Checklist::DefinitionOfDone, item);
+    }
+    let path = ws.tickets_dir(sys).join(ticket_file_name(&id, title));
+    ws.write(&path, None, &doc.render())
+        .map_err(|e| format!("creating {id}: {e}; nothing written"))?;
+    println!("Created {id} ({})", slash(&path));
+    Ok(())
+}
+
+fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), String> {
+    if scope.is_none() && !a.id.contains(':') {
+        return Err(no_system(ws));
+    }
+    let item = find(ws, scope, &a.id)?;
+    let sys = ws
+        .system(&item.system)
+        .expect("items belong to declared systems");
+    let ctx = |e: String| format!("{} ({}): {e}; nothing written", item.id, slash(&item.path));
+    let cfg = config(ws, sys).map_err(ctx)?;
+    let (src, mut doc) = load(ws, item)?;
+    apply(&mut doc, &cfg, &a.fields).map_err(ctx)?;
+    let fm = doc
+        .frontmatter_mut()
+        .expect("apply checked the frontmatter");
+    if let Some(t) = &a.title {
+        fm.set("title", &Value::Str(t.trim().to_string()));
+    }
+    if !a.add_label.is_empty() || !a.remove_label.is_empty() {
+        let mut labels = fm.get_list("labels").map_err(|e| ctx(e.to_string()))?;
+        for l in a.add_label.iter().map(|l| l.trim()) {
+            if !l.is_empty() && !labels.iter().any(|x| x == l) {
+                labels.push(l.to_string());
+            }
+        }
+        labels.retain(|x| !a.remove_label.iter().any(|r| r.trim() == x));
+        fm.set("labels", &Value::List(labels));
+    }
+    fm.set("updated_date", &Value::Str(now_utc()));
+    let body = doc.body_mut();
+    for note in &a.append_notes {
+        body.append_section(Section::Notes, note);
+    }
+    for (indexes, checked) in [(&a.check_ac, true), (&a.uncheck_ac, false)] {
+        for &i in indexes {
+            body.set_checked(Checklist::AcceptanceCriteria, i, checked)
+                .map_err(|e| ctx(e.to_string()))?;
+        }
+    }
+    ws.write(&item.path, Some(&src), &doc.render())
+        .map_err(|e| ctx(e.to_string()))?;
+    println!("Updated {} ({})", item.id, slash(&item.path));
+    Ok(())
 }

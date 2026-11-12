@@ -21,6 +21,7 @@ Body content is found by marker comments (`<!-- SECTION:NOTES:BEGIN -->` … `EN
 - **Changing a key** rewrites that entry's text and keeps its trailing blank and comment lines. Values are rendered as Backlog.md renders them: plain scalars where they read back unchanged, otherwise single-quoted; lists as `  - item`, an empty list as `[]`.
 - **Adding a key** places it after the nearest key that precedes it in Backlog.md's key order; keys Backlog.md does not know go last.
 - **Changing a section** rewrites only the text between its markers, or between its heading and the next heading for marker-less sections, which stay marker-less.
+- **Appending to a section** inserts a blank line and the new text after its last non-blank line; the existing text is not rewritten.
 - **Adding a section or checklist** inserts it with markers where Backlog.md would place it: plan after the checklists, notes before comments and the final summary, the final summary last.
 - **Checking an item** rewrites its one checkbox character. A new item is numbered one above the highest.
 - Line endings follow the file's: CRLF files get CRLF in inserted text.

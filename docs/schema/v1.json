@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mijak99/devkit/blob/main/docs/schema/v1.json",
+  "title": "devkit --json output, schema 1",
+  "description": "What `devkit ... --json` prints. `schema` is the version; a change to this file that breaks readers gets a new version.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "task-list" },
+        "tasks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/summary", "unevaluatedProperties": false }
+        }
+      },
+      "required": ["schema", "kind", "tasks"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "task" },
+        "task": { "$ref": "#/$defs/task" }
+      },
+      "required": ["schema", "kind", "task"],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "text": { "type": ["string", "null"] },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "count": { "type": "integer", "minimum": 0 },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "integer", "minimum": 1 },
+          "checked": { "type": "boolean" },
+          "text": { "type": "string" }
+        },
+        "required": ["index", "checked", "text"],
+        "additionalProperties": false
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "A ticket as `task list` gives it.",
+      "properties": {
+        "system": { "type": "string", "description": "The owning system's name from devkit.toml." },
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "$ref": "#/$defs/text" },
+        "location": { "enum": ["active", "completed", "archived"] },
+        "path": { "type": "string", "description": "Relative to the repository root, with `/` separators." },
+        "labels": { "$ref": "#/$defs/strings" },
+        "assignee": { "$ref": "#/$defs/strings" },
+        "milestone": { "$ref": "#/$defs/text" },
+        "dependencies": { "$ref": "#/$defs/strings" },
+        "priority": { "$ref": "#/$defs/text" },
+        "created_date": { "$ref": "#/$defs/text", "description": "As written in the file." },
+        "updated_date": { "$ref": "#/$defs/text", "description": "As written in the file." },
+        "ac_done": { "$ref": "#/$defs/count" },
+        "ac_total": { "$ref": "#/$defs/count" }
+      },
+      "required": [
+        "system", "id", "title", "status", "location", "path", "labels", "assignee",
+        "milestone", "dependencies", "priority", "created_date", "updated_date", "ac_done", "ac_total"
+      ]
+    },
+    "task": {
+      "description": "A ticket as `task <id>` gives it: the summary plus its sections.",
+      "allOf": [{ "$ref": "#/$defs/summary" }],
+      "properties": {
+        "description": { "$ref": "#/$defs/text" },
+        "plan": { "$ref": "#/$defs/text" },
+        "notes": { "$ref": "#/$defs/text" },
+        "final_summary": { "$ref": "#/$defs/text" },
+        "acceptance_criteria": { "$ref": "#/$defs/items" },
+        "definition_of_done": { "$ref": "#/$defs/items" }
+      },
+      "required": ["description", "plan", "notes", "final_summary", "acceptance_criteria", "definition_of_done"],
+      "unevaluatedProperties": false
+    }
+  }
+}

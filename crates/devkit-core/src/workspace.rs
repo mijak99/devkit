@@ -3,7 +3,7 @@
 
 use crate::config::{self, Config, ConfigError, SystemDecl};
 use crate::item::{Item, Kind, Location, Problem, ReqStatus};
-use crate::{Frontmatter, TicketDoc};
+use crate::{BacklogConfig, Frontmatter, TicketDoc};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -134,6 +134,65 @@ impl Workspace {
             1 => Resolution::Found(found[0]),
             _ => Resolution::Ambiguous(found),
         }
+    }
+
+    /// Where new tickets of `sys` are written, relative to the root.
+    pub fn tickets_dir(&self, sys: &SystemDecl) -> PathBuf {
+        rel_join(&sys.path, "backlog/tasks")
+    }
+
+    pub fn backlog_config(&self, sys: &SystemDecl) -> crate::Result<BacklogConfig> {
+        BacklogConfig::read(&self.root.join(rel_join(&sys.path, "backlog/config.yml")))
+    }
+
+    /// The highest `PREFIX-n` ticket number in `system`, completed and
+    /// archived tickets included, plus one (IDS-001, IDS-002).
+    pub fn next_ticket_id(&self, system: &str, prefix: &str) -> String {
+        let prefix = format!("{}-", prefix.to_uppercase());
+        let max = self
+            .items_of(system)
+            .filter(|i| i.kind == Kind::Ticket)
+            .filter_map(|i| {
+                i.id.to_uppercase()
+                    .strip_prefix(&prefix)?
+                    .parse::<u64>()
+                    .ok()
+            })
+            .max()
+            .unwrap_or(0);
+        format!("{prefix}{}", max + 1)
+    }
+
+    /// Writes `text` to `path` (relative to the root) through a temporary
+    /// file renamed into place. `expected` is the content read before the
+    /// edit; if the file now differs, nothing is written. `None` creates the
+    /// file and refuses to replace an existing one.
+    pub fn write(&self, path: &Path, expected: Option<&str>, text: &str) -> crate::Result<()> {
+        let abs = self.root.join(path);
+        let io = |source| crate::Error::Io {
+            path: path.to_path_buf(),
+            source,
+        };
+        match expected {
+            Some(old) => {
+                if fs::read_to_string(&abs).map_err(io)? != old {
+                    return Err(crate::Error::Changed(path.to_path_buf()));
+                }
+            }
+            None if abs.exists() => return Err(crate::Error::Exists(path.to_path_buf())),
+            None => {
+                if let Some(dir) = abs.parent() {
+                    fs::create_dir_all(dir).map_err(io)?;
+                }
+            }
+        }
+        let name = abs.file_name().unwrap_or_default().to_string_lossy();
+        let tmp = abs.with_file_name(format!(".{name}.devkit-tmp"));
+        fs::write(&tmp, text).map_err(io)?;
+        fs::rename(&tmp, &abs).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            io(e)
+        })
     }
 
     fn discover(&mut self, sys: &SystemDecl) {

@@ -3,7 +3,8 @@ id: TASK-5
 title: Index, trace and matrix
 status: To Do
 assignee: []
-created_date: '2026-11-12 15:40'
+created_date: 2026-11-12 15:40
+updated_date: '2026-11-12T19:51:00Z'
 labels:
   - feat
 milestone: m-1
@@ -24,6 +25,7 @@ SQLite index under .devkit/ with incremental refresh, petgraph queries, and the 
 - [ ] #2 trace follows relations across systems to --depth (TRACE-001)
 - [ ] #3 matrix lists gaps as in the TRACE-002 scenario
 - [ ] #4 trace and matrix output text, markdown and JSON (TRACE-003)
+- [ ] #5 Benchmark: task list over 5,000 generated tickets under 50 ms with a warm index (CLI-005; moved from TASK-3, which lists from files)
 <!-- AC:END -->
 
 ## Implementation Notes

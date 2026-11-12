@@ -162,6 +162,27 @@ impl Body {
         }
     }
 
+    /// Adds `content` after a section's existing text, separated by a blank
+    /// line. The existing text is not rewritten.
+    pub fn append_section(&mut self, section: Section, content: &str) {
+        let content = self.normalise(content.trim());
+        let at = self.locate(Part::Section(section)).and_then(|loc| {
+            let (a, b) = inner(loc);
+            lines(&self.text[a..b])
+                .iter()
+                .rev()
+                .find(|l| !self.text[a + l.start..a + l.content_end].trim().is_empty())
+                .map(|l| a + l.content_end)
+        });
+        match at {
+            Some(at) => {
+                let eol = self.eol;
+                self.text.insert_str(at, &format!("{eol}{eol}{content}"));
+            }
+            None => self.set_section(section, &content),
+        }
+    }
+
     pub fn checklist(&self, list: Checklist) -> Vec<CheckItem> {
         let Some(loc) = self.locate(Part::Checklist(list)) else {
             return Vec::new();
@@ -441,6 +462,24 @@ mod tests {
         let mut b = Body::new(MARKED, "\n");
         b.set_section(Section::Description, "New\ntext");
         assert_eq!(b.as_str(), MARKED.replace("Old text\n", "New\ntext\n"));
+    }
+
+    #[test]
+    fn append_keeps_existing_text() {
+        let mut b = Body::new(MARKED, "\n");
+        b.set_section(Section::Description, "a  \n  b   ");
+        let before = b.as_str().to_string();
+        b.append_section(Section::Description, " c ");
+        assert_eq!(b.as_str(), before.replace("a  \n  b\n", "a  \n  b\n\nc\n"));
+        let mut legacy = Body::new("## Implementation Notes\nold   \n\n## Next\n", "\n");
+        legacy.append_section(Section::Notes, "new");
+        assert_eq!(
+            legacy.as_str(),
+            "## Implementation Notes\nold   \n\nnew\n\n## Next\n"
+        );
+        let mut empty = Body::new(MARKED, "\n");
+        empty.append_section(Section::Notes, "n");
+        assert_eq!(empty.section(Section::Notes).unwrap(), "n");
     }
 
     #[test]

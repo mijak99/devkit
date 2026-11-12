@@ -25,7 +25,7 @@ One binary built from four crates, plus the agent plugin:
 
 - **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md).
 - **index**: SQLite cache of items, relations and text for search; graph queries via petgraph. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)).
-- **cli**: argument parsing and `--plain`/`--json` rendering over core.
+- **cli**: argument parsing and `--plain`/`--json` rendering over core: [cli.md](cli.md).
 - **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
 - **web**: local HTTP API over core, file watcher pushing changes to the browser, and the embedded single-page UI (board, item pages, search, configuration).
 
@@ -43,7 +43,7 @@ One binary built from four crates, plus the agent plugin:
 - **Errors**: a command either completes all its writes or makes none; multi-file operations (renumber, migrate) write to temporary files and rename at the end.
 - **Concurrency**: writes check the file's content hash against the one read; a mismatch refuses the write.
 - **Configuration**: `devkit.toml` for systems, relation types, schema and tag patterns; each system's Backlog.md `config.yml` for statuses, labels and ticket defaults.
-- **Output contract**: the `--json` schema is versioned and changes only with a migration-style notice.
+- **Output contract**: the `--json` schema (`docs/schema/v1.json`) is versioned and changes only with a migration-style notice.
 
 ## Decisions
 
@@ -60,3 +60,4 @@ One binary built from four crates, plus the agent plugin:
 - [0011 Usage skill ships with devkit; workflow stays in flow](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)
 - [0012 ID allocation reads files only](../adr/0012-id-allocation-from-files.md)
 - [0013 Items belong to the system whose location holds them](../adr/0013-ownership-by-configured-location.md)
+- [0014 Backlog.md compatibility covers files and flags, not output](../adr/0014-own-output-backlog-files-and-flags.md)

@@ -1,5 +1,6 @@
 //! devkit core: the item model and lossless reading and writing of item files.
 
+pub mod backlog;
 pub mod body;
 pub mod config;
 pub mod frontmatter;
@@ -8,6 +9,7 @@ pub mod ticket;
 pub mod workspace;
 mod yaml;
 
+pub use backlog::BacklogConfig;
 pub use body::{Body, CheckItem, Checklist, Section};
 pub use config::{Config, SystemDecl};
 pub use frontmatter::{Frontmatter, Value};
@@ -21,6 +23,20 @@ pub enum Error {
     Yaml { key: String, message: String },
     #[error("{checklist} item #{index} does not exist")]
     NoSuchItem { checklist: &'static str, index: u32 },
+    #[error("{}: {source}", path.display())]
+    Io {
+        path: std::path::PathBuf,
+        source: std::io::Error,
+    },
+    #[error("{}: {message}", path.display())]
+    Config {
+        path: std::path::PathBuf,
+        message: String,
+    },
+    #[error("{} changed on disk after it was read", .0.display())]
+    Changed(std::path::PathBuf),
+    #[error("{} already exists", .0.display())]
+    Exists(std::path::PathBuf),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

@@ -18,7 +18,7 @@ Status: approved
 
 ### CLI-003: Machine output
 Status: approved
-Every read command SHALL support `--plain` (stable text) and `--json` (a documented, versioned schema).
+Every read command SHALL support `--plain` (stable text) and `--json` (a documented, versioned schema, `docs/schema/v<N>.json`).
 
 ### CLI-004: Errors
 Status: approved
