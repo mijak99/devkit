@@ -1,12 +1,20 @@
-//! A repository opened through its `devkit.toml`: systems, their items, and
-//! reference resolution.
+//! A repository opened through its `devkit.toml`: systems, their items,
+//! relations, and reference resolution.
+//!
+//! Opening runs in three steps so that an index can cache the middle one:
+//! `sources` lists the files to read (no file is opened), `parse` turns one
+//! file into a `FileRecord` that depends on no other file, and `assemble`
+//! joins the records and resolves references between them.
 
 use crate::config::{self, Config, ConfigError, SystemDecl};
-use crate::item::{Item, Kind, Location, Problem, ReqStatus};
+use crate::item::{Item, Kind, Location, Problem, ReqStatus, TicketFields};
 use crate::relations::{End, Link, Relation, header_lines, header_relation, parse_entry};
-use crate::{BacklogConfig, Frontmatter, TicketDoc};
+use crate::{BacklogConfig, Checklist, Frontmatter, TicketDoc};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
@@ -28,18 +36,11 @@ pub struct Workspace {
     pub items: Vec<Item>,
     pub relations: Vec<Relation>,
     pub problems: Vec<Problem>,
-    /// Relations as declared during discovery, resolved once every item
-    /// is known.
-    decls: Vec<Decl>,
-}
-
-#[derive(Debug)]
-struct Decl {
-    item: usize,
-    /// A type's name or reverse name, as written.
-    name: String,
-    reference: String,
-    line: usize,
+    /// (system, lower-case ID) to item indices.
+    by_id: HashMap<(String, String), Vec<usize>>,
+    /// Per item, indices into `relations` where it is the source / target.
+    outgoing: Vec<Vec<usize>>,
+    incoming: Vec<Vec<usize>>,
 }
 
 /// The outcome of resolving a reference such as `TASK-12` or `worker:API-003`.
@@ -49,6 +50,50 @@ pub enum Resolution<'a> {
     NotFound,
     UnknownSystem(String),
     Ambiguous(Vec<&'a Item>),
+}
+
+/// How a file is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Backlog(Kind, Location),
+    Spec,
+    Adr,
+    Design,
+    Test,
+}
+
+/// A file to read, with what an index needs to tell whether it changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceFile {
+    /// Relative to the root.
+    pub path: PathBuf,
+    pub system: String,
+    pub source: Source,
+    /// Modification time in nanoseconds since the Unix epoch, 0 if unknown.
+    pub modified: i64,
+    pub len: u64,
+}
+
+/// What one file contributes. It depends on no other file, so an index can
+/// keep it until the file changes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileRecord {
+    items: Vec<Item>,
+    problems: Vec<Problem>,
+    /// Relations declared by this file's items; `item` indexes `items`.
+    decls: Vec<Decl>,
+    /// Requirement-like tokens in a test file, with the line of their first
+    /// mention.
+    mentions: Vec<(String, usize)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Decl {
+    item: usize,
+    /// A type's name or reverse name, as written.
+    name: String,
+    reference: String,
+    line: usize,
 }
 
 /// Backlog.md folders holding one kind of file, relative to a system.
@@ -75,60 +120,197 @@ impl Workspace {
             .map(Path::to_path_buf)
     }
 
-    /// Reads `devkit.toml` in `root` and discovers every system's items.
+    /// Reads `devkit.toml` in `root` and every system's items.
     pub fn open(root: &Path) -> Result<Workspace, OpenError> {
-        let cfg_path = root.join(config::FILE_NAME);
-        if !cfg_path.is_file() {
+        let (config, _) = Self::read_config(root)?;
+        let records = Self::sources(root, &config)
+            .iter()
+            .map(|s| Self::parse(root, &config, s))
+            .collect();
+        Ok(Self::assemble(root.to_path_buf(), config, records))
+    }
+
+    /// The parsed `devkit.toml` of `root`, and its text.
+    pub fn read_config(root: &Path) -> Result<(Config, String), OpenError> {
+        let path = root.join(config::FILE_NAME);
+        if !path.is_file() {
             return Err(OpenError::NotFound(root.to_path_buf()));
         }
-        let text = fs::read_to_string(&cfg_path).map_err(|source| OpenError::Io {
-            path: cfg_path,
-            source,
-        })?;
+        let text = fs::read_to_string(&path).map_err(|source| OpenError::Io { path, source })?;
+        Ok((Config::parse(&text)?, text))
+    }
+
+    /// Every file the systems are read from, in reading order: each system's
+    /// Backlog.md files, specs, ADRs and design documents, then each system's
+    /// test files. A file is listed only for the system owning it.
+    pub fn sources(root: &Path, config: &Config) -> Vec<SourceFile> {
+        let mut out = Vec::new();
+        for sys in &config.systems {
+            for (dir, kind, location) in BACKLOG_DIRS {
+                md_files(
+                    root,
+                    config,
+                    sys,
+                    dir,
+                    false,
+                    Source::Backlog(*kind, *location),
+                    &mut out,
+                );
+            }
+            md_files(
+                root,
+                config,
+                sys,
+                "docs/specs",
+                false,
+                Source::Spec,
+                &mut out,
+            );
+            md_files(root, config, sys, "docs/adr", false, Source::Adr, &mut out);
+            md_files(
+                root,
+                config,
+                sys,
+                "docs/design",
+                true,
+                Source::Design,
+                &mut out,
+            );
+        }
+        for sys in &config.systems {
+            let base = rel_join(&sys.path, "");
+            let mut files: Vec<PathBuf> = sys
+                .tests
+                .iter()
+                .flat_map(|p| glob(root, &base, p))
+                .filter(|p| owner(config, p).is_some_and(|s| s.name == sys.name))
+                .collect();
+            files.sort();
+            files.dedup();
+            for path in files {
+                let (modified, len) = stamp(fs::metadata(root.join(&path)).ok());
+                out.push(SourceFile {
+                    path,
+                    system: sys.name.clone(),
+                    source: Source::Test,
+                    modified,
+                    len,
+                });
+            }
+        }
+        out
+    }
+
+    /// Reads and parses one file.
+    pub fn parse(root: &Path, config: &Config, file: &SourceFile) -> FileRecord {
+        let mut rec = FileRecord::default();
+        let text = match fs::read_to_string(root.join(&file.path)) {
+            Ok(t) => t,
+            // Binary and non-UTF-8 test files hold no references.
+            Err(_) if file.source == Source::Test => String::new(),
+            Err(e) => {
+                rec.problem(&file.path, 1, format!("cannot read: {e}"));
+                return rec;
+            }
+        };
+        let sys = config
+            .systems
+            .iter()
+            .find(|s| s.name == file.system)
+            .expect("sources name declared systems");
+        let path = file.path.clone();
+        match file.source {
+            Source::Backlog(kind, location) => {
+                rec.backlog(config, sys, path, &text, kind, location)
+            }
+            Source::Spec => rec.spec(config, sys, path, &text),
+            Source::Adr => rec.adr(config, sys, path, &text),
+            Source::Design => rec.design(config, sys, path, &text),
+            Source::Test => rec.test(sys, path, &text),
+        }
+        rec
+    }
+
+    /// Joins `records` and resolves the relations they declare.
+    pub fn assemble(root: PathBuf, config: Config, records: Vec<FileRecord>) -> Workspace {
         let mut ws = Workspace {
-            root: root.to_path_buf(),
-            config: Config::parse(&text)?,
+            root,
+            config,
             items: Vec::new(),
             relations: Vec::new(),
             problems: Vec::new(),
-            decls: Vec::new(),
+            by_id: HashMap::new(),
+            outgoing: Vec::new(),
+            incoming: Vec::new(),
         };
-        let systems = ws.config.systems.clone();
-        for sys in &systems {
-            ws.discover(sys);
+        let mut decls = Vec::new();
+        let mut mentions = Vec::new();
+        for r in records {
+            let base = ws.items.len();
+            ws.items.extend(r.items);
+            ws.problems.extend(r.problems);
+            decls.extend(r.decls.into_iter().map(|d| Decl {
+                item: d.item + base,
+                ..d
+            }));
+            mentions.extend(r.mentions.into_iter().map(|(t, line)| (base, t, line)));
         }
-        for sys in &systems {
-            ws.discover_tests(sys);
+        for (n, i) in ws.items.iter().enumerate() {
+            ws.by_id
+                .entry((i.system.clone(), i.id.to_lowercase()))
+                .or_default()
+                .push(n);
         }
-        ws.link();
-        Ok(ws)
+        ws.link(decls);
+        ws.verify(mentions);
+        ws.outgoing = vec![Vec::new(); ws.items.len()];
+        ws.incoming = vec![Vec::new(); ws.items.len()];
+        for (n, r) in ws.relations.iter().enumerate() {
+            if let End::Item(i) = r.from {
+                ws.outgoing[i].push(n);
+            }
+            if let End::Item(i) = r.to {
+                ws.incoming[i].push(n);
+            }
+        }
+        ws
     }
 
     /// Every relation of item `item` (an index into `items`), named as
-    /// seen from it (LINK-006).
+    /// seen from it (LINK-006): outgoing ones first.
     pub fn links(&self, item: usize) -> Vec<Link<'_>> {
-        let me = End::Item(item);
-        self.relations
-            .iter()
-            .filter_map(|r| {
-                let (t, _) = self.config.relation(&r.name)?;
-                if r.from == me {
-                    Some(Link {
-                        name: &t.name,
-                        other: &r.to,
-                        relation: r,
-                    })
-                } else if r.to == me {
-                    Some(Link {
-                        name: &t.reverse,
-                        other: &r.from,
-                        relation: r,
-                    })
-                } else {
-                    None
+        let named = |n: &usize, out: bool| {
+            let r = &self.relations[*n];
+            let (t, _) = self.config.relation(&r.name)?;
+            Some(if out {
+                Link {
+                    name: &t.name,
+                    other: &r.to,
+                    relation: r,
+                }
+            } else {
+                Link {
+                    name: &t.reverse,
+                    other: &r.from,
+                    relation: r,
                 }
             })
-            .collect()
+        };
+        let out = self
+            .outgoing
+            .get(item)
+            .into_iter()
+            .flatten()
+            .filter_map(|n| named(n, true));
+        // A relation from an item to itself is listed once, as outgoing.
+        let inc = self
+            .incoming
+            .get(item)
+            .into_iter()
+            .flatten()
+            .filter(|n| self.relations[**n].from != End::Item(item))
+            .filter_map(|n| named(n, false));
+        out.chain(inc).collect()
     }
 
     pub fn system(&self, name: &str) -> Option<&SystemDecl> {
@@ -138,17 +320,7 @@ impl Workspace {
     /// The system owning `path` (relative to the root): the deepest declared
     /// path containing it.
     pub fn system_of(&self, path: &Path) -> Option<&SystemDecl> {
-        self.config
-            .systems
-            .iter()
-            .filter(|s| s.path == Path::new(".") || path.starts_with(&s.path))
-            .max_by_key(|s| {
-                if s.path == Path::new(".") {
-                    0
-                } else {
-                    s.path.components().count()
-                }
-            })
+        owner(&self.config, path)
     }
 
     pub fn items_of<'a>(&'a self, system: &'a str) -> impl Iterator<Item = &'a Item> + 'a {
@@ -179,17 +351,20 @@ impl Workspace {
         if self.system(system).is_none() {
             return Err(system.to_string());
         }
-        Ok((0..self.items.len())
+        let found = self
+            .by_id
+            .get(&(system.to_string(), id.to_lowercase()))
+            .map_or(&[][..], Vec::as_slice);
+        Ok(found
+            .iter()
+            .copied()
             .filter(|&n| {
                 let i = &self.items[n];
-                i.system == system
-                    && match i.kind {
-                        Kind::Ticket | Kind::Draft | Kind::Milestone => {
-                            i.id.eq_ignore_ascii_case(id)
-                        }
-                        Kind::Requirement | Kind::Adr => i.id == id,
-                        Kind::Design | Kind::Test => false,
-                    }
+                match i.kind {
+                    Kind::Ticket | Kind::Draft | Kind::Milestone => true,
+                    Kind::Requirement | Kind::Adr => i.id == id,
+                    Kind::Design | Kind::Test => false,
+                }
             })
             .collect())
     }
@@ -253,69 +428,95 @@ impl Workspace {
         })
     }
 
-    fn discover(&mut self, sys: &SystemDecl) {
-        for (dir, kind, location) in BACKLOG_DIRS {
-            for path in self.md_files(sys, dir, false) {
-                self.read_backlog_file(sys, path, *kind, *location);
+    /// Resolves the declared relations. A reference to no item is kept as
+    /// `End::Missing`; `check` reports it.
+    fn link(&mut self, decls: Vec<Decl>) {
+        let mut out = Vec::new();
+        for d in decls {
+            let Some((t, forward)) = self.config.relation(&d.name) else {
+                continue;
+            };
+            let me = &self.items[d.item];
+            for target in self.targets(&me.system, &d.reference) {
+                let (from, to) = if forward {
+                    (End::Item(d.item), target)
+                } else {
+                    (target, End::Item(d.item))
+                };
+                out.push(Relation {
+                    name: t.name.clone(),
+                    from,
+                    to,
+                    path: me.path.clone(),
+                    line: d.line,
+                });
             }
         }
-        for path in self.md_files(sys, "docs/specs", false) {
-            self.read_spec(sys, path);
-        }
-        for path in self.md_files(sys, "docs/adr", false) {
-            self.read_adr(sys, path);
-        }
-        let design_root = rel_join(&sys.path, "docs/design");
-        for path in self.md_files(sys, "docs/design", true) {
-            self.read_design(sys, &design_root, path);
-        }
+        self.relations.extend(out);
     }
 
-    /// `.md` files in `dir` of `sys` (relative to the root), sorted, owned by
-    /// `sys`, excluding Backlog.md's `readme.md` files.
-    fn md_files(&self, sys: &SystemDecl, dir: &str, recursive: bool) -> Vec<PathBuf> {
-        fn walk(abs: &Path, rel: &Path, recursive: bool, out: &mut Vec<PathBuf>) {
-            let Ok(entries) = fs::read_dir(abs) else {
-                return;
-            };
-            for e in entries.flatten() {
-                let name = e.file_name();
-                let (a, r) = (abs.join(&name), rel.join(&name));
-                if a.is_dir() {
-                    if recursive {
-                        walk(&a, &r, recursive, out);
-                    }
-                } else if r.extension().is_some_and(|x| x == "md")
-                    && !name.eq_ignore_ascii_case("readme.md")
-                {
-                    out.push(r);
+    /// A `verifies` relation from a test file to each requirement it names
+    /// (LINK-005), at the line of the first mention.
+    fn verify(&mut self, mentions: Vec<(usize, String, usize)>) {
+        let mut seen: Vec<(usize, usize)> = Vec::new();
+        for (test, token, line) in mentions {
+            let system = self.items[test].system.clone();
+            for target in self.indices(&system, &token).unwrap_or_default() {
+                if self.items[target].kind == Kind::Requirement && !seen.contains(&(test, target)) {
+                    seen.push((test, target));
+                    self.relations.push(Relation {
+                        name: "verifies".into(),
+                        from: End::Item(test),
+                        to: End::Item(target),
+                        path: self.items[test].path.clone(),
+                        line,
+                    });
                 }
             }
         }
-        let rel = rel_join(&sys.path, dir);
-        let mut out = Vec::new();
-        walk(&self.root.join(&rel), &rel, recursive, &mut out);
-        out.retain(|p| self.system_of(p).is_some_and(|s| s.name == sys.name));
-        out.sort();
-        out
     }
 
-    fn read(&mut self, path: &Path) -> Option<String> {
-        match fs::read_to_string(self.root.join(path)) {
-            Ok(s) => Some(s),
-            Err(e) => {
-                self.problem(path, 1, format!("cannot read: {e}"));
-                None
+    /// The items `reference` names from `system`; a capability code such as
+    /// `STORE` or `worker:API` names every requirement of that capability.
+    fn targets(&self, system: &str, reference: &str) -> Vec<End> {
+        if let Ok(found) = self.indices(system, reference) {
+            if !found.is_empty() {
+                return found.into_iter().map(End::Item).collect();
+            }
+            let (sys, code) = reference.split_once(':').unwrap_or((system, reference));
+            let code = code.trim();
+            if !code.is_empty() && code.chars().all(|c| c.is_ascii_uppercase()) {
+                let prefix = format!("{code}-");
+                let reqs: Vec<End> = (0..self.items.len())
+                    .filter(|&n| {
+                        let i = &self.items[n];
+                        i.kind == Kind::Requirement
+                            && i.system == sys.trim()
+                            && i.id.starts_with(&prefix)
+                    })
+                    .map(End::Item)
+                    .collect();
+                if !reqs.is_empty() {
+                    return reqs;
+                }
             }
         }
+        vec![End::Missing(reference.to_string())]
     }
+}
 
+impl FileRecord {
     fn problem(&mut self, path: &Path, line: usize, message: String) {
         self.problems.push(Problem {
             path: path.to_path_buf(),
             line,
             message,
         });
+    }
+
+    fn push(&mut self, item: Item) -> usize {
+        self.items.push(item);
+        self.items.len() - 1
     }
 
     fn declare(&mut self, item: usize, name: &str, reference: &str, line: usize) {
@@ -330,10 +531,10 @@ impl Workspace {
     /// The `Key: value` lines under line `heading` of `lines` that name a
     /// relation type (LINK-004); other keys (`Status:`, `Date:`) are not
     /// relations.
-    fn declare_header(&mut self, item: usize, lines: &[&str], heading: usize) {
+    fn declare_header(&mut self, config: &Config, item: usize, lines: &[&str], heading: usize) {
         for (line, key, value) in header_lines(lines, heading) {
             let name = header_relation(key);
-            if self.config.relation(&name).is_none() {
+            if config.relation(&name).is_none() {
                 continue;
             }
             for r in value.split(',').filter(|r| !r.trim().is_empty()) {
@@ -342,10 +543,54 @@ impl Workspace {
         }
     }
 
+    fn backlog(
+        &mut self,
+        config: &Config,
+        sys: &SystemDecl,
+        path: PathBuf,
+        src: &str,
+        kind: Kind,
+        location: Location,
+    ) {
+        let doc = TicketDoc::parse(src);
+        let (id, title) = match (doc.id(), doc.title()) {
+            (Ok(Some(id)), Ok(title)) => (id, title.unwrap_or_default()),
+            (Ok(None), _) => return self.problem(&path, 1, "no `id` in frontmatter".into()),
+            (Err(e), _) | (_, Err(e)) => return self.problem(&path, 1, e.to_string()),
+        };
+        let fm = doc.frontmatter().expect("an id implies frontmatter");
+        let s = |k: &str| fm.get_str(k).ok().flatten();
+        let l = |k: &str| fm.get_list(k).unwrap_or_default();
+        let ac = doc.body().checklist(Checklist::AcceptanceCriteria);
+        let fields = TicketFields {
+            status: s("status"),
+            priority: s("priority"),
+            milestone: s("milestone"),
+            created_date: s("created_date"),
+            updated_date: s("updated_date"),
+            labels: l("labels"),
+            assignee: l("assignee"),
+            dependencies: l("dependencies"),
+            ac_done: ac.iter().filter(|i| i.checked).count(),
+            ac_total: ac.len(),
+        };
+        let me = self.push(Item {
+            system: sys.name.clone(),
+            kind,
+            id,
+            title,
+            path: path.clone(),
+            line: 1,
+            location,
+            req_status: None,
+            ticket: Some(fields),
+        });
+        self.declare_ticket(config, me, &path, fm);
+    }
+
     /// Backlog.md's `dependencies` and `parent_task_id`, and devkit's
     /// `relations:` list (LINK-003).
-    fn declare_ticket(&mut self, item: usize, path: &Path, doc: &TicketDoc) {
-        let Some(fm) = doc.frontmatter() else { return };
+    fn declare_ticket(&mut self, config: &Config, item: usize, path: &Path, fm: &Frontmatter) {
         let read = (
             fm.get_list("dependencies"),
             fm.get_str("parent_task_id"),
@@ -365,7 +610,7 @@ impl Workspace {
         }
         for e in entries {
             match parse_entry(&e) {
-                Some((name, r)) if self.config.relation(name).is_some() => {
+                Some((name, r)) if config.relation(name).is_some() => {
                     self.declare(item, name, r, 1)
                 }
                 _ => self.problem(
@@ -377,36 +622,8 @@ impl Workspace {
         }
     }
 
-    fn read_backlog_file(
-        &mut self,
-        sys: &SystemDecl,
-        path: PathBuf,
-        kind: Kind,
-        location: Location,
-    ) {
-        let Some(src) = self.read(&path) else { return };
-        let doc = TicketDoc::parse(&src);
-        let (id, title) = match (doc.id(), doc.title()) {
-            (Ok(Some(id)), Ok(title)) => (id, title.unwrap_or_default()),
-            (Ok(None), _) => return self.problem(&path, 1, "no `id` in frontmatter".into()),
-            (Err(e), _) | (_, Err(e)) => return self.problem(&path, 1, e.to_string()),
-        };
-        self.declare_ticket(self.items.len(), &path, &doc);
-        self.items.push(Item {
-            system: sys.name.clone(),
-            kind,
-            id,
-            title,
-            path,
-            line: 1,
-            location,
-            req_status: None,
-        });
-    }
-
-    fn read_spec(&mut self, sys: &SystemDecl, path: PathBuf) {
-        let Some(src) = self.read(&path) else { return };
-        let (fm, _) = Frontmatter::split(&src);
+    fn spec(&mut self, config: &Config, sys: &SystemDecl, path: PathBuf, src: &str) {
+        let (fm, _) = Frontmatter::split(src);
         let code = match fm.map(|f| f.get_str("code")) {
             Some(Ok(Some(c))) => c,
             Some(Err(e)) => return self.problem(&path, 1, e.to_string()),
@@ -442,8 +659,7 @@ impl Workspace {
                     "future" => ReqStatus::Future,
                     other => ReqStatus::Other(other.to_string()),
                 });
-            self.declare_header(self.items.len(), &lines, i);
-            self.items.push(Item {
+            let me = self.push(Item {
                 system: sys.name.clone(),
                 kind: Kind::Requirement,
                 id: id.to_string(),
@@ -452,11 +668,13 @@ impl Workspace {
                 line: i + 1,
                 location: Location::Active,
                 req_status: Some(status),
+                ticket: None,
             });
+            self.declare_header(config, me, &lines, i);
         }
     }
 
-    fn read_adr(&mut self, sys: &SystemDecl, path: PathBuf) {
+    fn adr(&mut self, config: &Config, sys: &SystemDecl, path: PathBuf, src: &str) {
         let name = path
             .file_name()
             .and_then(|n| n.to_str())
@@ -469,8 +687,7 @@ impl Workspace {
                 "ADR file name must start with a 4-digit number and `-`".into(),
             );
         }
-        let Some(src) = self.read(&path) else { return };
-        let title = first_heading(&src)
+        let title = first_heading(src)
             .map(|h| {
                 h.trim_start_matches(&digits)
                     .trim_start_matches('.')
@@ -478,8 +695,7 @@ impl Workspace {
                     .to_string()
             })
             .unwrap_or_default();
-        self.declare_doc_header(&src);
-        self.items.push(Item {
+        let me = self.push(Item {
             system: sys.name.clone(),
             kind: Kind::Adr,
             id: digits,
@@ -488,146 +704,166 @@ impl Workspace {
             line: 1,
             location: Location::Active,
             req_status: None,
+            ticket: None,
         });
+        self.declare_doc_header(config, me, src);
     }
 
-    fn read_design(&mut self, sys: &SystemDecl, design_root: &Path, path: PathBuf) {
-        let Some(src) = self.read(&path) else { return };
+    fn design(&mut self, config: &Config, sys: &SystemDecl, path: PathBuf, src: &str) {
+        let design_root = rel_join(&sys.path, "docs/design");
         let id = path
-            .strip_prefix(design_root)
+            .strip_prefix(&design_root)
             .unwrap_or(&path)
             .with_extension("")
             .to_string_lossy()
             .replace('\\', "/");
-        self.declare_doc_header(&src);
-        self.items.push(Item {
+        let me = self.push(Item {
             system: sys.name.clone(),
             kind: Kind::Design,
             id,
-            title: first_heading(&src).unwrap_or_default().to_string(),
+            title: first_heading(src).unwrap_or_default().to_string(),
             path,
             line: 1,
             location: Location::Active,
             req_status: None,
+            ticket: None,
         });
+        self.declare_doc_header(config, me, src);
     }
 
-    /// Header lines under the `# Title` of the document about to be pushed.
-    fn declare_doc_header(&mut self, src: &str) {
+    /// Header lines under a document's `# Title`.
+    fn declare_doc_header(&mut self, config: &Config, item: usize, src: &str) {
         let lines: Vec<&str> = src.lines().collect();
         if let Some(h) = lines.iter().position(|l| l.starts_with("# ")) {
-            self.declare_header(self.items.len(), &lines, h);
+            self.declare_header(config, item, &lines, h);
         }
     }
 
-    /// Test files matched by `sys.tests`, each an item, with a `verifies`
-    /// relation to every requirement whose ID it mentions (LINK-005). Runs
-    /// after every system's requirements are known.
-    fn discover_tests(&mut self, sys: &SystemDecl) {
-        let base = rel_join(&sys.path, "");
-        let mut files: Vec<PathBuf> = sys
-            .tests
-            .iter()
-            .flat_map(|p| glob(&self.root, &base, p))
-            .filter(|p| self.system_of(p).is_some_and(|s| s.name == sys.name))
-            .collect();
-        files.sort();
-        files.dedup();
-        for path in files {
-            // Binary and non-UTF-8 files hold no references.
-            let Ok(text) = fs::read_to_string(self.root.join(&path)) else {
-                continue;
-            };
-            let test = self.items.len();
-            let mut seen = Vec::new();
-            for (n, line) in text.lines().enumerate() {
-                for token in line.split(|c: char| !(c.is_ascii_alphanumeric() || "-_:".contains(c)))
-                {
-                    let token = token.trim_matches(|c| c == ':' || c == '-');
-                    if !looks_like_requirement(token) {
-                        continue;
-                    }
-                    for target in self.indices(&sys.name, token).unwrap_or_default() {
-                        if self.items[target].kind == Kind::Requirement && !seen.contains(&target) {
-                            seen.push(target);
-                            self.relations.push(Relation {
-                                name: "verifies".into(),
-                                from: End::Item(test),
-                                to: End::Item(target),
-                                path: path.clone(),
-                                line: n + 1,
-                            });
-                        }
-                    }
-                }
-            }
-            self.items.push(Item {
-                system: sys.name.clone(),
-                kind: Kind::Test,
-                id: path.to_string_lossy().replace('\\', "/"),
-                title: String::new(),
-                path,
-                line: 1,
-                location: Location::Active,
-                req_status: None,
-            });
-        }
-    }
-
-    /// Resolves the declared relations into `relations`. A reference to no
-    /// item is kept as `End::Missing`; `check` reports it.
-    fn link(&mut self) {
-        let mut out = Vec::new();
-        for d in std::mem::take(&mut self.decls) {
-            let Some((t, forward)) = self.config.relation(&d.name) else {
-                continue;
-            };
-            let me = &self.items[d.item];
-            for target in self.targets(&me.system, &d.reference) {
-                let (from, to) = if forward {
-                    (End::Item(d.item), target)
-                } else {
-                    (target, End::Item(d.item))
-                };
-                out.push(Relation {
-                    name: t.name.clone(),
-                    from,
-                    to,
-                    path: me.path.clone(),
-                    line: d.line,
-                });
-            }
-        }
-        self.relations.extend(out);
-    }
-
-    /// The items `reference` names from `system`; a capability code such as
-    /// `STORE` or `worker:API` names every requirement of that capability.
-    fn targets(&self, system: &str, reference: &str) -> Vec<End> {
-        if let Ok(found) = self.indices(system, reference) {
-            if !found.is_empty() {
-                return found.into_iter().map(End::Item).collect();
-            }
-            let (sys, code) = reference.split_once(':').unwrap_or((system, reference));
-            let code = code.trim();
-            if !code.is_empty() && code.chars().all(|c| c.is_ascii_uppercase()) {
-                let prefix = format!("{code}-");
-                let reqs: Vec<End> = (0..self.items.len())
-                    .filter(|&n| {
-                        let i = &self.items[n];
-                        i.kind == Kind::Requirement
-                            && i.system == sys.trim()
-                            && i.id.starts_with(&prefix)
-                    })
-                    .map(End::Item)
-                    .collect();
-                if !reqs.is_empty() {
-                    return reqs;
+    /// A test file item, and the requirement-like tokens it mentions; they
+    /// are resolved once every system's requirements are known.
+    fn test(&mut self, sys: &SystemDecl, path: PathBuf, text: &str) {
+        for (n, line) in text.lines().enumerate() {
+            for token in line.split(|c: char| !(c.is_ascii_alphanumeric() || "-_:".contains(c))) {
+                let token = token.trim_matches(|c| c == ':' || c == '-');
+                if looks_like_requirement(token) && !self.mentions.iter().any(|(t, _)| t == token) {
+                    self.mentions.push((token.to_string(), n + 1));
                 }
             }
         }
-        vec![End::Missing(reference.to_string())]
+        self.push(Item {
+            system: sys.name.clone(),
+            kind: Kind::Test,
+            id: path.to_string_lossy().replace('\\', "/"),
+            title: String::new(),
+            path,
+            line: 1,
+            location: Location::Active,
+            req_status: None,
+            ticket: None,
+        });
     }
+}
+
+/// The system owning `path`: the deepest declared path containing it.
+fn owner<'a>(config: &'a Config, path: &Path) -> Option<&'a SystemDecl> {
+    config
+        .systems
+        .iter()
+        .filter(|s| s.path == Path::new(".") || path.starts_with(&s.path))
+        .max_by_key(|s| {
+            if s.path == Path::new(".") {
+                0
+            } else {
+                s.path.components().count()
+            }
+        })
+}
+
+/// Modification time (ns since the epoch) and length from `meta`.
+fn stamp(meta: Option<fs::Metadata>) -> (i64, u64) {
+    meta.map_or((0, 0), |m| {
+        let t = m
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos() as i64);
+        (t, m.len())
+    })
+}
+
+/// `.md` files in `dir` of `sys`, sorted, owned by `sys`, excluding
+/// Backlog.md's `readme.md` files.
+fn md_files(
+    root: &Path,
+    config: &Config,
+    sys: &SystemDecl,
+    dir: &str,
+    recursive: bool,
+    source: Source,
+    out: &mut Vec<SourceFile>,
+) {
+    fn walk(abs: &Path, rel: &Path, recursive: bool, out: &mut Vec<(PathBuf, i64, u64)>) {
+        let Ok(entries) = fs::read_dir(abs) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let name = e.file_name();
+            let r = rel.join(&name);
+            // The directory entry carries type and metadata, so no file is
+            // opened or stat'ed here.
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                if recursive {
+                    walk(&abs.join(&name), &r, recursive, out);
+                }
+            } else if r.extension().is_some_and(|x| x == "md")
+                && !name.eq_ignore_ascii_case("readme.md")
+            {
+                let (m, l) = stamp(e.metadata().ok());
+                out.push((r, m, l));
+            }
+        }
+    }
+    let rel = rel_join(&sys.path, dir);
+    let mut found = Vec::new();
+    walk(&root.join(&rel), &rel, recursive, &mut found);
+    found.retain(|(p, ..)| owner(config, p).is_some_and(|s| s.name == sys.name));
+    found.sort();
+    out.extend(found.into_iter().map(|(path, modified, len)| SourceFile {
+        path,
+        system: sys.name.clone(),
+        source,
+        modified,
+        len,
+    }));
+}
+
+fn rel_join(base: &Path, dir: &str) -> PathBuf {
+    if base == Path::new(".") {
+        PathBuf::from(dir)
+    } else {
+        base.join(dir)
+    }
+}
+
+/// `### AUTH-003: Title` at any heading level.
+fn requirement_heading(line: &str) -> Option<(&str, &str)> {
+    let rest = line.trim_start_matches('#');
+    if rest.len() == line.len() || !rest.starts_with(' ') {
+        return None;
+    }
+    let (id, title) = rest.trim_start().split_once(':')?;
+    let (code, num) = id.rsplit_once('-')?;
+    let valid = !code.is_empty()
+        && code.chars().all(|c| c.is_ascii_uppercase())
+        && !num.is_empty()
+        && num.chars().all(|c| c.is_ascii_digit());
+    valid.then(|| (id, title.trim()))
+}
+
+fn first_heading(src: &str) -> Option<&str> {
+    src.lines()
+        .find_map(|l| l.strip_prefix("# "))
+        .map(str::trim)
 }
 
 /// `CODE-123`, optionally `system:CODE-123`.
@@ -648,7 +884,7 @@ fn glob(root: &Path, base: &Path, pattern: &str) -> Vec<PathBuf> {
     fn dirs_below(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
         out.push(dir.to_path_buf());
         for e in fs::read_dir(root.join(dir)).into_iter().flatten().flatten() {
-            if e.path().is_dir() {
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
                 dirs_below(root, &dir.join(e.file_name()), out);
             }
         }
@@ -694,33 +930,4 @@ fn wildcard(p: &[u8], s: &[u8]) -> bool {
         Some((b'*', rest)) => (0..=s.len()).any(|i| wildcard(rest, &s[i..])),
         Some((c, rest)) => s.first() == Some(c) && wildcard(rest, &s[1..]),
     }
-}
-
-fn rel_join(base: &Path, dir: &str) -> PathBuf {
-    if base == Path::new(".") {
-        PathBuf::from(dir)
-    } else {
-        base.join(dir)
-    }
-}
-
-/// `### AUTH-003: Title` at any heading level.
-fn requirement_heading(line: &str) -> Option<(&str, &str)> {
-    let rest = line.trim_start_matches('#');
-    if rest.len() == line.len() || !rest.starts_with(' ') {
-        return None;
-    }
-    let (id, title) = rest.trim_start().split_once(':')?;
-    let (code, num) = id.rsplit_once('-')?;
-    let valid = !code.is_empty()
-        && code.chars().all(|c| c.is_ascii_uppercase())
-        && !num.is_empty()
-        && num.chars().all(|c| c.is_ascii_digit());
-    valid.then(|| (id, title.trim()))
-}
-
-fn first_heading(src: &str) -> Option<&str> {
-    src.lines()
-        .find_map(|l| l.strip_prefix("# "))
-        .map(str::trim)
 }

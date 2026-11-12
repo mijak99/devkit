@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, SYS-005
+Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, SYS-005, TRACE-003
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -11,6 +11,8 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `task list` | active tickets grouped by status; filters `-s`, `-l` (all must match), `-m`, `-a` |
 | `task create <title>` | new ticket with the next ID |
 | `task edit <id>` | change fields and sections |
+| `trace <ref>` | an item's relations to `--depth` ([index.md](index.md)) |
+| `matrix <from> <to>` | items of one kind against the items of another they reach |
 
 `<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
 
@@ -20,7 +22,7 @@ The system a command acts on is, in order: the system in a `system:ID` reference
 
 ## Reading
 
-Each command opens the workspace, which discovers every system's items, and reads the ticket files it shows. Output is plain text by default (`--plain` is accepted and changes nothing), or JSON with `--json` following `docs/schema/v1.json`: an envelope `{schema, kind, ...}` holding a `task` or a `tasks` list. Fields are read as written in the file; a field that fails to parse is reported as missing.
+Each command opens the workspace through the index ([index.md](index.md)). `task list` takes its fields from the discovered items and reads no ticket file; `task <id>` reads the one it shows. Output is plain text by default (`--plain` is accepted and changes nothing), or JSON with `--json` following `docs/schema/v1.json`: an envelope `{schema, kind, ...}` holding a `task`, a `tasks` list, a `trace` or a `matrix`. `trace` and `matrix` also print markdown tables with `--markdown`. Fields are read as written in the file; a field that fails to parse is reported as missing.
 
 ## Writing
 
@@ -32,6 +34,6 @@ Create allocates the highest ticket number in the system plus one, completed and
 
 ## Where to look
 
-- `crates/devkit-cli/src/main.rs`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`write`, `next_ticket_id`)
+- `crates/devkit-cli/src/main.rs`, `graph.rs`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`write`, `next_ticket_id`)
 - `crates/devkit-cli/tests/cli.rs`
 - `docs/schema/v1.json`

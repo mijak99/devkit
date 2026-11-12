@@ -7,6 +7,8 @@ How core turns a repository into systems and items, and resolves references betw
 
 A workspace is opened at the folder holding `devkit.toml`; `find_root` walks up from any folder to find it. The configuration is validated as a whole before anything is read: system names are identifiers, names and paths are unique, and paths stay inside the repository. An invalid configuration stops the open with the reason.
 
+Reading then runs in three steps: `sources` lists every file to read with its modification time and size, without opening any; `parse` turns one file into a `FileRecord` (its items, problems and declared relations) that depends on no other file; `assemble` joins the records, indexes items by system and ID, and resolves relations ([relations.md](relations.md)). `Workspace::open` runs all three; the index caches `parse` per file ([index.md](index.md)).
+
 ## Discovery
 
 Each system is read from fixed locations under its path:
@@ -21,7 +23,7 @@ Each system is read from fixed locations under its path:
 | `docs/design/**/*.md` | design document |
 | the system's `tests` patterns (default `tests`) | test file |
 
-Test files are read after every system's other files, since they may name any system's requirements. Relations are then collected from all of them: [relations.md](relations.md).
+Test files are listed after every system's other files. A ticket's frontmatter fields and checklist progress are kept on its item, so listing tickets needs no second read.
 
 Nothing outside these locations is read, so an undeclared folder with its own `backlog/` is invisible, and Backlog.md's `decisions/` and `readme.md` files are not items. A file is kept only if the system reading it is its owner, the deepest declared path containing it; a root system therefore never picks up a nested system's files.
 

@@ -203,10 +203,7 @@ fn append_notes_keeps_earlier_notes() {
 // CLI-003
 #[test]
 fn json_output_validates_against_schema() {
-    let schema_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/schema/v1.json");
-    let schema: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(schema_path).unwrap()).unwrap();
-    let validator = jsonschema::validator_for(&schema).unwrap();
+    let validator = validator();
     let r = repo(&[("app", "."), ("worker", "worker")]);
     let d = r.path();
     ok(
@@ -345,4 +342,130 @@ fn reads_span_all_systems_and_writes_need_one() {
         assert!(String::from_utf8_lossy(&out.stderr).contains("systems: a, b"));
     }
     assert!(ok(d, &["--system", "b", "task", "create", "New"]).contains("Created TASK-2"));
+}
+
+fn validator() -> jsonschema::Validator {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/schema/v1.json");
+    let schema: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    jsonschema::validator_for(&schema).unwrap()
+}
+
+/// `repo` plus a spec with a tested and an untested requirement.
+fn traced_repo() -> tempfile::TempDir {
+    let r = repo(&[("app", "."), ("worker", "worker")]);
+    let d = r.path();
+    fs::create_dir_all(d.join("docs/specs")).unwrap();
+    fs::create_dir_all(d.join("tests")).unwrap();
+    fs::write(
+        d.join("docs/specs/auth.md"),
+        "---\ncode: AUTH\n---\n# Auth\n\n### AUTH-001: Tested | piped\nStatus: approved\n\n### AUTH-002: Untested\nStatus: approved\n",
+    )
+    .unwrap();
+    fs::write(d.join("tests/auth.rs"), "// AUTH-001\n").unwrap();
+    ok(d, &["task", "edit", "1", "--dep", "worker:1"]);
+    r
+}
+
+// TRACE-003: trace and matrix in plain text, markdown and JSON.
+#[test]
+fn trace_and_matrix_formats() {
+    let r = traced_repo();
+    let d = r.path();
+    let plain = ok(d, &["trace", "AUTH-001"]);
+    assert!(
+        plain.starts_with("app:AUTH-001 Tested | piped (requirement)\n"),
+        "{plain}"
+    );
+    assert!(
+        plain.contains("Incoming:\n  verified by app:tests/auth.rs (test)\n"),
+        "{plain}"
+    );
+    let md = ok(d, &["trace", "1", "--markdown", "--depth", "2"]);
+    assert!(
+        md.contains("| 1 | in | app:TASK-1 | blocked by | worker:TASK-1 worker one (ticket) |"),
+        "{md}"
+    );
+    let m = ok(d, &["matrix", "requirement", "test"]);
+    assert!(
+        m.contains(
+            "app:AUTH-001 Tested | piped\n  app:tests/auth.rs  via verified by app:tests/auth.rs\n"
+        ),
+        "{m}"
+    );
+    assert!(
+        m.contains("app:AUTH-002 Untested\n  (none)\n")
+            && m.ends_with("1 of 2 requirement items reach no test item.\n"),
+        "{m}"
+    );
+    let mmd = ok(d, &["matrix", "requirement", "test", "--markdown"]);
+    assert!(
+        mmd.contains(
+            "| app:AUTH-001 Tested \\| piped | app:tests/auth.rs | verified by app:tests/auth.rs |"
+        ),
+        "{mmd}"
+    );
+    assert!(mmd.contains("| app:AUTH-002 Untested | — | |"), "{mmd}");
+    let v = validator();
+    for args in [
+        &["trace", "AUTH-001", "--json", "--depth", "3"][..],
+        &["trace", "tests/auth.rs", "--json"],
+        &["trace", "1", "--json"],
+        &["matrix", "requirement", "test", "--json"],
+        &["matrix", "ticket", "ticket", "--json", "--future"],
+    ] {
+        let out: serde_json::Value = serde_json::from_str(&ok(d, args)).unwrap();
+        let errors: Vec<_> = v.iter_errors(&out).map(|e| e.to_string()).collect();
+        assert!(errors.is_empty(), "{args:?}: {errors:?}");
+    }
+    let out = devkit(d, &["matrix", "requirement", "bug"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("kinds: ticket, draft"));
+}
+
+// ADR 0006 / TASK-5 AC #1: the index under .devkit/ changes no output.
+#[test]
+fn deleting_the_index_changes_nothing() {
+    let r = traced_repo();
+    let d = r.path();
+    let commands: [&[&str]; 5] = [
+        &["task", "list", "--json"],
+        &["task", "1", "--json"],
+        &["trace", "AUTH-001", "--json", "--depth", "3"],
+        &["matrix", "requirement", "test", "--json"],
+        &["matrix", "ticket", "ticket"],
+    ];
+    let run = || commands.iter().map(|c| ok(d, c)).collect::<Vec<_>>();
+    let first = run();
+    assert!(d.join(".devkit/index.db").is_file());
+    assert_eq!(run(), first, "warm index");
+    fs::remove_dir_all(d.join(".devkit")).unwrap();
+    assert_eq!(run(), first, "rebuilt index");
+}
+
+// CLI-005: run with `cargo test --release -p devkit-cli -- --ignored`.
+#[test]
+#[ignore = "timing; run in release"]
+fn list_5000_tickets_under_50ms_with_warm_index() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    for i in 2..=5000 {
+        fs::write(
+            d.join(format!("backlog/tasks/task-{i} - Generated.md")),
+            TICKET
+                .replace("TASK-1", &format!("TASK-{i}"))
+                .replace("TITLE", "Generated"),
+        )
+        .unwrap();
+    }
+    assert_eq!(ok(d, &["task", "list", "--plain"]).lines().count(), 5001);
+    let best = (0..5)
+        .map(|_| {
+            let t = std::time::Instant::now();
+            ok(d, &["task", "list", "--plain"]);
+            t.elapsed()
+        })
+        .min()
+        .unwrap();
+    println!("task list over 5,000 tickets, warm index: {best:?}");
+    assert!(best < std::time::Duration::from_millis(50), "{best:?}");
 }

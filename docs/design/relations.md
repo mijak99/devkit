@@ -23,9 +23,7 @@ A `Relation` is a type name, a `from` end, a `to` end, and the file and line dec
 
 ## Collection
 
-Opening a workspace runs three passes: discovery of each system's files, test scanning, then linking.
-
-During discovery each declaration is recorded as (declaring item, name as written, reference, line):
+Parsing a file records each declaration in its `FileRecord` as (declaring item, name as written, reference, line); assembling the workspace resolves them once every file's items are known.
 
 | Source | Declares |
 |---|---|
@@ -36,11 +34,11 @@ During discovery each declaration is recorded as (declaring item, name as writte
 
 Header keys that name no type, such as `Status:` and `Date:`, are skipped. A `relations:` entry naming no type is a problem with file and line.
 
-Linking resolves each reference from the declaring item's system, as `Workspace::resolve` does, and orients the relation: a declaration by reverse name makes the declaring item the target. A reference that resolves to nothing but is a capability code (`STORE`, `worker:API`) stands for every requirement of that capability; anything else becomes `End::Missing`. An ambiguous reference links to every match, so `check` can report the duplicate.
+Assembling resolves each reference from the declaring item's system, as `Workspace::resolve` does, and orients the relation: a declaration by reverse name makes the declaring item the target. A reference that resolves to nothing but is a capability code (`STORE`, `worker:API`) stands for every requirement of that capability; anything else becomes `End::Missing`. An ambiguous reference links to every match, so `check` can report the duplicate.
 
 ## Tests
 
-Each system's `tests` patterns are expanded relative to its path: `*` within a segment, `**` across segments, a matched folder giving every file below it. Matched files owned by the system become `Kind::Test` items whose ID is their path. Each file's tokens that look like `CODE-123` or `system:CODE-123` and resolve to a requirement give one `verifies` relation per requirement, at the line of its first mention. Unreadable or non-UTF-8 files are skipped. Test scanning runs after every system's discovery, so a test can name another system's requirement.
+Each system's `tests` patterns are expanded relative to its path: `*` within a segment, `**` across segments, a matched folder giving every file below it. Matched files owned by the system become `Kind::Test` items whose ID is their path. Parsing keeps each token that looks like `CODE-123` or `system:CODE-123` with the line of its first mention; assembling turns each one that resolves to a requirement into a `verifies` relation, so a test can name any system's requirement. Unreadable or non-UTF-8 files have no mentions.
 
 ## Writing
 
@@ -48,5 +46,5 @@ Each system's `tests` patterns are expanded relative to its path: `*` within a s
 
 ## Where to look
 
-- `crates/devkit-core/src/relations.rs`, `config.rs` (`merge_relations`), `workspace.rs` (`declare_*`, `discover_tests`, `link`, `links`)
+- `crates/devkit-core/src/relations.rs`, `config.rs` (`merge_relations`), `workspace.rs` (`FileRecord`, `link`, `verify`, `links`)
 - `crates/devkit-core/tests/relations.rs`

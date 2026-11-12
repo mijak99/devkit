@@ -26,12 +26,114 @@
       },
       "required": ["schema", "kind", "task"],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`trace <ref>`: the item's relations followed to `depth`, depth-first.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "trace" },
+        "item": { "$ref": "#/$defs/ref" },
+        "depth": { "$ref": "#/$defs/count" },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "depth": { "type": "integer", "minimum": 1 },
+              "direction": { "enum": ["out", "in"] },
+              "relation": { "type": "string", "description": "The relation's name as seen from `from`." },
+              "from": { "$ref": "#/$defs/ref" },
+              "to": { "$ref": "#/$defs/end" },
+              "parent": { "type": ["integer", "null"], "minimum": 0, "description": "Index in `links` of the link that reached `from`." }
+            },
+            "required": ["depth", "direction", "relation", "from", "to", "parent"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "item", "depth", "links"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`matrix <from> <to>`: every `from` item with the `to` items it reaches; `targets` is empty for a gap.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "matrix" },
+        "from": { "$ref": "#/$defs/kind" },
+        "to": { "$ref": "#/$defs/kind" },
+        "future": { "type": "boolean" },
+        "gaps": { "$ref": "#/$defs/count" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": { "$ref": "#/$defs/ref" },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": { "$ref": "#/$defs/ref" },
+                    "path": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "relation": { "type": "string" },
+                          "item": { "$ref": "#/$defs/ref" }
+                        },
+                        "required": ["relation", "item"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["item", "path"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["source", "targets"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "from", "to", "future", "gaps", "rows"],
+      "additionalProperties": false
     }
   ],
   "$defs": {
     "text": { "type": ["string", "null"] },
     "strings": { "type": "array", "items": { "type": "string" } },
     "count": { "type": "integer", "minimum": 0 },
+    "kind": { "enum": ["ticket", "draft", "milestone", "requirement", "adr", "design", "test"] },
+    "ref": {
+      "type": "object",
+      "description": "An item: its system, kind, ID (a path for test files), title and file.",
+      "properties": {
+        "system": { "type": "string" },
+        "kind": { "$ref": "#/$defs/kind" },
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "path": { "type": "string" }
+      },
+      "required": ["system", "kind", "id", "title", "path"],
+      "additionalProperties": false
+    },
+    "end": {
+      "description": "An item, or a reference that names no item.",
+      "oneOf": [
+        { "$ref": "#/$defs/ref" },
+        {
+          "type": "object",
+          "properties": { "missing": { "type": "string" } },
+          "required": ["missing"],
+          "additionalProperties": false
+        }
+      ]
+    },
     "items": {
       "type": "array",
       "items": {

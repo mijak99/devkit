@@ -2,6 +2,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use devkit_core::backlog::{now_utc, ticket_file_name};
+use devkit_core::item::TicketFields;
 use devkit_core::relations::set_blockers;
 use devkit_core::{
     BacklogConfig, Checklist, Item, Kind, Location, Resolution, Section, SystemDecl, TicketDoc,
@@ -10,6 +11,8 @@ use devkit_core::{
 use serde_json::{Value as Json, json};
 use std::path::Path;
 use std::process::ExitCode;
+
+mod graph;
 
 /// Version of the `--json` output; see docs/schema/v1.json.
 const SCHEMA: u32 = 1;
@@ -33,7 +36,11 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     /// View a ticket (`task 3`), or create, list and edit tickets.
-    Task(TaskArgs),
+    Task(Box<TaskArgs>),
+    /// An item's incoming and outgoing relations, followed to --depth.
+    Trace(graph::TraceArgs),
+    /// Items of one kind against the items of another kind they reach.
+    Matrix(graph::MatrixArgs),
 }
 
 #[derive(Args)]
@@ -188,7 +195,7 @@ fn run(cli: Cli) -> Result<(), String> {
     let cwd = std::env::current_dir().map_err(|e| format!("working directory: {e}"))?;
     let root = Workspace::find_root(&cwd)
         .ok_or("no devkit.toml in this folder or any above it; run devkit inside a repository that has one")?;
-    let ws = Workspace::open(&root).map_err(|e| e.to_string())?;
+    let ws = devkit_index::open(&root).map_err(|e| e.to_string())?;
     let scope = match cli.system.as_deref() {
         Some(name) => Some(
             ws.system(name)
@@ -199,7 +206,11 @@ fn run(cli: Cli) -> Result<(), String> {
             .ok()
             .and_then(|rel| ws.system_of(rel)),
     };
-    let Cmd::Task(t) = cli.cmd;
+    let t = match cli.cmd {
+        Cmd::Task(t) => *t,
+        Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
+        Cmd::Matrix(a) => return graph::matrix(&ws, &a),
+    };
     match t.cmd {
         None => {
             let id = t.id.ok_or(
@@ -230,13 +241,17 @@ fn config(ws: &Workspace, sys: &SystemDecl) -> Result<BacklogConfig, String> {
     ws.backlog_config(sys).map_err(|e| e.to_string())
 }
 
-/// The ticket `reference` names: `system:ID` anywhere, otherwise `ID` in the
-/// scoped system, or in every system when there is none.
+/// The item `reference` names: `system:ID` anywhere, otherwise `ID` in the
+/// scoped system, or in every system when there is none; only items of
+/// `kind` when given, otherwise any item, and design documents and test
+/// files by their path.
 fn find<'a>(
     ws: &'a Workspace,
     scope: Option<&SystemDecl>,
     reference: &str,
+    kind: Option<Kind>,
 ) -> Result<&'a Item, String> {
+    let what = kind.map_or("item", Kind::name);
     let (systems, id): (Vec<&SystemDecl>, &str) = match reference.split_once(':') {
         Some((s, id)) => (
             vec![ws.system(s.trim()).ok_or_else(|| {
@@ -254,24 +269,39 @@ fn find<'a>(
     };
     let mut found = Vec::new();
     for sys in systems {
-        let id = config(ws, sys)?.ticket_id(id);
-        match ws.resolve(&sys.name, &id) {
-            Resolution::Found(i) => found.push(i),
-            Resolution::Ambiguous(v) => found.extend(v),
-            _ => {}
+        // `3` is TASK-3 for tickets; anything else tries `0006` as written first.
+        let ticket_id = config(ws, sys)?.ticket_id(id);
+        let tries = if kind == Some(Kind::Ticket) {
+            vec![ticket_id]
+        } else {
+            vec![id.to_string(), ticket_id]
+        };
+        for id in tries {
+            match ws.resolve(&sys.name, &id) {
+                Resolution::Found(i) => found.push(i),
+                Resolution::Ambiguous(v) => found.extend(v),
+                _ => continue,
+            }
+            break;
         }
     }
-    found.retain(|i| i.kind == Kind::Ticket);
+    if kind.is_none() && found.is_empty() {
+        let path = reference.trim().replace('\\', "/");
+        found.extend(ws.items.iter().filter(|i| {
+            matches!(i.kind, Kind::Design | Kind::Test | Kind::Adr) && slash(&i.path) == path
+        }));
+    }
+    found.retain(|i| kind.is_none_or(|k| i.kind == k));
     match found.as_slice() {
         [one] => Ok(one),
-        [] => Err(format!("no ticket {reference}")),
+        [] => Err(format!("no {what} {reference}")),
         many => {
             let at: Vec<_> = many
                 .iter()
                 .map(|i| format!("{}:{} ({})", i.system, i.id, slash(&i.path)))
                 .collect();
             Err(format!(
-                "{reference} names several tickets: {}; give system:ID, or renumber the duplicate",
+                "{reference} names several {what}s: {}; give system:ID, or renumber the duplicate",
                 at.join(", ")
             ))
         }
@@ -291,32 +321,29 @@ fn slash(p: &Path) -> String {
 
 // ---- reading ----
 
-fn summary(item: &Item, doc: &TicketDoc) -> Json {
-    // ponytail: a malformed field reads as missing here; `check` (TASK-6) reports it.
-    let fm = doc.frontmatter();
-    let s = |k: &str| fm.and_then(|f| f.get_str(k).ok().flatten());
-    let l = |k: &str| fm.and_then(|f| f.get_list(k).ok()).unwrap_or_default();
-    let ac = doc.body().checklist(Checklist::AcceptanceCriteria);
+/// A ticket's summary from its discovered fields, so listing reads no file.
+fn summary(item: &Item) -> Json {
+    let t = item.ticket.clone().unwrap_or_default();
     json!({
         "system": item.system,
         "id": item.id,
         "title": item.title,
-        "status": s("status"),
+        "status": t.status,
         "location": match item.location {
             Location::Active => "active",
             Location::Completed => "completed",
             Location::Archived => "archived",
         },
         "path": slash(&item.path),
-        "labels": l("labels"),
-        "assignee": l("assignee"),
-        "milestone": s("milestone"),
-        "dependencies": l("dependencies"),
-        "priority": s("priority"),
-        "created_date": s("created_date"),
-        "updated_date": s("updated_date"),
-        "ac_done": ac.iter().filter(|i| i.checked).count(),
-        "ac_total": ac.len(),
+        "labels": t.labels,
+        "assignee": t.assignee,
+        "milestone": t.milestone,
+        "dependencies": t.dependencies,
+        "priority": t.priority,
+        "created_date": t.created_date,
+        "updated_date": t.updated_date,
+        "ac_done": t.ac_done,
+        "ac_total": t.ac_total,
     })
 }
 
@@ -328,7 +355,7 @@ fn detail(item: &Item, doc: &TicketDoc) -> Json {
             .map(|i| json!({"index": i.index, "checked": i.checked, "text": i.text}))
             .collect::<Vec<_>>()
     };
-    let mut j = summary(item, doc);
+    let mut j = summary(item);
     let m = j.as_object_mut().expect("summary is an object");
     for (k, s) in [
         ("description", Section::Description),
@@ -350,7 +377,7 @@ fn detail(item: &Item, doc: &TicketDoc) -> Json {
 }
 
 fn view(ws: &Workspace, scope: Option<&SystemDecl>, id: &str, out: &Out) -> Result<(), String> {
-    let item = find(ws, scope, id)?;
+    let item = find(ws, scope, id, Some(Kind::Ticket))?;
     let (_, doc) = load(ws, item)?;
     let t = detail(item, &doc);
     if out.json {
@@ -432,90 +459,71 @@ fn list(ws: &Workspace, scope: Option<&SystemDecl>, a: &ListArgs) -> Result<(), 
                 statuses.push(st);
             }
         }
-        // ponytail: reads every active ticket file; the index (TASK-5) makes this fast (CLI-005).
         for item in ws.items_of(&sys.name) {
-            if item.kind != Kind::Ticket || item.location != Location::Active {
-                continue;
-            }
-            let (_, doc) = load(ws, item)?;
-            let j = summary(item, &doc);
-            if keep(&j, a) {
-                rows.push(j);
+            if item.kind == Kind::Ticket && item.location == Location::Active {
+                let t = item.ticket.as_ref().expect("tickets carry their fields");
+                if keep(t, a) {
+                    rows.push((item, t));
+                }
             }
         }
     }
-    rows.sort_by_key(|j| {
-        (
-            j["system"].to_string(),
-            number(j["id"].as_str().unwrap_or("")),
-        )
-    });
+    rows.sort_by_key(|(i, _)| (&i.system, number(&i.id)));
     if a.out.json {
-        return print_json(&json!({"schema": SCHEMA, "kind": "task-list", "tasks": rows}));
+        let tasks: Vec<Json> = rows.iter().map(|(i, _)| summary(i)).collect();
+        return print_json(&json!({"schema": SCHEMA, "kind": "task-list", "tasks": tasks}));
     }
-    for j in &rows {
-        if let Some(st) = j["status"].as_str()
-            && !statuses.iter().any(|s| s == st)
+    for (_, t) in &rows {
+        if let Some(st) = &t.status
+            && !statuses.contains(st)
         {
-            statuses.push(st.to_string());
+            statuses.push(st.clone());
         }
     }
     let qualify = systems.len() > 1;
     let mut groups = Vec::new();
     for st in &statuses {
-        let group: Vec<_> = rows
-            .iter()
-            .filter(|j| j["status"].as_str() == Some(st))
-            .collect();
-        if group.is_empty() {
-            continue;
-        }
         let mut s = format!("{st}:\n");
-        for j in group {
-            let prio = j["priority"]
-                .as_str()
-                .map(|p| format!("[{}] ", p.to_uppercase()))
-                .unwrap_or_default();
-            let sys = if qualify {
-                format!("{}:", j["system"].as_str().unwrap_or(""))
+        let mut any = false;
+        for (i, t) in rows.iter().filter(|(_, t)| t.status.as_ref() == Some(st)) {
+            any = true;
+            if let Some(p) = &t.priority {
+                s += &format!("  [{}] ", p.to_uppercase());
             } else {
-                String::new()
-            };
-            let ac = if j["ac_total"] == 0 {
-                String::new()
-            } else {
-                format!(" (ac: {}/{})", j["ac_done"], j["ac_total"])
-            };
-            s += &format!(
-                "  {prio}{sys}{} - {}{ac}\n",
-                j["id"].as_str().unwrap_or(""),
-                j["title"].as_str().unwrap_or("")
-            );
+                s += "  ";
+            }
+            if qualify {
+                s += &format!("{}:", i.system);
+            }
+            s += &format!("{} - {}", i.id, i.title);
+            if t.ac_total > 0 {
+                s += &format!(" (ac: {}/{})", t.ac_done, t.ac_total);
+            }
+            s.push('\n');
         }
-        groups.push(s);
+        if any {
+            groups.push(s);
+        }
     }
     print!("{}", groups.join("\n"));
     Ok(())
 }
 
-fn keep(j: &Json, a: &ListArgs) -> bool {
+fn keep(t: &TicketFields, a: &ListArgs) -> bool {
     let eq = |x: &str, y: &str| {
         x.trim_start_matches('@')
-            .eq_ignore_ascii_case(y.trim_start_matches('@'))
+            .eq_ignore_ascii_case(y.trim().trim_start_matches('@'))
     };
-    let has = |k: &str, v: &str| {
-        j[k].as_array()
-            .is_some_and(|l| l.iter().any(|x| x.as_str().is_some_and(|x| eq(x, v))))
-    };
+    let has = |l: &[String], v: &str| l.iter().any(|x| eq(x, v));
     (a.status.is_empty()
         || a.status
             .iter()
-            .any(|s| j["status"].as_str().is_some_and(|x| eq(x, s.trim()))))
-        && a.labels.iter().all(|l| has("labels", l.trim()))
+            .any(|s| t.status.as_deref().is_some_and(|x| eq(x, s))))
+        && a.labels.iter().all(|l| has(&t.labels, l))
         && a.milestone
             .as_deref()
-            .is_none_or(|m| j["milestone"].as_str().is_some_and(|x| eq(x, m)))
-        && a.assignee.as_deref().is_none_or(|p| has("assignee", p))
+            .is_none_or(|m| t.milestone.as_deref().is_some_and(|x| eq(x, m)))
+        && a.assignee.as_deref().is_none_or(|p| has(&t.assignee, p))
 }
 
 /// The number after the last `-`, for ordering `TASK-2` before `TASK-10`.
@@ -633,7 +641,7 @@ fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), 
     if scope.is_none() && !a.id.contains(':') {
         return Err(no_system(ws));
     }
-    let item = find(ws, scope, &a.id)?;
+    let item = find(ws, scope, &a.id, Some(Kind::Ticket))?;
     let sys = ws
         .system(&item.system)
         .expect("items belong to declared systems");
