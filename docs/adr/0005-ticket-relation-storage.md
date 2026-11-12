@@ -1,7 +1,6 @@
 # 0005. Ticket relations in Backlog.md fields first
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-4
 Specs: LINK-003, LINK-004
 
 ## Context

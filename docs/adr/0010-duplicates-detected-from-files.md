@@ -1,7 +1,6 @@
 # 0010. Duplicate IDs detected from files, no hidden UUID
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-7
 Specs: CHECK-003, IDS-003
 
 ## Context

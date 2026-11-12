@@ -1,7 +1,6 @@
 # 0011. Usage skill ships with devkit; workflow stays in flow
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-15
 Specs: AGENT-001, AGENT-002, AGENT-003, AGENT-004
 
 ## Context

@@ -1,7 +1,6 @@
 # 0001. Rust, single binary
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-1
 Specs: CLI-005, WEB-001
 
 ## Context

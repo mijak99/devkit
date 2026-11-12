@@ -1,7 +1,6 @@
 # 0009. CLI first, no MCP server
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-3
 Specs: CLI-003
 
 ## Context

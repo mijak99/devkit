@@ -1,7 +1,6 @@
 # 0006. The index is a disposable cache
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-5
 Specs: CLI-005, TRACE-001
 
 ## Context

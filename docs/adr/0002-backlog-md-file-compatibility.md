@@ -1,7 +1,6 @@
 # 0002. Backlog.md file compatibility
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-1
 Specs: STORE-001, STORE-002, STORE-003, STORE-004
 
 ## Context

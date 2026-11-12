@@ -1,7 +1,6 @@
 # 0008. The web UI writes through the core
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-11
 Specs: WEB-004, WEB-005
 
 ## Context

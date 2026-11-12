@@ -27,7 +27,9 @@ Change the flow plugin in mijak99/ai-skills so it calls devkit when the reposito
 - [ ] #4 flow on a Backlog.md-only repository works as before
 - [ ] #5 flow:spec recommends capability codes of 3-5 letters: a short word or standard abbreviation (STORE, LINK, AGENT)
 - [ ] #6 flow:spec uses statuses approved and future; removed and superseded requirements are deleted, not tombstoned; drafts stay on branches
-- [ ] #7 plugin.json version bumped
+- [ ] #7 Specs, ADRs and design docs carry no Ticket:/Tickets: lines; flow:deliver relies on Task: trailers for provenance
+- [ ] #8 flow:spec finds the next free requirement ID from the git history of the specs, so deleted IDs are not reused
+- [ ] #9 plugin.json version bumped
 <!-- AC:END -->
 
 ## Implementation Notes

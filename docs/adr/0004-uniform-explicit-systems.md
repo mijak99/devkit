@@ -1,7 +1,6 @@
 # 0004. Uniform, explicitly declared systems
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-2
 Specs: SYS-001, SYS-002, SYS-003, SYS-004
 
 ## Context

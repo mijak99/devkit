@@ -1,7 +1,6 @@
 # 0007. Migrations recognise file shapes
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-10
 Specs: MIGR-001, MIGR-003, MIGR-005, CHECK-010
 
 ## Context

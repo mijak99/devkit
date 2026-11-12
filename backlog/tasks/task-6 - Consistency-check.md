@@ -22,7 +22,7 @@ The check command with one rule per requirement, severities, file:line findings 
 <!-- AC:BEGIN -->
 - [ ] #1 Each rule CHECK-002..009 and CHECK-011 has a failing and a passing fixture
 - [ ] #2 Exit status is non-zero only when an error-level finding exists (CHECK-001)
-- [ ] #3 The ADR immutability rule uses git history to find the acceptance commit (CHECK-004)
+- [ ] #3 The ADR immutability rule uses git history to find the acceptance commit and accepts migration commits (CHECK-004)
 - [ ] #4 The end-state word list is configurable in devkit.toml (CHECK-006)
 <!-- AC:END -->
 

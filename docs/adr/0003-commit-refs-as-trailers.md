@@ -1,7 +1,6 @@
 # 0003. Commit references as git trailers
 Status: Accepted
 Date: 2026-11-12
-Ticket: TASK-8
 Specs: GIT-001, GIT-004
 
 ## Context
