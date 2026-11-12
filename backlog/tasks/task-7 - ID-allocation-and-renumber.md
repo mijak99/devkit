@@ -22,7 +22,7 @@ next for tickets, ADRs and requirement codes from the files alone; renumber with
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 next counts IDs in the system's files, archived and completed tickets included, without calling git (IDS-001, IDS-002)
-- [ ] #2 An archived highest ID is not handed out again (IDS-002)
+- [ ] #2 With IDs 1, 2 and 5 present, next returns 6; an archived highest ID counts (IDS-001, IDS-002)
 - [ ] #3 The IDS-003 collision scenario passes end to end
 - [ ] #4 renumber writes the old and new ID into the ticket notes and leaves commits untouched (IDS-004)
 - [ ] #5 renumber is all-or-nothing: an injected failure leaves every file unchanged
