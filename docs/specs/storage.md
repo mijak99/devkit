@@ -36,3 +36,7 @@ Within a system, specs SHALL be read from `docs/specs/`, ADRs from `docs/adr/` a
 ### STORE-006: Requirement status
 Status: approved
 A requirement's status SHALL be `approved` (in the current approved scope) or `future` (context for later scopes, not committed).
+
+### STORE-007: Configurable locations
+Status: approved
+A system MAY set, in `devkit.toml`, the folder of its Backlog.md files and the folders of its specs, ADRs and design documents, each relative to the system's path and inside the repository; a location MAY lie outside the system's own folder. A location left unset SHALL default to the location in STORE-001 and STORE-005.

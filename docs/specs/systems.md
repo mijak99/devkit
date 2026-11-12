@@ -14,7 +14,7 @@ Systems SHALL be declared in `devkit.toml` at the repository root, each with a u
 
 ### SYS-002: Ownership
 Status: approved
-Every ticket, requirement, ADR, design document and release SHALL belong to exactly one system: the system whose path contains its file. Where paths nest, the deepest declared path wins.
+Every ticket, requirement, ADR, design document and release SHALL belong to exactly one system: the system whose configured location for that kind of item contains its file. Where locations nest, the deepest wins.
 
 ### SYS-003: Uniform systems
 Status: approved

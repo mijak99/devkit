@@ -59,3 +59,4 @@ One binary built from four crates, plus the agent plugin:
 - [0010 Duplicate IDs detected from files](../adr/0010-duplicates-detected-from-files.md)
 - [0011 Usage skill ships with devkit; workflow stays in flow](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)
 - [0012 ID allocation reads files only](../adr/0012-id-allocation-from-files.md)
+- [0013 Items belong to the system whose location holds them](../adr/0013-ownership-by-configured-location.md)
