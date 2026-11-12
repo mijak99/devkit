@@ -12,6 +12,7 @@ pub mod relations;
 pub mod releases;
 pub mod renumber;
 pub mod ticket;
+pub mod tickets;
 pub mod workspace;
 mod yaml;
 

@@ -1,0 +1,333 @@
+//! The web server over HTTP against a temporary repository.
+
+use serde_json::{Value, json};
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::Path;
+
+fn write(root: &Path, rel: &str, text: &str) {
+    let p = root.join(rel);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, text).unwrap();
+}
+
+fn ticket(id: &str, status: &str, ordinal: Option<i64>) -> String {
+    let o = ordinal
+        .map(|o| format!("ordinal: {o}\n"))
+        .unwrap_or_default();
+    format!(
+        "---\nid: {id}\ntitle: T {id}\nstatus: {status}\nlabels: []\n{o}---\n\n## Acceptance Criteria\n<!-- AC:BEGIN -->\n- [ ] #1 Works\n<!-- AC:END -->\n"
+    )
+}
+
+fn repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(
+        r,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\n",
+    );
+    write(
+        r,
+        "backlog/config.yml",
+        "task_prefix: \"task\"\ndefault_status: \"To Do\"\nstatuses: [\"To Do\", \"In Progress\", \"Done\"]\ndefinition_of_done: [\"tests pass\"]\n",
+    );
+    write(
+        r,
+        "backlog/tasks/task-1 - One.md",
+        &ticket("TASK-1", "To Do", Some(1000)),
+    );
+    write(
+        r,
+        "backlog/tasks/task-2 - Two.md",
+        &ticket("TASK-2", "To Do", Some(2000)),
+    );
+    write(
+        r,
+        "backlog/tasks/task-3 - Three.md",
+        &ticket("TASK-3", "In Progress", None),
+    );
+    write(
+        r,
+        "backlog/completed/task-4 - Four.md",
+        &ticket("TASK-4", "Done", None),
+    );
+    dir
+}
+
+fn start(root: &Path) -> u16 {
+    let server = devkit_web::bind(root, 0, None).unwrap();
+    let port = server.port();
+    std::thread::spawn(move || server.run());
+    port
+}
+
+/// One HTTP request; returns the status and the body.
+fn call(
+    port: u16,
+    method: &str,
+    path: &str,
+    body: Option<&Value>,
+    headers: &[(&str, &str)],
+) -> (u16, String) {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let mut req = format!(
+        "{method} {path} HTTP/1.1\r\nConnection: close\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    if !headers.iter().any(|(k, _)| *k == "Host") {
+        req += &format!("Host: 127.0.0.1:{port}\r\n");
+    }
+    if !body.is_empty() && !headers.iter().any(|(k, _)| *k == "Content-Type") {
+        req += "Content-Type: application/json\r\n";
+    }
+    for (k, v) in headers {
+        req += &format!("{k}: {v}\r\n");
+    }
+    s.write_all(format!("{req}\r\n{body}").as_bytes()).unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    let status = out[9..12].parse().unwrap();
+    let body = out
+        .split_once("\r\n\r\n")
+        .map(|(_, b)| b.to_string())
+        .unwrap_or_default();
+    (status, body)
+}
+
+fn get(port: u16, path: &str) -> Value {
+    let (status, body) = call(port, "GET", path, None, &[]);
+    assert_eq!(status, 200, "{path}: {body}");
+    serde_json::from_str(&body).unwrap()
+}
+
+fn column(board: &Value, status: &str) -> Vec<String> {
+    board["tickets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["status"] == status)
+        .map(|t| t["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+// WEB-001: the page and its assets come from the binary.
+#[test]
+fn serves_the_page() {
+    let r = repo();
+    let port = start(r.path());
+    let (status, html) = call(port, "GET", "/", None, &[]);
+    assert_eq!(status, 200);
+    assert!(html.contains("<script src=\"/app.js\"></script>"));
+    assert_eq!(call(port, "GET", "/app.js", None, &[]).0, 200);
+    assert_eq!(call(port, "GET", "/app.css", None, &[]).0, 200);
+    assert_eq!(call(port, "GET", "/nope", None, &[]).0, 404);
+}
+
+// A busy port moves on to a free one.
+#[test]
+fn busy_port_moves_on() {
+    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let busy = taken.local_addr().unwrap().port();
+    let r = repo();
+    let server = devkit_web::bind(r.path(), busy, None).unwrap();
+    assert_ne!(server.port(), busy);
+    assert!(server.url().starts_with("http://127.0.0.1:"));
+}
+
+// Only this machine's pages can write.
+#[test]
+fn foreign_requests_are_refused() {
+    let r = repo();
+    let port = start(r.path());
+    let edit = json!({"status": "Done"});
+    let path = "/api/tickets/app/TASK-1/move";
+    assert_eq!(
+        call(
+            port,
+            "GET",
+            "/api/board",
+            None,
+            &[("Host", "evil.example:80")]
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        call(
+            port,
+            "POST",
+            path,
+            Some(&edit),
+            &[("Content-Type", "text/plain")]
+        )
+        .0,
+        415
+    );
+    assert_eq!(
+        call(
+            port,
+            "POST",
+            path,
+            Some(&edit),
+            &[("Origin", "http://evil.example")]
+        )
+        .0,
+        403
+    );
+    let ok = call(
+        port,
+        "POST",
+        path,
+        Some(&edit),
+        &[("Origin", &format!("http://localhost:{port}"))],
+    );
+    assert_eq!(ok.0, 200, "{}", ok.1);
+}
+
+// WEB-002: columns per status, ordered by ordinal; completed on request.
+#[test]
+fn board_and_moves() {
+    let r = repo();
+    let port = start(r.path());
+    let b = get(port, "/api/board");
+    assert_eq!(b["statuses"], json!(["To Do", "In Progress", "Done"]));
+    assert_eq!(column(&b, "To Do"), ["TASK-1", "TASK-2"]);
+    assert!(column(&b, "Done").is_empty());
+    assert_eq!(
+        column(&get(port, "/api/board?completed=1"), "Done"),
+        ["TASK-4"]
+    );
+
+    // Within a column: order only.
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-2/move",
+        Some(&json!({"status": "To Do", "before": "TASK-1"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(
+        column(&get(port, "/api/board"), "To Do"),
+        ["TASK-2", "TASK-1"]
+    );
+    let two = fs::read_to_string(r.path().join("backlog/tasks/task-2 - Two.md")).unwrap();
+    assert!(
+        two.contains("status: To Do\n") && two.contains("ordinal: 500\n"),
+        "{two}"
+    );
+
+    // To another column, after a card: status and order.
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-1/move",
+        Some(&json!({"status": "in progress", "after": "TASK-3"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    let b = get(port, "/api/board");
+    assert_eq!(column(&b, "In Progress"), ["TASK-3", "TASK-1"]);
+    assert_eq!(column(&b, "To Do"), ["TASK-2"]);
+    let three = fs::read_to_string(r.path().join("backlog/tasks/task-3 - Three.md")).unwrap();
+    assert!(
+        three.contains("ordinal: 1000\n"),
+        "a neighbour without ordinal is given one: {three}"
+    );
+
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-1/move",
+        Some(&json!({"status": "Bogus"})),
+        &[],
+    );
+    assert_eq!(s, 400);
+    assert!(body.contains("unknown status `Bogus`"), "{body}");
+}
+
+// WEB-003, WEB-005: edit every field; a stale edit is refused with the current version.
+#[test]
+fn edit_create_and_conflicts() {
+    let r = repo();
+    let d = r.path();
+    let port = start(d);
+    let t = get(port, "/api/tickets/app/TASK-1");
+    let version = t["version"].as_str().unwrap().to_string();
+    let edit = json!({
+        "title": "Renamed", "status": "Done", "labels": ["feat"], "assignee": ["@me"], "milestone": "m-1",
+        "dependencies": ["2"], "description": "Why.", "plan": "How.", "notes": "Old.", "append_notes": ["New."],
+        "final_summary": "Done.", "add_ac": ["More"], "check_ac": [1]
+    });
+    let (s, body) = call(
+        port,
+        "PUT",
+        "/api/tickets/app/TASK-1",
+        Some(&json!({"version": version, "edit": edit})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    let t: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(t["title"], "Renamed");
+    assert_eq!(t["dependencies"], json!(["TASK-2"]));
+    assert_eq!(t["notes"], "Old.\n\nNew.");
+    assert_eq!(t["acceptance_criteria"][0]["checked"], true);
+    assert_eq!(t["acceptance_criteria"][1]["text"], "More");
+    assert_ne!(t["version"].as_str().unwrap(), version);
+
+    // Someone else edits the file; the stale save is refused, with the current ticket.
+    let stamp = get(port, "/api/changes")["stamp"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let path = d.join("backlog/tasks/task-1 - One.md");
+    let changed = fs::read_to_string(&path)
+        .unwrap()
+        .replace("title: Renamed", "title: Theirs");
+    fs::write(&path, &changed).unwrap();
+    assert_ne!(
+        get(port, &format!("/api/changes?since={stamp}"))["stamp"]
+            .as_str()
+            .unwrap(),
+        stamp
+    );
+    let (s, body) = call(
+        port,
+        "PUT",
+        "/api/tickets/app/TASK-1",
+        Some(&json!({"version": t["version"], "edit": {"title": "Mine"}})),
+        &[],
+    );
+    assert_eq!(s, 409);
+    let refused: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(refused["current"]["title"], "Theirs");
+    assert_eq!(fs::read_to_string(&path).unwrap(), changed);
+
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app",
+        Some(&json!({"title": "From the web", "labels": ["fix"]})),
+        &[],
+    );
+    assert_eq!(s, 201, "{body}");
+    let created: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(created["id"], "TASK-5");
+    assert_eq!(created["definition_of_done"][0]["text"], "tests pass");
+    assert!(d.join("backlog/tasks/task-5 - From-the-web.md").is_file());
+    assert_eq!(
+        call(
+            port,
+            "POST",
+            "/api/tickets/app",
+            Some(&json!({"title": " "})),
+            &[]
+        )
+        .0,
+        400
+    );
+}

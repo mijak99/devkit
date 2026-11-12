@@ -27,7 +27,7 @@ One binary built from four crates, plus the agent plugin:
 - **index**: SQLite cache of per-file parse results, and text for search; trace and matrix queries over the relations. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)): [index.md](index.md).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core: [cli.md](cli.md).
 - **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
-- **web**: local HTTP API over core, file watcher pushing changes to the browser, and the embedded single-page UI (board, item pages, search, configuration).
+- **web**: local HTTP API over core, change notification to open pages, and the embedded single-page UI (board, item pages, search, configuration): [web.md](web.md).
 
 ## Data & state
 
@@ -61,3 +61,4 @@ One binary built from four crates, plus the agent plugin:
 - [0012 ID allocation reads files only](../adr/0012-id-allocation-from-files.md)
 - [0013 Items belong to the system whose location holds them](../adr/0013-ownership-by-configured-location.md)
 - [0014 Backlog.md compatibility covers files and flags, not output](../adr/0014-own-output-backlog-files-and-flags.md)
+- [0015 Small blocking server, plain embedded UI, polled change detection](../adr/0015-web-stack.md)

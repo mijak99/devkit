@@ -670,3 +670,112 @@ fn release_commands() {
         assert!(errors.is_empty(), "{args:?}: {errors:?}");
     }
 }
+
+/// A JSON request to a devkit web server; returns the status and body.
+fn web(port: u16, method: &str, path: &str, body: &serde_json::Value) -> (u16, String) {
+    use std::io::{Read, Write};
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let body = body.to_string();
+    let req = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    s.write_all(req.as_bytes()).unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    (
+        out[9..12].parse().unwrap(),
+        out.split_once("\r\n\r\n")
+            .map(|(_, b)| b.to_string())
+            .unwrap_or_default(),
+    )
+}
+
+/// A file without its date lines, which differ by when each edit ran.
+fn undated(path: &Path) -> String {
+    fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with("updated_date:") && !l.starts_with("created_date:"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+// WEB-004: a web edit and the equivalent CLI edit write the same file.
+#[test]
+fn web_and_cli_write_the_same_files() {
+    let (a, b) = (repo(&[("app", ".")]), repo(&[("app", ".")]));
+    let server = devkit_web::bind(a.path(), 0, None).unwrap();
+    let port = server.port();
+    std::thread::spawn(move || server.run());
+
+    let get = web(
+        port,
+        "GET",
+        "/api/tickets/app/TASK-1",
+        &serde_json::Value::Null,
+    );
+    let version: serde_json::Value = serde_json::from_str(&get.1).unwrap();
+    let edit = serde_json::json!({
+        "title": "Renamed", "status": "In Progress", "labels": ["feat", "web"], "assignee": ["@me"],
+        "milestone": "m-1", "dependencies": ["2"], "description": "Why.", "plan": "How.",
+        "append_notes": ["Later."], "final_summary": "Done.", "add_ac": ["Three"], "check_ac": [2]
+    });
+    let (s, body) = web(
+        port,
+        "PUT",
+        "/api/tickets/app/TASK-1",
+        &serde_json::json!({"version": version["version"], "edit": edit}),
+    );
+    assert_eq!(s, 200, "{body}");
+    ok(
+        b.path(),
+        &[
+            "task",
+            "edit",
+            "1",
+            "-t",
+            "Renamed",
+            "-s",
+            "In Progress",
+            "-l",
+            "feat,web",
+            "-a",
+            "@me",
+            "-m",
+            "m-1",
+            "--dep",
+            "2",
+            "-d",
+            "Why.",
+            "--plan",
+            "How.",
+            "--append-notes",
+            "Later.",
+            "--final-summary",
+            "Done.",
+            "--ac",
+            "Three",
+            "--check-ac",
+            "2",
+        ],
+    );
+    assert_eq!(undated(&ticket(a.path())), undated(&ticket(b.path())));
+
+    let (s, body) = web(
+        port,
+        "POST",
+        "/api/tickets/app",
+        &serde_json::json!({"title": "From both", "labels": ["fix"], "add_ac": ["One"]}),
+    );
+    assert_eq!(s, 201, "{body}");
+    ok(
+        b.path(),
+        &["task", "create", "From both", "-l", "fix", "--ac", "One"],
+    );
+    let created = "backlog/tasks/task-2 - From-both.md";
+    assert_eq!(
+        undated(&a.path().join(created)),
+        undated(&b.path().join(created))
+    );
+}

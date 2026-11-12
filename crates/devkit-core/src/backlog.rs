@@ -12,6 +12,9 @@ pub struct BacklogConfig {
     pub statuses: Vec<String>,
     pub default_status: String,
     pub definition_of_done: Vec<String>,
+    /// The web UI's port and whether `serve` opens a browser.
+    pub default_port: u16,
+    pub auto_open_browser: bool,
 }
 
 impl Default for BacklogConfig {
@@ -21,6 +24,8 @@ impl Default for BacklogConfig {
             statuses: vec!["To Do".into(), "In Progress".into(), "Done".into()],
             default_status: "To Do".into(),
             definition_of_done: Vec::new(),
+            default_port: 6420,
+            auto_open_browser: true,
         }
     }
 }
@@ -68,6 +73,13 @@ impl BacklogConfig {
                 .as_str()
                 .map_or(d.default_status, String::from),
             definition_of_done: list("definition_of_done"),
+            default_port: y["default_port"]
+                .as_i64()
+                .and_then(|p| u16::try_from(p).ok())
+                .unwrap_or(d.default_port),
+            auto_open_browser: y["auto_open_browser"]
+                .as_bool()
+                .unwrap_or(d.auto_open_browser),
         })
     }
 

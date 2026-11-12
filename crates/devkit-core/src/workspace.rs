@@ -806,6 +806,7 @@ impl FileRecord {
                 .filter_map(|l| l.trim().strip_prefix("Renumbered:")?.split_once("->"))
                 .map(|(old, _)| old.trim().to_string())
                 .collect(),
+            ordinal: s("ordinal").and_then(|o| o.parse().ok()),
         };
         let me = self.push(Item {
             system: sys.name.clone(),

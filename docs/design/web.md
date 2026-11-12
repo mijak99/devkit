@@ -1,0 +1,40 @@
+# Web server
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005
+
+How `devkit serve` serves the board and writes through the core. What the user sees: [web-ux.md](web-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
+
+## Shape
+
+`devkit-web` runs a small blocking HTTP server on 127.0.0.1 with one thread per request. The page, its script and stylesheet are compiled into the binary; there is no build step outside `cargo build`. The browser holds no file logic: it reads JSON, sends edits as JSON, and renders what the server returns.
+
+## Ticket operations live in core
+
+Creating and editing a ticket are core operations (`tickets::create`, `tickets::edit`) taking the same fields the CLI flags carry, and returning a file change for `Workspace::write`. The CLI and the server both call them, so the same edit yields the same bytes (WEB-004, [ADR 0008](../adr/0008-web-writes-through-core.md)).
+
+Moving a ticket sets its status and its `ordinal`. A card dropped between two others gets the ordinal halfway between theirs; when there is no room, the column's ordinals are respaced (1000, 2000, ...) and all those files are written in one `write_all` batch.
+
+## API
+
+| Method and path | Does |
+|---|---|
+| `GET /api/board?system=&completed=&archived=` | the systems, the board's statuses, and its tickets with their card fields: active ones, plus completed and archived ones when asked |
+| `GET /api/tickets/<system>/<id>` | one ticket: every editable field and its version |
+| `POST /api/tickets/<system>` | create; returns the ticket |
+| `PUT /api/tickets/<system>/<id>` | edit; body is the changed fields and the version they were based on |
+| `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
+| `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
+
+A version is a hash of the file's content as read. An edit based on another version is refused with 409 and the current ticket (WEB-005). A move is applied to the tickets as they are on disk when it arrives. Errors return 4xx with the core's message.
+
+## Changes on disk
+
+The server keeps a stamp of the repository: a hash over every source file's path, modification time and size, the same listing the index uses. `GET /api/changes` compares it every few hundred milliseconds and returns when it differs, and the page then refetches what it shows. Every request opens the workspace through the index, so reads always reflect the files.
+
+## Safety
+
+The server listens on 127.0.0.1 only. Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding), writes must be JSON (`Content-Type: application/json`, so a cross-site form cannot send them), and a write carrying an `Origin` that is not the server's own is refused.
+
+## Where to look
+
+- `crates/devkit-web/src/` (server, routes, embedded `ui/`); `crates/devkit-core/src/tickets.rs`
+- `crates/devkit-web/tests/`

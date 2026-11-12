@@ -87,6 +87,8 @@ pub struct TicketFields {
     pub final_summary: bool,
     /// Earlier IDs, from `Renumbered: OLD -> NEW` lines in the notes.
     pub renumbered_from: Vec<String>,
+    /// Board position (Backlog.md's `ordinal`).
+    pub ordinal: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

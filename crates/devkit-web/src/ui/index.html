@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>devkit board</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>devkit</h1>
+    <select id="system" aria-label="System" hidden></select>
+    <label><input type="checkbox" id="show-completed"> Show completed</label>
+    <label><input type="checkbox" id="show-archived"> Show archived</label>
+    <button id="new" type="button">New ticket</button>
+    <span id="message" role="status" aria-live="polite"></span>
+  </header>
+  <main id="board" class="board" aria-label="Board"></main>
+  <aside id="panel" class="panel" aria-label="Ticket" hidden></aside>
+  <script src="/app.js"></script>
+</body>
+</html>

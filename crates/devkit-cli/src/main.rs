@@ -1,12 +1,11 @@
 //! The devkit command line: Backlog.md's ticket commands over devkit-core.
 
 use clap::{Args, Parser, Subcommand};
-use devkit_core::backlog::{now_utc, ticket_file_name};
 use devkit_core::item::TicketFields;
-use devkit_core::relations::set_blockers;
+use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::{
     BacklogConfig, Checklist, Item, Kind, Location, Resolution, Section, SystemDecl, TicketDoc,
-    Value, Workspace,
+    Workspace,
 };
 use serde_json::{Value as Json, json};
 use std::path::Path;
@@ -54,6 +53,16 @@ enum Cmd {
     /// Release notes, planned versus shipped, and composite releases.
     #[command(subcommand)]
     Release(release::ReleaseCmd),
+    /// The web board on 127.0.0.1; prints its address.
+    Serve {
+        /// Port to try first (default: default_port from backlog/config.yml);
+        /// a busy port moves on to a free one.
+        #[arg(short, long)]
+        port: Option<u16>,
+        /// Do not open a browser.
+        #[arg(long)]
+        no_open: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -271,6 +280,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Hook(HookCmd::CommitMsg { file }) => return commit_msg(&ws, &file),
         Cmd::Hook(HookCmd::Install) => return install_hook(&ws),
         Cmd::Release(c) => return release::run(&ws, &c),
+        Cmd::Serve { port, no_open } => return serve(&ws, scope, port, no_open),
         Cmd::Check(a) => return check(&ws, scope, &a),
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
@@ -394,6 +404,41 @@ fn install_hook(ws: &Workspace) -> Result<(), String> {
     }
     println!("Installed {}", path.display());
     Ok(())
+}
+
+/// WEB-001: serves until stopped, on the first free port from the
+/// configured one, and always prints the address.
+fn serve(
+    ws: &Workspace,
+    scope: Option<&SystemDecl>,
+    port: Option<u16>,
+    no_open: bool,
+) -> Result<(), String> {
+    let sys = scope.unwrap_or(&ws.config.systems[0]);
+    let cfg = config(ws, sys)?;
+    let server = devkit_web::bind(
+        &ws.root,
+        port.unwrap_or(cfg.default_port),
+        Some(sys.name.clone()),
+    )?;
+    let url = server.url();
+    println!("devkit board: {url}  (Ctrl+C stops it)");
+    if cfg.auto_open_browser && !no_open {
+        let _ = open_browser(&url);
+    }
+    server.run();
+    Ok(())
+}
+
+fn open_browser(url: &str) -> std::io::Result<std::process::Child> {
+    use std::process::Command;
+    if cfg!(windows) {
+        Command::new("cmd").args(["/C", "start", "", url]).spawn()
+    } else if cfg!(target_os = "macos") {
+        Command::new("open").arg(url).spawn()
+    } else {
+        Command::new("xdg-open").arg(url).spawn()
+    }
 }
 
 /// IDS-001
@@ -766,94 +811,33 @@ fn print_json(j: &Json) -> Result<(), String> {
 
 // ---- writing ----
 
-fn strings(v: &[String]) -> Value {
-    Value::List(
-        v.iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .collect(),
-    )
-}
-
-/// Applies the flags create and edit share to a ticket of `system`. Fails
-/// before anything is written.
-fn apply(doc: &mut TicketDoc, system: &str, cfg: &BacklogConfig, f: &Fields) -> Result<(), String> {
-    let fm = doc.frontmatter_mut().ok_or("the file has no frontmatter")?;
-    if let Some(s) = &f.status {
-        let st = cfg.status(s).ok_or_else(|| {
-            format!(
-                "unknown status `{s}`; statuses: {}",
-                cfg.statuses.join(", ")
-            )
-        })?;
-        fm.set("status", &Value::Str(st.to_string()));
-    }
-    if let Some(v) = &f.labels {
-        fm.set("labels", &strings(v));
-    }
-    if let Some(v) = &f.assignee {
-        fm.set("assignee", &strings(v));
-    }
-    match f.milestone.as_deref().map(str::trim) {
-        Some("") => {
-            fm.remove("milestone");
-        }
-        Some(m) => fm.set("milestone", &Value::Str(m.to_string())),
-        None => {}
-    }
-    if let Some(v) = &f.deps {
-        // ponytail: `worker:3` takes this system's ticket prefix; per-system prefixes if they ever differ.
-        let refs: Vec<String> = v
-            .iter()
-            .map(|r| match r.split_once(':') {
-                Some((s, id)) => format!("{}:{}", s.trim(), cfg.ticket_id(id)),
-                None => cfg.ticket_id(r),
-            })
-            .collect();
-        set_blockers(fm, system, &refs).map_err(|e| e.to_string())?;
-    }
-    let body = doc.body_mut();
-    for (text, section) in [
-        (&f.description, Section::Description),
-        (&f.plan, Section::Plan),
-        (&f.notes, Section::Notes),
-        (&f.final_summary, Section::FinalSummary),
-    ] {
-        if let Some(t) = text {
-            body.set_section(section, t);
+impl Fields {
+    /// The flags as a core ticket edit.
+    fn edit(&self) -> TicketEdit {
+        TicketEdit {
+            description: self.description.clone(),
+            status: self.status.clone(),
+            labels: self.labels.clone(),
+            assignee: self.assignee.clone(),
+            milestone: self.milestone.clone(),
+            dependencies: self.deps.clone(),
+            plan: self.plan.clone(),
+            notes: self.notes.clone(),
+            final_summary: self.final_summary.clone(),
+            add_ac: self.ac.clone(),
+            ..TicketEdit::default()
         }
     }
-    for ac in &f.ac {
-        body.add_item(Checklist::AcceptanceCriteria, ac);
-    }
-    Ok(())
 }
 
 fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String> {
-    let cfg = config(ws, sys)?;
-    let id = ws.next_ticket_id(&sys.name, &cfg.task_prefix);
-    let title = a.title.trim();
-    if title.is_empty() {
-        return Err("the title is empty".into());
-    }
-    let now = Value::Str(now_utc());
-    let mut doc = TicketDoc::parse("---\n---\n");
-    let fm = doc.frontmatter_mut().expect("frontmatter was just written");
-    fm.set("id", &Value::Str(id.clone()));
-    fm.set("title", &Value::Str(title.to_string()));
-    fm.set("status", &Value::Str(cfg.default_status.clone()));
-    fm.set("assignee", &Value::List(vec![]));
-    fm.set("created_date", &now);
-    fm.set("updated_date", &now);
-    fm.set("labels", &Value::List(vec![]));
-    fm.set("dependencies", &Value::List(vec![]));
-    apply(&mut doc, &sys.name, &cfg, &a.fields).map_err(|e| format!("{e}; nothing written"))?;
-    for item in &cfg.definition_of_done {
-        doc.body_mut().add_item(Checklist::DefinitionOfDone, item);
-    }
-    let path = ws.tickets_dir(sys).join(ticket_file_name(&id, title));
-    ws.write(&path, None, &doc.render())
+    let edit = TicketEdit {
+        title: Some(a.title.clone()),
+        ..a.fields.edit()
+    };
+    let (id, path, text) =
+        tickets::create(ws, sys, &edit).map_err(|e| format!("{e}; nothing written"))?;
+    ws.write(&path, None, &text)
         .map_err(|e| format!("creating {id}: {e}; nothing written"))?;
     println!("Created {id} ({})", slash(&path));
     Ok(())
@@ -868,37 +852,18 @@ fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), 
         .system(&item.system)
         .expect("items belong to declared systems");
     let ctx = |e: String| format!("{} ({}): {e}; nothing written", item.id, slash(&item.path));
-    let cfg = config(ws, sys).map_err(ctx)?;
-    let (src, mut doc) = load(ws, item)?;
-    apply(&mut doc, &sys.name, &cfg, &a.fields).map_err(ctx)?;
-    let fm = doc
-        .frontmatter_mut()
-        .expect("apply checked the frontmatter");
-    if let Some(t) = &a.title {
-        fm.set("title", &Value::Str(t.trim().to_string()));
-    }
-    if !a.add_label.is_empty() || !a.remove_label.is_empty() {
-        let mut labels = fm.get_list("labels").map_err(|e| ctx(e.to_string()))?;
-        for l in a.add_label.iter().map(|l| l.trim()) {
-            if !l.is_empty() && !labels.iter().any(|x| x == l) {
-                labels.push(l.to_string());
-            }
-        }
-        labels.retain(|x| !a.remove_label.iter().any(|r| r.trim() == x));
-        fm.set("labels", &Value::List(labels));
-    }
-    fm.set("updated_date", &Value::Str(now_utc()));
-    let body = doc.body_mut();
-    for note in &a.append_notes {
-        body.append_section(Section::Notes, note);
-    }
-    for (indexes, checked) in [(&a.check_ac, true), (&a.uncheck_ac, false)] {
-        for &i in indexes {
-            body.set_checked(Checklist::AcceptanceCriteria, i, checked)
-                .map_err(|e| ctx(e.to_string()))?;
-        }
-    }
-    ws.write(&item.path, Some(&src), &doc.render())
+    let (src, _) = load(ws, item)?;
+    let edit = TicketEdit {
+        title: a.title.clone(),
+        add_labels: a.add_label.clone(),
+        remove_labels: a.remove_label.clone(),
+        append_notes: a.append_notes.clone(),
+        check_ac: a.check_ac.clone(),
+        uncheck_ac: a.uncheck_ac.clone(),
+        ..a.fields.edit()
+    };
+    let text = tickets::edit(ws, sys, &src, &edit).map_err(ctx)?;
+    ws.write(&item.path, Some(&src), &text)
         .map_err(|e| ctx(e.to_string()))?;
     println!("Updated {} ({})", item.id, slash(&item.path));
     Ok(())
