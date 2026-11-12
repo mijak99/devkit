@@ -14,7 +14,7 @@ flowchart LR
   cli --> core
   serve --> core
   core <--> files[(Markdown + devkit.toml)]
-  core --> git[(git: commits, tags, worktrees)]
+  core --> git[(git: commits, tags)]
   core <--> index[(.devkit index)]
   backlog[Backlog.md] <--> files
 ```
@@ -58,3 +58,4 @@ One binary built from four crates, plus the agent plugin:
 - [0009 CLI first, no MCP server](../adr/0009-cli-before-mcp.md)
 - [0010 Duplicate IDs detected from files](../adr/0010-duplicates-detected-from-files.md)
 - [0011 Usage skill ships with devkit; workflow stays in flow](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)
+- [0012 ID allocation reads files only](../adr/0012-id-allocation-from-files.md)

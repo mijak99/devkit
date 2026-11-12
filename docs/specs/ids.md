@@ -10,11 +10,11 @@ Purpose: allocate readable IDs and repair collisions that branching produces.
 
 ### IDS-001: Allocation
 Status: approved
-`next task|adr|req <CAP>` SHALL return the lowest number above every ID of that kind in the system, counting the working tree, other worktrees of the repository, archived items, and requirement IDs that appear in the git history of the system's specs.
+`next task|adr|req <CAP>` SHALL return the lowest number above every ID of that kind in the system, counting the items present in the system's files, including archived and completed tickets. Allocation SHALL NOT read git.
 
 ### IDS-002: No reuse
 Status: approved
-An ID SHALL NOT be allocated again after its item is archived, completed or deleted, including requirements removed from the specs.
+An ID SHALL NOT be allocated again while an item with that ID exists in the system's files, archived and completed tickets included.
 
 ### IDS-003: Renumber
 Status: approved
