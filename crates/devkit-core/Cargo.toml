@@ -1,0 +1,16 @@
+[package]
+name = "devkit-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+yaml-rust2.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+yaml-rust2.workspace = true
