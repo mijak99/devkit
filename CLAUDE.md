@@ -1,0 +1,35 @@
+# devkit
+
+## Workflow
+
+Work in this repo follows the `flow` plugin from `mijak99/ai-skills`. Use its skills instead of ad-hoc steps:
+
+- `flow:deliver` to take a ticket in `backlog/tasks/` from triage to close.
+- `flow:triage`, `flow:spec`, `flow:design` and `flow:adr` for the individual steps.
+
+Outputs go to `docs/specs/`, `docs/design/` and `docs/adr/`, and every change is traced to a ticket.
+
+devkit is being built as flow's tool backend and may replace parts of flow. When a flow convention is wrong or missing for this repo:
+
+- Say so, and record the deviation as an ADR.
+- Don't silently work around it.
+
+[ADR 0011](docs/adr/0011-tool-skill-with-tool-workflow-in-flow.md) currently keeps the workflow in flow, so moving workflow into devkit means superseding it.
+
+## Dogfooding
+
+`backlog/` is in Backlog.md format, which devkit itself reads and writes. Keep hand edits within that format.
+
+`crates/devkit-core/tests/fixtures/backlog-md/` holds byte-exact golden data copied from Backlog.md. Never edit or reformat it.
+
+## Checks
+
+These are the definition of done, and CI runs the same steps:
+
+```
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all
+```
+
+You need Rust 1.88 or newer (edition 2024, let-chains). Files use LF line endings, which `.gitattributes` enforces.
