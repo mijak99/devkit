@@ -1,0 +1,59 @@
+# Architecture
+Specs: STO, SYS, CLI, REL, TRC, CHK, ID, CMT, RLS, SCH, WEB
+Tickets: TASK-1, TASK-2, TASK-3, TASK-4, TASK-5, TASK-6, TASK-7, TASK-8, TASK-9, TASK-10, TASK-11, TASK-12, TASK-13
+
+## Context
+
+devkit runs inside a git repository. Its inputs are markdown files written by people, agents (through the flow skills), Backlog.md and editors, plus git history and tags. Its outputs are the same markdown files and reports. It has no server-side state and no network dependency.
+
+```mermaid
+flowchart LR
+  person[Person] --> cli[devkit CLI]
+  agent[Agent via flow skills] --> cli
+  person --> web[Browser]
+  web <--> serve[devkit serve]
+  cli --> core
+  serve --> core
+  core <--> files[(Markdown + devkit.toml)]
+  core --> git[(git: commits, tags, worktrees)]
+  core <--> index[(.devkit index)]
+  backlog[Backlog.md] <--> files
+```
+
+## Components
+
+One binary built from four crates:
+
+- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it.
+- **index**: SQLite cache of items, relations and text for search; graph queries via petgraph. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)).
+- **cli**: argument parsing and `--plain`/`--json` rendering over core.
+- **web**: local HTTP API over core, file watcher pushing changes to the browser, and the embedded single-page UI (board, item pages, search, configuration).
+
+## Data & state
+
+- **Items**: ticket, requirement, ADR, design document, release; plus commits and tests as relation sources. An item is identified by system, kind and ID.
+- **Ticket files**: Backlog.md format ([ADR 0002](../adr/0002-backlog-md-file-compatibility.md)). Parsed into a model that keeps the original bytes and spans, so an edit rewrites only the span it touches and unknown content stays as it was.
+- **Requirements**: headings `### CAP-NNN: title` in `docs/specs/*.md`; the capability code comes from the file's frontmatter. One file holds many requirements.
+- **Relations**: from ticket frontmatter, document header lines, commit trailers and test files ([ADR 0005](../adr/0005-ticket-relation-storage.md)). Relation types and their reverse names come from configuration.
+- **Systems**: declared in the root `devkit.toml`; a file belongs to the deepest declared path containing it ([ADR 0004](../adr/0004-uniform-explicit-systems.md)).
+- **Schema**: one integer in `devkit.toml`; migrations recognise old file shapes ([ADR 0007](../adr/0007-shape-detected-migrations.md)).
+
+## Cross-cutting
+
+- **Errors**: a command either completes all its writes or makes none; multi-file operations (renumber, migrate) write to temporary files and rename at the end.
+- **Concurrency**: writes check the file's content hash against the one read; a mismatch refuses the write.
+- **Configuration**: `devkit.toml` for systems, relation types, schema and tag patterns; each system's Backlog.md `config.yml` for statuses, labels and ticket defaults.
+- **Output contract**: the `--json` schema is versioned and changes only with a migration-style notice.
+
+## Decisions
+
+- [0001 Rust, single binary](../adr/0001-rust-single-binary.md)
+- [0002 Backlog.md file compatibility](../adr/0002-backlog-md-file-compatibility.md)
+- [0003 Commit references as git trailers](../adr/0003-commit-refs-as-trailers.md)
+- [0004 Uniform, explicitly declared systems](../adr/0004-uniform-explicit-systems.md)
+- [0005 Ticket relations in Backlog.md fields first](../adr/0005-ticket-relation-storage.md)
+- [0006 The index is a disposable cache](../adr/0006-index-as-cache.md)
+- [0007 Migrations recognise file shapes](../adr/0007-shape-detected-migrations.md)
+- [0008 The web UI writes through the core](../adr/0008-web-writes-through-core.md)
+- [0009 CLI first, no MCP server](../adr/0009-cli-before-mcp.md)
+- [0010 Duplicate IDs detected from files](../adr/0010-duplicates-detected-from-files.md)
