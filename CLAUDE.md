@@ -16,6 +16,10 @@ devkit is being built as flow's tool backend and may replace parts of flow. When
 
 [ADR 0011](docs/adr/0011-tool-skill-with-tool-workflow-in-flow.md) currently keeps the workflow in flow, so moving workflow into devkit means superseding it.
 
+## Branching
+
+Until the MVP release (milestone `m-1`), features and tickets are committed directly on `main`. Spikes go on branches.
+
 ## Dogfooding
 
 `backlog/` is in Backlog.md format, which devkit itself reads and writes. Keep hand edits within that format.
