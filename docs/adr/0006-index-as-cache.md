@@ -2,7 +2,7 @@
 Status: Accepted
 Date: 2026-11-12
 Ticket: TASK-5
-Specs: CLI-005, TRC-001
+Specs: CLI-005, TRACE-001
 
 ## Context
 Listing, search and graph queries over thousands of files must be fast, but the markdown files are the only source of truth and are changed by editors, git and other tools.

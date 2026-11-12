@@ -21,14 +21,14 @@ SQLite index under .devkit/ with incremental refresh, petgraph queries, and the 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Deleting .devkit/ and rerunning any command gives identical results
-- [ ] #2 trace follows relations across systems to --depth (TRC-001)
-- [ ] #3 matrix lists gaps as in the TRC-002 scenario
-- [ ] #4 trace and matrix output text, markdown and JSON (TRC-003)
+- [ ] #2 trace follows relations across systems to --depth (TRACE-001)
+- [ ] #3 matrix lists gaps as in the TRACE-002 scenario
+- [ ] #4 trace and matrix output text, markdown and JSON (TRACE-003)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: TRC-001..003
+Triage: feat; spec written. Spec: TRACE-001..003
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

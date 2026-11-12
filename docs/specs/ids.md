@@ -1,6 +1,6 @@
 ---
 capability: Identifiers
-code: ID
+code: IDS
 ---
 # Identifiers
 
@@ -8,15 +8,15 @@ Purpose: allocate readable IDs and repair collisions that branching produces.
 
 ## Requirements
 
-### ID-001: Allocation
+### IDS-001: Allocation
 Ticket: TASK-7 · Status: active
 `next task|adr|req <CAP>` SHALL return the lowest number above every ID of that kind in the system, counting the working tree, other worktrees of the repository and archived items.
 
-### ID-002: No reuse
+### IDS-002: No reuse
 Ticket: TASK-7 · Status: active
 An ID SHALL NOT be allocated again after its item is archived, completed, retired or deleted while its number is still the highest ever used.
 
-### ID-003: Renumber
+### IDS-003: Renumber
 Ticket: TASK-7 · Status: active
 `renumber <ref>` SHALL give the named item the next free ID and rewrite every reference to it, in every system, in one operation. With two items sharing the ID, the file to renumber SHALL be given explicitly.
 
@@ -25,6 +25,6 @@ Ticket: TASK-7 · Status: active
 - WHEN `renumber` runs on that ID, naming one of the two files
 - THEN that ticket gets the next free ID, references to it are rewritten, and the other ticket and its references are unchanged
 
-### ID-004: Commit history untouched
+### IDS-004: Commit history untouched
 Ticket: TASK-7 · Status: active
 `renumber` SHALL NOT rewrite commits. It SHALL record the old and new ID in the renumbered ticket's notes so trailers in earlier commits still resolve.

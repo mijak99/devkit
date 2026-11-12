@@ -2,7 +2,7 @@
 Status: Accepted
 Date: 2026-11-12
 Ticket: TASK-4
-Specs: REL-003, REL-004
+Specs: LINK-003, LINK-004
 
 ## Context
 Backlog.md has `dependencies` and `parent_task_id` and validates them as local task IDs. devkit needs more relation types and references to other systems.

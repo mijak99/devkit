@@ -20,15 +20,15 @@ Tag patterns per system, planned content from milestones, shipped content from c
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 release notes groups shipped tickets by class label with their requirements (RLS-004)
-- [ ] #2 release diff lists planned-not-shipped and shipped-not-planned (RLS-005)
-- [ ] #3 Only commits touching the system's paths count towards its release (RLS-003)
-- [ ] #4 A composite release file is displayed and never validated (RLS-006)
+- [ ] #1 release notes groups shipped tickets by class label with their requirements (REL-004)
+- [ ] #2 release diff lists planned-not-shipped and shipped-not-planned (REL-005)
+- [ ] #3 Only commits touching the system's paths count towards its release (REL-003)
+- [ ] #4 A composite release file is displayed and never validated (REL-006)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: RLS-001..006
+Triage: feat; spec written. Spec: REL-001..006
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

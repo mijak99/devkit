@@ -20,15 +20,15 @@ The check command with one rule per requirement, severities, file:line findings 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each rule CHK-002..009 has a failing and a passing fixture
-- [ ] #2 Exit status is non-zero only when an error-level finding exists (CHK-001)
-- [ ] #3 The ADR immutability rule uses git history to find the acceptance commit (CHK-004)
-- [ ] #4 The end-state word list is configurable in devkit.toml (CHK-006)
+- [ ] #1 Each rule CHECK-002..009 has a failing and a passing fixture
+- [ ] #2 Exit status is non-zero only when an error-level finding exists (CHECK-001)
+- [ ] #3 The ADR immutability rule uses git history to find the acceptance commit (CHECK-004)
+- [ ] #4 The end-state word list is configurable in devkit.toml (CHECK-006)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: CHK-001..009
+Triage: feat; spec written. Spec: CHECK-001..009
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

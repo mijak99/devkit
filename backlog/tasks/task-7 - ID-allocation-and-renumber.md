@@ -21,16 +21,16 @@ next for tickets, ADRs and requirement codes, counting worktrees and archived it
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 next counts IDs in other worktrees and archived items (ID-001)
-- [ ] #2 An archived highest ID is not handed out again (ID-002)
-- [ ] #3 The ID-003 collision scenario passes end to end
-- [ ] #4 renumber writes the old and new ID into the ticket notes and leaves commits untouched (ID-004)
+- [ ] #1 next counts IDs in other worktrees and archived items (IDS-001)
+- [ ] #2 An archived highest ID is not handed out again (IDS-002)
+- [ ] #3 The IDS-003 collision scenario passes end to end
+- [ ] #4 renumber writes the old and new ID into the ticket notes and leaves commits untouched (IDS-004)
 - [ ] #5 renumber is all-or-nothing: an injected failure leaves every file unchanged
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: ID-001..004
+Triage: feat; spec written. Spec: IDS-001..004
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

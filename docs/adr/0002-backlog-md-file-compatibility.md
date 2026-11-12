@@ -2,7 +2,7 @@
 Status: Accepted
 Date: 2026-11-12
 Ticket: TASK-1
-Specs: STO-001, STO-002, STO-003, STO-004
+Specs: STORE-001, STORE-002, STORE-003, STORE-004
 
 ## Context
 The flow skills and existing repositories use Backlog.md's ticket files. Collaborators may keep using Backlog.md itself on the same files. Backlog.md preserves frontmatter keys it does not know.

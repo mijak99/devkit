@@ -1,6 +1,6 @@
 # Architecture
-Specs: STO, SYS, CLI, REL, TRC, CHK, ID, CMT, RLS, SCH, WEB
-Tickets: TASK-1, TASK-2, TASK-3, TASK-4, TASK-5, TASK-6, TASK-7, TASK-8, TASK-9, TASK-10, TASK-11, TASK-12, TASK-13
+Specs: STORE, SYS, CLI, LINK, TRACE, CHECK, IDS, GIT, REL, MIGR, WEB, AGENT
+Tickets: TASK-1, TASK-2, TASK-3, TASK-4, TASK-5, TASK-6, TASK-7, TASK-8, TASK-9, TASK-10, TASK-11, TASK-12, TASK-13, TASK-15
 
 ## Context
 
@@ -22,11 +22,12 @@ flowchart LR
 
 ## Components
 
-One binary built from four crates:
+One binary built from four crates, plus the agent plugin:
 
 - **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it.
 - **index**: SQLite cache of items, relations and text for search; graph queries via petgraph. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core.
+- **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
 - **web**: local HTTP API over core, file watcher pushing changes to the browser, and the embedded single-page UI (board, item pages, search, configuration).
 
 ## Data & state
@@ -57,3 +58,4 @@ One binary built from four crates:
 - [0008 The web UI writes through the core](../adr/0008-web-writes-through-core.md)
 - [0009 CLI first, no MCP server](../adr/0009-cli-before-mcp.md)
 - [0010 Duplicate IDs detected from files](../adr/0010-duplicates-detected-from-files.md)
+- [0011 Usage skill ships with devkit; workflow stays in flow](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)

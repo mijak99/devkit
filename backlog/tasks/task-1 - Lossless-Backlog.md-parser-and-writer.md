@@ -19,15 +19,15 @@ Set up the Cargo workspace (core, index, cli, web) and build the ticket model in
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every vendored Backlog.md fixture round-trips byte-identical (STO-002)
-- [ ] #2 After editing one field, unknown frontmatter keys, sections and marker blocks are unchanged and in order (STO-003)
-- [ ] #3 A single-field edit changes only that field's bytes, checked by diff in tests (STO-004)
+- [ ] #1 Every vendored Backlog.md fixture round-trips byte-identical (STORE-002)
+- [ ] #2 After editing one field, unknown frontmatter keys, sections and marker blocks are unchanged and in order (STORE-003)
+- [ ] #3 A single-field edit changes only that field's bytes, checked by diff in tests (STORE-004)
 - [ ] #4 CI runs cargo test, cargo clippy -D warnings and cargo fmt --check on every push
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: STO-001..004
+Triage: feat; spec written. Spec: STORE-001..004
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

@@ -2,7 +2,7 @@
 Status: Accepted
 Date: 2026-11-12
 Ticket: TASK-10
-Specs: SCH-001, SCH-003, SCH-005, CHK-010
+Specs: MIGR-001, MIGR-003, MIGR-005, CHECK-010
 
 ## Context
 File formats will change. A repository-wide version alone misses files in an old shape that arrive by merging long-lived branches. Stamping a version into every file adds noise to every file, including flow documents with no frontmatter.

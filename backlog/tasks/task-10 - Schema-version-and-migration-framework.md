@@ -20,15 +20,15 @@ Schema integer in devkit.toml, write refusal for newer repositories, ordered mig
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An older binary refuses writes on a newer-schema repository and still lists tickets (SCH-002)
-- [ ] #2 Running the test migration twice changes nothing the second time (SCH-003)
-- [ ] #3 migrate --dry-run prints the diff and writes nothing (SCH-004)
-- [ ] #4 A file in the old shape merged into a current repository is flagged by check and fixed by migrate (SCH-005, CHK-010)
+- [ ] #1 An older binary refuses writes on a newer-schema repository and still lists tickets (MIGR-002)
+- [ ] #2 Running the test migration twice changes nothing the second time (MIGR-003)
+- [ ] #3 migrate --dry-run prints the diff and writes nothing (MIGR-004)
+- [ ] #4 A file in the old shape merged into a current repository is flagged by check and fixed by migrate (MIGR-005, CHECK-010)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: SCH-001..005, CHK-010
+Triage: feat; spec written. Spec: MIGR-001..005, CHECK-010
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->

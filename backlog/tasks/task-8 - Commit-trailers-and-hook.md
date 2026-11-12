@@ -20,14 +20,14 @@ Read Task/Req/ADR trailers and legacy subject references from git history as imp
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Trailers and legacy [TASK-n] subjects both yield implements relations (CMT-001, CMT-004)
-- [ ] #2 Unqualified references resolve by the commit's changed paths; a multi-system commit without qualified references is rejected by the hook (CMT-002, CMT-003)
-- [ ] #3 hook install writes a working commit-msg hook (CMT-003)
+- [ ] #1 Trailers and legacy [TASK-n] subjects both yield implements relations (GIT-001, GIT-004)
+- [ ] #2 Unqualified references resolve by the commit's changed paths; a multi-system commit without qualified references is rejected by the hook (GIT-002, GIT-003)
+- [ ] #3 hook install writes a working commit-msg hook (GIT-003)
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Triage: feat; spec written. Spec: CMT-001..004
+Triage: feat; spec written. Spec: GIT-001..004
 Risk: ambiguity low, impact low, reversibility easy, UI none
 <!-- SECTION:NOTES:END -->
