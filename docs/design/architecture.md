@@ -23,7 +23,7 @@ flowchart LR
 
 One binary built from four crates, plus the agent plugin:
 
-- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md).
+- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md).
 - **index**: SQLite cache of items, relations and text for search; graph queries via petgraph. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core.
 - **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
