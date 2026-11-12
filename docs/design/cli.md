@@ -12,7 +12,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `task create <title>` | new ticket with the next ID |
 | `task edit <id>` | change fields and sections |
 
-`<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
+`<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
 
 ## Scope
 

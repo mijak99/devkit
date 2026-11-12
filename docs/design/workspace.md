@@ -19,6 +19,9 @@ Each system is read from fixed locations under its path:
 | `docs/specs/*.md` | requirements, one per `CODE-NNN:` heading |
 | `docs/adr/NNNN-*.md` | ADR |
 | `docs/design/**/*.md` | design document |
+| the system's `tests` patterns (default `tests`) | test file |
+
+Test files are read after every system's other files, since they may name any system's requirements. Relations are then collected from all of them: [relations.md](relations.md).
 
 Nothing outside these locations is read, so an undeclared folder with its own `backlog/` is invisible, and Backlog.md's `decisions/` and `readme.md` files are not items. A file is kept only if the system reading it is its owner, the deepest declared path containing it; a root system therefore never picks up a nested system's files.
 

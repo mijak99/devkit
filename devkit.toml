@@ -5,3 +5,4 @@ profile = "flow@1"
 name = "devkit"
 path = "."
 tag = "v{version}"
+tests = ["crates/*/tests/*.rs"]

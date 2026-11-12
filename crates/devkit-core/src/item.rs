@@ -10,6 +10,8 @@ pub enum Kind {
     Requirement,
     Adr,
     Design,
+    /// A file matched by a system's `tests` paths; its ID is its path.
+    Test,
 }
 
 /// Where a ticket, draft or milestone file sits in the Backlog.md layout.

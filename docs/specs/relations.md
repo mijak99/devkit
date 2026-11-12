@@ -10,11 +10,11 @@ Purpose: typed, directed links between items, navigable in both directions.
 
 ### LINK-001: Configurable types
 Status: approved
-Relation types SHALL be defined in `devkit.toml`, each with a name, a reverse name and the item kinds allowed at each end.
+Relation types SHALL be definable in `devkit.toml`, each with a name, a reverse name and the item kinds allowed at each end. A configured type SHALL be added to the default types; one with a default type's name SHALL replace that default.
 
 ### LINK-002: Default types
 Status: approved
-Without configuration, devkit SHALL provide:
+devkit SHALL provide:
 
 | Relation | Reverse | From → To |
 |---|---|---|
@@ -27,6 +27,7 @@ Without configuration, devkit SHALL provide:
 | implements | implemented by | commit → ticket, requirement |
 | verifies | verified by | test → requirement |
 | changes | changed by | ticket → requirement, ADR, design document |
+| covers | covered by | ADR, design document → requirement |
 
 ### LINK-003: Ticket relations
 Status: approved
@@ -34,11 +35,16 @@ Backlog.md's `dependencies` SHALL be read and written as `blocked by` and `paren
 
 ### LINK-004: Document relations
 Status: approved
-Requirements, ADRs and design documents SHALL declare relations as header lines (`Refines:`, `Uses:`, `Supersedes:`, `Specs:`) holding comma-separated references.
+Requirements, ADRs and design documents SHALL declare relations as header lines directly under their heading, holding comma-separated references: `Refines:`, `Uses:` and `Supersedes:` for those types, `Specs:` for `covers`, and a line named after any other type or reverse name for that relation. A capability code as a reference SHALL stand for every requirement of that capability.
+
+#### Scenario: Design document covering a capability
+- GIVEN a design document with the header line `Specs: STORE, CLI-001`
+- WHEN the workspace is read
+- THEN the document covers every `STORE` requirement and `CLI-001`
 
 ### LINK-005: Test references
 Status: approved
-A requirement ID appearing in a file under a system's configured test paths SHALL create a `verifies` relation from that test file to the requirement.
+A requirement ID appearing in a file matched by a system's `tests` paths SHALL create a `verifies` relation from that test file to the requirement. `tests` SHALL be a list of paths relative to the system's path, where `*` matches within one path segment and `**` across segments, and a matched folder includes every file below it; unset, it SHALL be `["tests"]`.
 
 ### LINK-006: Both directions
 Status: approved

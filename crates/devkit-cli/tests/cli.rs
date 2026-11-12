@@ -305,6 +305,25 @@ fn scope_follows_flag_then_directory() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("app, worker"));
 }
 
+// LINK-003: --dep keeps local blockers in dependencies, others in relations:.
+#[test]
+fn cross_system_dep_goes_to_relations() {
+    let r = repo(&[("app", "."), ("worker", "worker")]);
+    let d = r.path();
+    ok(d, &["task", "create", "Two"]);
+    ok(d, &["task", "edit", "1", "--dep", "2,worker:1"]);
+    let fm = doc(&ticket(d)).frontmatter().unwrap().clone();
+    assert_eq!(fm.get_list("dependencies").unwrap(), ["TASK-2"]);
+    assert_eq!(
+        fm.get_list("relations").unwrap(),
+        ["blocked by worker:TASK-1"]
+    );
+    ok(d, &["task", "edit", "1", "--dep", ""]);
+    let fm = doc(&ticket(d)).frontmatter().unwrap().clone();
+    assert!(fm.get_list("dependencies").unwrap().is_empty());
+    assert!(fm.get_list("relations").unwrap().is_empty());
+}
+
 // SYS-005: no system holds the working directory.
 #[test]
 fn reads_span_all_systems_and_writes_need_one() {

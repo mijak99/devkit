@@ -2,6 +2,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use devkit_core::backlog::{now_utc, ticket_file_name};
+use devkit_core::relations::set_blockers;
 use devkit_core::{
     BacklogConfig, Checklist, Item, Kind, Location, Resolution, Section, SystemDecl, TicketDoc,
     Value, Workspace,
@@ -535,18 +536,19 @@ fn print_json(j: &Json) -> Result<(), String> {
 
 // ---- writing ----
 
-fn strings(v: &[String], cfg: Option<&BacklogConfig>) -> Value {
+fn strings(v: &[String]) -> Value {
     Value::List(
         v.iter()
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
-            .map(|s| cfg.map_or(s.to_string(), |c| c.ticket_id(s)))
+            .map(String::from)
             .collect(),
     )
 }
 
-/// Applies the flags create and edit share. Fails before anything is written.
-fn apply(doc: &mut TicketDoc, cfg: &BacklogConfig, f: &Fields) -> Result<(), String> {
+/// Applies the flags create and edit share to a ticket of `system`. Fails
+/// before anything is written.
+fn apply(doc: &mut TicketDoc, system: &str, cfg: &BacklogConfig, f: &Fields) -> Result<(), String> {
     let fm = doc.frontmatter_mut().ok_or("the file has no frontmatter")?;
     if let Some(s) = &f.status {
         let st = cfg.status(s).ok_or_else(|| {
@@ -558,10 +560,10 @@ fn apply(doc: &mut TicketDoc, cfg: &BacklogConfig, f: &Fields) -> Result<(), Str
         fm.set("status", &Value::Str(st.to_string()));
     }
     if let Some(v) = &f.labels {
-        fm.set("labels", &strings(v, None));
+        fm.set("labels", &strings(v));
     }
     if let Some(v) = &f.assignee {
-        fm.set("assignee", &strings(v, None));
+        fm.set("assignee", &strings(v));
     }
     match f.milestone.as_deref().map(str::trim) {
         Some("") => {
@@ -571,7 +573,15 @@ fn apply(doc: &mut TicketDoc, cfg: &BacklogConfig, f: &Fields) -> Result<(), Str
         None => {}
     }
     if let Some(v) = &f.deps {
-        fm.set("dependencies", &strings(v, Some(cfg)));
+        // ponytail: `worker:3` takes this system's ticket prefix; per-system prefixes if they ever differ.
+        let refs: Vec<String> = v
+            .iter()
+            .map(|r| match r.split_once(':') {
+                Some((s, id)) => format!("{}:{}", s.trim(), cfg.ticket_id(id)),
+                None => cfg.ticket_id(r),
+            })
+            .collect();
+        set_blockers(fm, system, &refs).map_err(|e| e.to_string())?;
     }
     let body = doc.body_mut();
     for (text, section) in [
@@ -608,7 +618,7 @@ fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String
     fm.set("updated_date", &now);
     fm.set("labels", &Value::List(vec![]));
     fm.set("dependencies", &Value::List(vec![]));
-    apply(&mut doc, &cfg, &a.fields).map_err(|e| format!("{e}; nothing written"))?;
+    apply(&mut doc, &sys.name, &cfg, &a.fields).map_err(|e| format!("{e}; nothing written"))?;
     for item in &cfg.definition_of_done {
         doc.body_mut().add_item(Checklist::DefinitionOfDone, item);
     }
@@ -630,7 +640,7 @@ fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), 
     let ctx = |e: String| format!("{} ({}): {e}; nothing written", item.id, slash(&item.path));
     let cfg = config(ws, sys).map_err(ctx)?;
     let (src, mut doc) = load(ws, item)?;
-    apply(&mut doc, &cfg, &a.fields).map_err(ctx)?;
+    apply(&mut doc, &sys.name, &cfg, &a.fields).map_err(ctx)?;
     let fm = doc
         .frontmatter_mut()
         .expect("apply checked the frontmatter");

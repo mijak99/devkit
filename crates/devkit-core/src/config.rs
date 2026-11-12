@@ -1,5 +1,6 @@
 //! `devkit.toml`: the repository's schema version and declared systems.
 
+use crate::relations::{self, KINDS, RelationType};
 use serde::Deserialize;
 use std::path::{Component, Path, PathBuf};
 
@@ -10,6 +11,8 @@ pub struct Config {
     pub schema: u32,
     pub profile: Option<String>,
     pub systems: Vec<SystemDecl>,
+    /// The default relation types with the configured ones applied.
+    pub relations: Vec<RelationType>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,6 +21,25 @@ pub struct SystemDecl {
     /// Relative to the repository root, normalised (`.` for the root).
     pub path: PathBuf,
     pub tag: Option<String>,
+    /// Test file patterns relative to `path`, `/`-separated.
+    pub tests: Vec<String>,
+}
+
+impl Config {
+    /// The type `name` spells, and whether it is the type's name (`true`)
+    /// rather than its reverse name. Matched regardless of case.
+    pub fn relation(&self, name: &str) -> Option<(&RelationType, bool)> {
+        let name = name.trim();
+        self.relations.iter().find_map(|t| {
+            if t.name.eq_ignore_ascii_case(name) {
+                Some((t, true))
+            } else if t.reverse.eq_ignore_ascii_case(name) {
+                Some((t, false))
+            } else {
+                None
+            }
+        })
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -34,6 +56,10 @@ pub enum ConfigError {
     DuplicatePath(String, String),
     #[error("devkit.toml: path of system `{0}` must be relative and inside the repository")]
     BadPath(String),
+    #[error("devkit.toml: `tests` of system `{0}` must be relative and inside the repository")]
+    BadTests(String),
+    #[error("devkit.toml: relation type `{0}`: {1}")]
+    BadRelation(String, String),
 }
 
 #[derive(Deserialize)]
@@ -43,6 +69,8 @@ struct Raw {
     profile: Option<String>,
     #[serde(default)]
     system: Vec<RawSystem>,
+    #[serde(default)]
+    relation: Vec<RelationType>,
 }
 
 #[derive(Deserialize)]
@@ -51,6 +79,7 @@ struct RawSystem {
     name: String,
     path: String,
     tag: Option<String>,
+    tests: Option<Vec<String>>,
 }
 
 impl Config {
@@ -77,18 +106,70 @@ impl Config {
             if let Some(other) = systems.iter().find(|o| o.path == path) {
                 return Err(ConfigError::DuplicatePath(other.name.clone(), s.name));
             }
+            let tests = s
+                .tests
+                .unwrap_or_else(|| vec!["tests".into()])
+                .iter()
+                .map(|t| normalise(t).map(|p| p.to_string_lossy().replace('\\', "/")))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| ConfigError::BadTests(s.name.clone()))?;
             systems.push(SystemDecl {
                 name: s.name,
                 path,
                 tag: s.tag,
+                tests,
             });
         }
         Ok(Config {
             schema: raw.schema,
             profile: raw.profile,
             systems,
+            relations: merge_relations(raw.relation)?,
         })
     }
+}
+
+/// The defaults with `configured` added; one named like a default replaces
+/// it. Every name and reverse name must be unique, a symmetric type's own
+/// pair excepted, so a name always says which type and direction it means.
+fn merge_relations(configured: Vec<RelationType>) -> Result<Vec<RelationType>, ConfigError> {
+    let mut types = relations::default_types();
+    for t in configured {
+        let bad = |m: &str| ConfigError::BadRelation(t.name.clone(), m.into());
+        if t.name.trim().is_empty() || t.reverse.trim().is_empty() {
+            return Err(bad("name and reverse must not be empty"));
+        }
+        if let Some(k) = t
+            .from
+            .iter()
+            .chain(&t.to)
+            .find(|k| !KINDS.contains(&k.as_str()))
+        {
+            return Err(bad(&format!(
+                "unknown kind `{k}`; kinds: {}",
+                KINDS.join(", ")
+            )));
+        }
+        types.retain(|d| !d.name.eq_ignore_ascii_case(&t.name));
+        types.push(t);
+    }
+    let mut seen: Vec<(String, &str)> = Vec::new();
+    for t in &types {
+        let mut names = vec![t.name.to_lowercase()];
+        if !t.reverse.eq_ignore_ascii_case(&t.name) {
+            names.push(t.reverse.to_lowercase());
+        }
+        for n in names {
+            if let Some((_, other)) = seen.iter().find(|(s, _)| *s == n) {
+                return Err(ConfigError::BadRelation(
+                    t.name.clone(),
+                    format!("`{n}` is already a name of `{other}`"),
+                ));
+            }
+            seen.push((n, &t.name));
+        }
+    }
+    Ok(types)
 }
 
 /// A relative path with `.` and empty parts removed; `None` if absolute or
@@ -123,6 +204,43 @@ mod tests {
         assert_eq!(c.systems[0].path, PathBuf::from("."));
         assert_eq!(c.systems[1].path, PathBuf::from("worker"));
         assert_eq!(c.systems[1].tag.as_deref(), Some("worker/v{version}"));
+        assert_eq!(c.systems[0].tests, ["tests"]);
+    }
+
+    // LINK-001, LINK-002, LINK-005
+    #[test]
+    fn relation_types_and_tests() {
+        let base = "schema = 1\n[[system]]\nname = \"a\"\npath = \".\"\ntests = [\"crates/*/tests/*.rs\"]\n";
+        let c = Config::parse(base).unwrap();
+        assert_eq!(c.systems[0].tests, ["crates/*/tests/*.rs"]);
+        assert_eq!(c.relations, relations::default_types());
+        assert_eq!(
+            c.relation("Blocked By").map(|(t, f)| (t.name.as_str(), f)),
+            Some(("blocks", false))
+        );
+        let custom = "[[relation]]\nname = \"mitigates\"\nreverse = \"mitigated by\"\nfrom = [\"ticket\"]\nto = [\"requirement\"]\n[[relation]]\nname = \"blocks\"\nreverse = \"holds up\"\nfrom = [\"any\"]\nto = [\"any\"]\n";
+        let c = Config::parse(&format!("{base}{custom}")).unwrap();
+        assert_eq!(c.relations.len(), relations::default_types().len() + 1);
+        assert_eq!(c.relation("mitigated by").unwrap().0.name, "mitigates");
+        assert_eq!(c.relation("holds up").unwrap().0.name, "blocks");
+        assert!(c.relation("blocked by").is_none());
+        let clash = "[[relation]]\nname = \"waits\"\nreverse = \"child\"\nfrom = [\"any\"]\nto = [\"any\"]\n";
+        assert!(matches!(
+            Config::parse(&format!("{base}{clash}")),
+            Err(ConfigError::BadRelation(..))
+        ));
+        let kind =
+            "[[relation]]\nname = \"x\"\nreverse = \"y\"\nfrom = [\"bug\"]\nto = [\"any\"]\n";
+        assert!(matches!(
+            Config::parse(&format!("{base}{kind}")),
+            Err(ConfigError::BadRelation(..))
+        ));
+        assert!(matches!(
+            Config::parse(
+                "schema = 1\n[[system]]\nname = \"a\"\npath = \".\"\ntests = [\"../x\"]\n"
+            ),
+            Err(ConfigError::BadTests(_))
+        ));
     }
 
     #[test]

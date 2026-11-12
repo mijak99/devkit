@@ -23,7 +23,7 @@ flowchart LR
 
 One binary built from four crates, plus the agent plugin:
 
-- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md).
+- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md); relation types and collection: [relations.md](relations.md).
 - **index**: SQLite cache of items, relations and text for search; graph queries via petgraph. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core: [cli.md](cli.md).
 - **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
@@ -31,10 +31,10 @@ One binary built from four crates, plus the agent plugin:
 
 ## Data & state
 
-- **Items**: ticket, requirement, ADR, design document, release; plus commits and tests as relation sources. An item is identified by system, kind and ID.
+- **Items**: ticket, requirement, ADR, design document, test file, release; plus commits as relation sources. An item is identified by system, kind and ID.
 - **Ticket files**: Backlog.md format ([ADR 0002](../adr/0002-backlog-md-file-compatibility.md)). Parsed into a model that keeps the original bytes and spans, so an edit rewrites only the span it touches and unknown content stays as it was.
 - **Requirements**: headings `### CAP-NNN: title` in `docs/specs/*.md`; the capability code comes from the file's frontmatter. One file holds many requirements.
-- **Relations**: from ticket frontmatter, document header lines, commit trailers and test files ([ADR 0005](../adr/0005-ticket-relation-storage.md)). Relation types and their reverse names come from configuration.
+- **Relations**: from ticket frontmatter, document header lines, commit trailers and test files ([ADR 0005](../adr/0005-ticket-relation-storage.md)). Relation types and their reverse names are a default table extended by configuration.
 - **Systems**: declared in the root `devkit.toml`; a file belongs to the deepest declared path containing it ([ADR 0004](../adr/0004-uniform-explicit-systems.md)).
 - **Schema**: one integer in `devkit.toml`; migrations recognise old file shapes ([ADR 0007](../adr/0007-shape-detected-migrations.md)).
 
