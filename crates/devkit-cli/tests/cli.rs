@@ -598,3 +598,75 @@ fn commit_msg_hook() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("was not written by devkit"));
 }
+
+// REL-004, REL-005, REL-006 through the binary; JSON against the schema.
+#[test]
+fn release_commands() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    let toml = fs::read_to_string(d.join("devkit.toml")).unwrap();
+    fs::write(
+        d.join("devkit.toml"),
+        toml.replace("path = \".\"\n", "path = \".\"\ntag = \"v{version}\"\n"),
+    )
+    .unwrap();
+    ok(
+        d,
+        &["task", "create", "Planned", "-l", "feat", "-m", "1.0.0"],
+    );
+    ok(d, &["task", "edit", "1", "-l", "fix"]);
+    fs::create_dir_all(d.join("releases")).unwrap();
+    fs::write(
+        d.join("releases/platform.toml"),
+        "app = \"1.0.0\"\nother = \"2.0\"\n",
+    )
+    .unwrap();
+    let git = |args: &[&str]| {
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(d)
+                .output()
+                .unwrap()
+                .status
+                .success(),
+            "{args:?}"
+        )
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "t@example.com"]);
+    git(&["config", "user.name", "T"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "fix: first\n\nTask: TASK-1"]);
+    let notes = ok(d, &["release", "notes", "app", "1.0.0"]);
+    assert!(
+        notes.starts_with(
+            "# app 1.0.0\n\nFrom the first commit to HEAD (no tag v1.0.0 yet), 1 commits.\n"
+        ),
+        "{notes}"
+    );
+    assert!(notes.contains("\n## fix\n\n- TASK-1 app one\n"), "{notes}");
+    let diff = ok(d, &["release", "diff", "app", "1.0.0"]);
+    assert!(
+        diff.contains("## Planned, not shipped\n\n- TASK-2 Planned\n"),
+        "{diff}"
+    );
+    assert!(
+        diff.contains("## Shipped, not planned\n\n- TASK-1 app one\n"),
+        "{diff}"
+    );
+    assert_eq!(
+        ok(d, &["release", "show", "app", "platform"]),
+        "# platform (releases/platform.toml)\n\napp 1.0.0  tag v1.0.0\nother 2.0\n"
+    );
+    let v = validator();
+    for args in [
+        &["release", "notes", "app", "1.0.0", "--json"][..],
+        &["release", "diff", "app", "1.0.0", "--json"],
+        &["release", "show", "app", "platform", "--json"],
+    ] {
+        let out: serde_json::Value = serde_json::from_str(&ok(d, args)).unwrap();
+        let errors: Vec<_> = v.iter_errors(&out).map(|e| e.to_string()).collect();
+        assert!(errors.is_empty(), "{args:?}: {errors:?}");
+    }
+}

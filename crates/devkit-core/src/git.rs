@@ -74,7 +74,9 @@ pub fn changed_lines(dir: &Path, hash: &str, path: &str) -> Result<Vec<(usize, u
         .collect())
 }
 
-fn log(dir: &Path, range: &str) -> Result<Vec<Commit>, String> {
+/// Non-merge commits in `range` (anything `git log` takes), oldest first,
+/// with the files they changed.
+pub fn log(dir: &Path, range: &str) -> Result<Vec<Commit>, String> {
     let out = git(
         dir,
         &[

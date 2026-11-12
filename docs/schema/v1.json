@@ -129,6 +129,113 @@
       },
       "required": ["schema", "kind", "errors", "warnings", "findings"],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`release notes <system> <version>`: shipped tickets by class label, and every commit in the range.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "release-notes" },
+        "release": {
+          "allOf": [{ "$ref": "#/$defs/release" }],
+          "properties": {
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": { "type": "string" },
+                  "tickets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ticket": { "$ref": "#/$defs/ref" },
+                        "requirements": { "type": "array", "items": { "$ref": "#/$defs/ref" } }
+                      },
+                      "required": ["ticket", "requirements"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["label", "tickets"],
+                "additionalProperties": false
+              }
+            },
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hash": { "type": "string" },
+                  "subject": { "type": "string" },
+                  "tickets": { "$ref": "#/$defs/strings" }
+                },
+                "required": ["hash", "subject", "tickets"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["groups", "commits"],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": ["schema", "kind", "release"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`release diff <system> <version>`: planned against shipped tickets.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "release-diff" },
+        "release": {
+          "allOf": [{ "$ref": "#/$defs/release" }],
+          "properties": {
+            "planned": { "$ref": "#/$defs/refs" },
+            "shipped": { "$ref": "#/$defs/refs" },
+            "planned_not_shipped": { "$ref": "#/$defs/refs" },
+            "shipped_not_planned": { "$ref": "#/$defs/refs" }
+          },
+          "required": ["planned", "shipped", "planned_not_shipped", "shipped_not_planned"],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": ["schema", "kind", "release"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`release show <system> <name>`: a composite release file as written; nothing in it is validated.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "release" },
+        "release": {
+          "type": "object",
+          "properties": {
+            "system": { "type": "string" },
+            "name": { "type": "string" },
+            "path": { "type": "string" },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "system": { "type": "string" },
+                  "version": { "type": "string" },
+                  "tag": { "$ref": "#/$defs/text", "description": "The tag under that system's pattern; null for a system devkit.toml does not declare." }
+                },
+                "required": ["system", "version", "tag"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["system", "name", "path", "entries"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "kind", "release"],
+      "additionalProperties": false
     }
   ],
   "$defs": {
@@ -148,6 +255,19 @@
       },
       "required": ["system", "kind", "id", "title", "path"],
       "additionalProperties": false
+    },
+    "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
+    "release": {
+      "type": "object",
+      "description": "A release of one system: its tag, whether that tag exists (else the range runs to HEAD), and the earlier tag the range starts after.",
+      "properties": {
+        "system": { "type": "string" },
+        "version": { "type": "string" },
+        "tag": { "type": "string" },
+        "tagged": { "type": "boolean" },
+        "previous": { "$ref": "#/$defs/text" }
+      },
+      "required": ["system", "version", "tag", "tagged", "previous"]
     },
     "end": {
       "description": "An item, or a reference that names no item.",

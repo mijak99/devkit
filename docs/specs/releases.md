@@ -14,7 +14,7 @@ Each system's release tags SHALL follow the `tag` pattern declared for it in `de
 
 ### REL-002: Planned content
 Status: approved
-A release's planned content SHALL be the tickets assigned to the milestone with the release's name.
+A release's planned content SHALL be the system's tickets assigned to the milestone with the release's name: a milestone whose ID or title is the release's version or tag, or the milestone given with `--milestone`.
 
 ### REL-003: Shipped content
 Status: approved
@@ -30,7 +30,7 @@ Status: approved
 
 ### REL-006: Composite releases
 Status: approved
-A system MAY define a release as a file in its `releases/` folder listing `system = version` pairs. devkit SHALL read and display such files and SHALL NOT validate compatibility between the listed versions.
+A system MAY define a release as a file `releases/<name>.toml` in its folder listing `system = "version"` pairs. `release show <system> <name>` SHALL display such a file and SHALL NOT validate compatibility between the listed versions.
 
 ### REL-007: Compatibility constraints
 Status: future

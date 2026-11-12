@@ -353,7 +353,7 @@ impl Workspace {
     /// changed: a whole ADR or design document, and in a spec file each
     /// requirement whose section, in the file as committed, holds a changed
     /// line. Items are matched by their current path and ID.
-    fn changed_documents(&self, hash: &str, files: &[String]) -> BTreeSet<usize> {
+    pub(crate) fn changed_documents(&self, hash: &str, files: &[String]) -> BTreeSet<usize> {
         let mut out = BTreeSet::new();
         for f in files {
             let path = Path::new(f);

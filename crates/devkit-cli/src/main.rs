@@ -13,6 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 mod graph;
+mod release;
 
 /// Version of the `--json` output; see docs/schema/v1.json.
 const SCHEMA: u32 = 1;
@@ -50,6 +51,9 @@ enum Cmd {
     /// The commit-msg hook that checks trailers, and its installer.
     #[command(subcommand)]
     Hook(HookCmd),
+    /// Release notes, planned versus shipped, and composite releases.
+    #[command(subcommand)]
+    Release(release::ReleaseCmd),
 }
 
 #[derive(Subcommand)]
@@ -266,6 +270,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
         Cmd::Hook(HookCmd::CommitMsg { file }) => return commit_msg(&ws, &file),
         Cmd::Hook(HookCmd::Install) => return install_hook(&ws),
+        Cmd::Release(c) => return release::run(&ws, &c),
         Cmd::Check(a) => return check(&ws, scope, &a),
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
