@@ -1,0 +1,165 @@
+//! The git queries devkit needs, through the `git` command, and the
+//! references a commit message carries.
+
+use std::path::Path;
+use std::process::Command;
+
+/// A commit with its message and the files it changed, relative to the
+/// directory git was asked from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Commit {
+    pub hash: String,
+    pub message: String,
+    pub files: Vec<String>,
+}
+
+/// Runs git in `dir`; `Err` holds git's message, or why git could not run.
+pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("cannot run git: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+pub fn is_repository(dir: &Path) -> bool {
+    git(dir, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|s| s.trim() == "true")
+}
+
+/// Non-merge commits after `rev` up to `HEAD`, oldest first.
+pub fn commits_since(dir: &Path, rev: &str) -> Result<Vec<Commit>, String> {
+    let range = format!("{rev}..HEAD");
+    let out = git(
+        dir,
+        &[
+            "log",
+            "--reverse",
+            "--no-merges",
+            "--relative",
+            "--name-only",
+            "--format=%x1e%H%x1f%B%x1f",
+            &range,
+        ],
+    )?;
+    Ok(out
+        .split('\x1e')
+        .filter_map(|rec| {
+            let mut parts = rec.splitn(3, '\x1f');
+            let hash = parts.next()?.trim().to_string();
+            let message = parts.next()?.trim().to_string();
+            let files = parts
+                .next()
+                .unwrap_or("")
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(String::from)
+                .collect();
+            (!hash.is_empty()).then_some(Commit {
+                hash,
+                message,
+                files,
+            })
+        })
+        .collect())
+}
+
+/// The commits that changed `path` (relative to `dir`), oldest first, with
+/// their messages, after `since` when given; no files are listed.
+pub fn file_history(dir: &Path, path: &str, since: Option<&str>) -> Result<Vec<Commit>, String> {
+    let range = since.map(|s| format!("{s}..HEAD"));
+    let mut args = vec!["log", "--reverse", "--format=%x1e%H%x1f%B"];
+    args.extend(range.as_deref());
+    args.extend(["--", path]);
+    let out = git(dir, &args)?;
+    Ok(out
+        .split('\x1e')
+        .filter_map(|rec| {
+            let (hash, message) = rec.split_once('\x1f')?;
+            Some(Commit {
+                hash: hash.trim().to_string(),
+                message: message.trim().to_string(),
+                files: Vec::new(),
+            })
+        })
+        .collect())
+}
+
+/// `path` (relative to `dir`) as committed in `hash`.
+pub fn show(dir: &Path, hash: &str, path: &str) -> Result<String, String> {
+    git(dir, &["show", &format!("{hash}:./{path}")])
+}
+
+/// The references in a commit message (GIT-001, GIT-004): each `Task:`,
+/// `Req:` and `ADR:` line's comma-separated references, with the key, and
+/// each `[REF]` in the subject, with an empty key. Keys match regardless of
+/// case and are returned as `Task`, `Req` or `ADR`.
+pub fn message_refs(message: &str) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    let mut lines = message.lines();
+    if let Some(subject) = lines.next() {
+        let mut rest = subject;
+        while let Some(open) = rest.find('[') {
+            let Some(close) = rest[open..].find(']') else {
+                break;
+            };
+            let r = rest[open + 1..open + close].trim();
+            if !r.is_empty() && !r.contains(char::is_whitespace) {
+                out.push(("", r.to_string()));
+            }
+            rest = &rest[open + close + 1..];
+        }
+    }
+    for line in lines {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let key = match key.trim().to_ascii_lowercase().as_str() {
+            "task" => "Task",
+            "req" => "Req",
+            "adr" => "ADR",
+            _ => continue,
+        };
+        for r in value.split(',').map(str::trim).filter(|r| !r.is_empty()) {
+            out.push((key, r.to_string()));
+        }
+    }
+    out
+}
+
+/// Whether a commit message carries a `Migration:` trailer (MIGR-004).
+pub fn is_migration(message: &str) -> bool {
+    message.lines().skip(1).any(|l| {
+        l.split_once(':')
+            .is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("migration"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // GIT-001, GIT-004
+    #[test]
+    fn refs_from_trailers_and_subject() {
+        let m = "feat(x): thing [TASK-5] [AUTH-001]\n\nBody text: not a trailer.\n\nTask: TASK-5, worker:TASK-2\nreq: AUTH-002\nADR: 0003";
+        assert_eq!(
+            message_refs(m),
+            [
+                ("", "TASK-5".to_string()),
+                ("", "AUTH-001".into()),
+                ("Task", "TASK-5".into()),
+                ("Task", "worker:TASK-2".into()),
+                ("Req", "AUTH-002".into()),
+                ("ADR", "0003".into()),
+            ]
+        );
+        assert!(is_migration("chore: migrate\n\nMigration: 0002-relations"));
+        assert!(!is_migration("Migration: in the subject only"));
+    }
+}

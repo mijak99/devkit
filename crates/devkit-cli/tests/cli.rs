@@ -469,3 +469,36 @@ fn list_5000_tickets_under_50ms_with_warm_index() {
     println!("task list over 5,000 tickets, warm index: {best:?}");
     assert!(best < std::time::Duration::from_millis(50), "{best:?}");
 }
+
+// CHECK-001: findings with rule, severity, file and line; exit 1 only on errors.
+#[test]
+fn check_reports_and_exits_on_errors() {
+    let r = traced_repo();
+    let d = r.path();
+    let out = devkit(d, &["check"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "warnings only: {text}");
+    assert!(
+        text.contains("docs/specs/auth.md:9: warning CHECK-007: AUTH-002 has no test naming it"),
+        "{text}"
+    );
+    assert!(text.ends_with("0 errors, 2 warnings\n"), "{text}");
+    ok(d, &["task", "edit", "1", "-s", "Done"]);
+    let out = devkit(d, &["check"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{text}");
+    assert!(text.contains("backlog/tasks/task-1 - First.md:1: error CHECK-009: TASK-1 is in Done without a final summary"), "{text}");
+    assert!(
+        out.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let json: serde_json::Value =
+        serde_json::from_slice(&devkit(d, &["check", "--json"]).stdout).unwrap();
+    let errors: Vec<_> = validator()
+        .iter_errors(&json)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(json["errors"], 2);
+}

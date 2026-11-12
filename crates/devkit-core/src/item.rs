@@ -79,6 +79,8 @@ pub struct TicketFields {
     pub dependencies: Vec<String>,
     pub ac_done: usize,
     pub ac_total: usize,
+    /// Whether the Final Summary section has text.
+    pub final_summary: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

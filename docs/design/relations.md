@@ -5,7 +5,7 @@ How core collects typed relations between items while opening a workspace, and h
 
 ## Types
 
-`Config::relations` holds the default table with each `[[relation]]` from `devkit.toml` applied: a configured type is added, or replaces the default of the same name.
+`Config::relations` holds the default table with each `[[relation]]` from `devkit.toml` applied: a configured type is added, and one named like a default takes that default's place.
 
 ```toml
 [[relation]]

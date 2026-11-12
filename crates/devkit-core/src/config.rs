@@ -13,7 +13,22 @@ pub struct Config {
     pub systems: Vec<SystemDecl>,
     /// The default relation types with the configured ones applied.
     pub relations: Vec<RelationType>,
+    /// Words and phrases that mark change wording in specs and design
+    /// documents (CHECK-006).
+    pub end_state_words: Vec<String>,
+    /// ADR changes up to this git revision are not checked (CHECK-004).
+    pub adr_baseline: Option<String>,
 }
+
+/// CHECK-006's default list.
+pub const END_STATE_WORDS: &[&str] = &[
+    "previously",
+    "used to",
+    "no longer",
+    "now",
+    "replaces",
+    "before this change",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemDecl {
@@ -71,6 +86,15 @@ struct Raw {
     system: Vec<RawSystem>,
     #[serde(default)]
     relation: Vec<RelationType>,
+    #[serde(default)]
+    check: RawCheck,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RawCheck {
+    end_state_words: Option<Vec<String>>,
+    adr_baseline: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -125,6 +149,11 @@ impl Config {
             profile: raw.profile,
             systems,
             relations: merge_relations(raw.relation)?,
+            end_state_words: raw
+                .check
+                .end_state_words
+                .unwrap_or_else(|| END_STATE_WORDS.iter().map(|w| w.to_string()).collect()),
+            adr_baseline: raw.check.adr_baseline,
         })
     }
 }

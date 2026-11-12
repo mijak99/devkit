@@ -2,8 +2,10 @@
 
 pub mod backlog;
 pub mod body;
+pub mod check;
 pub mod config;
 pub mod frontmatter;
+pub mod git;
 pub mod item;
 pub mod relations;
 pub mod ticket;

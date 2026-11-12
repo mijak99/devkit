@@ -41,6 +41,17 @@ enum Cmd {
     Trace(graph::TraceArgs),
     /// Items of one kind against the items of another kind they reach.
     Matrix(graph::MatrixArgs),
+    /// Check flow's rules and the references between items; exits 1 on errors.
+    Check(CheckArgs),
+}
+
+#[derive(Args)]
+struct CheckArgs {
+    /// Also check the commits after this revision for `Task:` trailers.
+    #[arg(long)]
+    since: Option<String>,
+    #[command(flatten)]
+    out: Out,
 }
 
 #[derive(Args)]
@@ -185,7 +196,10 @@ fn main() -> ExitCode {
     match run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(msg) => {
-            eprintln!("error: {msg}");
+            // An empty message means the output already said what failed.
+            if !msg.is_empty() {
+                eprintln!("error: {msg}");
+            }
             ExitCode::FAILURE
         }
     }
@@ -210,6 +224,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Task(t) => *t,
         Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
+        Cmd::Check(a) => return check(&ws, scope, &a),
     };
     match t.cmd {
         None => {
@@ -222,6 +237,58 @@ fn run(cli: Cli) -> Result<(), String> {
         Some(TaskCmd::List(a)) => list(&ws, scope, &a),
         Some(TaskCmd::Create(a)) => create(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Some(TaskCmd::Edit(a)) => edit(&ws, scope, &a),
+    }
+}
+
+/// CHECK-001: findings as `path:line: severity rule: message`, or JSON; in a
+/// scoped run only findings in the system's files and about commits.
+fn check(ws: &Workspace, scope: Option<&SystemDecl>, a: &CheckArgs) -> Result<(), String> {
+    let opts = devkit_core::check::Options {
+        since: a.since.clone(),
+    };
+    let mut findings = devkit_core::check::check(ws, &opts);
+    if let Some(sys) = scope {
+        findings.retain(|f| {
+            f.path.starts_with("commit ")
+                || ws
+                    .system_of(Path::new(&f.path))
+                    .is_none_or(|s| s.name == sys.name)
+        });
+    }
+    let errors = findings
+        .iter()
+        .filter(|f| f.severity == devkit_core::check::Severity::Error)
+        .count();
+    let warnings = findings.len() - errors;
+    if a.out.json {
+        let list: Vec<Json> = findings
+            .iter()
+            .map(|f| {
+                json!({"rule": f.rule, "severity": f.severity.name(), "path": f.path, "line": f.line, "message": f.message})
+            })
+            .collect();
+        print_json(
+            &json!({"schema": SCHEMA, "kind": "check", "errors": errors, "warnings": warnings, "findings": list}),
+        )?;
+    } else {
+        let mut s = String::new();
+        for f in &findings {
+            s += &format!(
+                "{}:{}: {} {}: {}\n",
+                f.path,
+                f.line,
+                f.severity.name(),
+                f.rule,
+                f.message
+            );
+        }
+        s += &format!("{errors} errors, {warnings} warnings\n");
+        print!("{s}");
+    }
+    if errors > 0 {
+        Err(String::new())
+    } else {
+        Ok(())
     }
 }
 

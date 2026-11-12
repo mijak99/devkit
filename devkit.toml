@@ -6,3 +6,7 @@ name = "devkit"
 path = "."
 tag = "v{version}"
 tests = ["crates/*/tests/*.rs"]
+
+[check]
+# ADRs were edited after acceptance while planning; history counts from here.
+adr_baseline = "44f5081"

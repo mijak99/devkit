@@ -22,7 +22,7 @@ Two items of the same kind with the same ID in one system SHALL be an error nami
 
 ### CHECK-004: Accepted ADRs are immutable
 Status: approved
-A change to an ADR after the commit that set it to `Accepted`, other than setting `Status: Superseded by NNNN` or a change made by a migration commit (MIGR-004), SHALL be an error.
+A change to an ADR after the commit that set it to `Accepted`, other than setting `Status: Superseded by NNNN` or a change made by a migration commit (MIGR-004), SHALL be an error. Uncommitted changes count. Changes in commits up to the revision named by `adr_baseline` in the `[check]` section of `devkit.toml` SHALL NOT be reported; an ADR accepted at that revision counts as accepted there.
 
 ### CHECK-005: Supersession consistency
 Status: approved
@@ -30,7 +30,7 @@ An ADR with `Supersedes: NNNN` whose target does not read `Superseded by` it, or
 
 ### CHECK-006: End-state prose
 Status: approved
-Specs and design documents containing change wording from a configurable list (default: previously, used to, no longer, now, replaces, before this change) or ticket IDs SHALL produce a warning.
+Specs and design documents containing change wording or ticket IDs SHALL produce a warning per line. The wording is the list `end_state_words` in the `[check]` section of `devkit.toml`, by default `previously`, `used to`, `no longer`, `now`, `replaces`, `before this change`, matched as whole words regardless of case. Fenced code and inline code are not prose and SHALL NOT be checked.
 
 ### CHECK-007: Unverified requirements
 Status: approved

@@ -102,6 +102,33 @@
       },
       "required": ["schema", "kind", "from", "to", "future", "gaps", "rows"],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`check`: findings sorted by path and line; the command exits 1 when `errors` is not 0.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "check" },
+        "errors": { "$ref": "#/$defs/count" },
+        "warnings": { "$ref": "#/$defs/count" },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule": { "type": "string", "description": "A CHECK requirement ID, or `read` for a file that cannot be read as its item." },
+              "severity": { "enum": ["error", "warning"] },
+              "path": { "type": "string", "description": "Relative to the root, or `commit <hash>`." },
+              "line": { "type": "integer", "minimum": 0, "description": "0 for a whole file or a commit." },
+              "message": { "type": "string" }
+            },
+            "required": ["rule", "severity", "path", "line", "message"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "errors", "warnings", "findings"],
+      "additionalProperties": false
     }
   ],
   "$defs": {

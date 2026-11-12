@@ -9,7 +9,7 @@
 use crate::config::{self, Config, ConfigError, SystemDecl};
 use crate::item::{Item, Kind, Location, Problem, ReqStatus, TicketFields};
 use crate::relations::{End, Link, Relation, header_lines, header_relation, parse_entry};
-use crate::{BacklogConfig, Checklist, Frontmatter, TicketDoc};
+use crate::{BacklogConfig, Checklist, Frontmatter, Section, TicketDoc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -573,6 +573,10 @@ impl FileRecord {
             dependencies: l("dependencies"),
             ac_done: ac.iter().filter(|i| i.checked).count(),
             ac_total: ac.len(),
+            final_summary: doc
+                .body()
+                .section(Section::FinalSummary)
+                .is_some_and(|s| !s.is_empty()),
         };
         let me = self.push(Item {
             system: sys.name.clone(),
