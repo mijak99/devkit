@@ -13,10 +13,12 @@ pub enum Kind {
     Design,
     /// A file matched by a system's `tests` paths; its ID is its path.
     Test,
+    /// A git commit, read on request; its ID is the short hash.
+    Commit,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 7] = [
+    pub const ALL: [Kind; 8] = [
         Kind::Ticket,
         Kind::Draft,
         Kind::Milestone,
@@ -24,6 +26,7 @@ impl Kind {
         Kind::Adr,
         Kind::Design,
         Kind::Test,
+        Kind::Commit,
     ];
 
     /// The name used in configuration and on the command line.
@@ -36,6 +39,7 @@ impl Kind {
             Kind::Adr => "adr",
             Kind::Design => "design",
             Kind::Test => "test",
+            Kind::Commit => "commit",
         }
     }
 
@@ -81,6 +85,8 @@ pub struct TicketFields {
     pub ac_total: usize,
     /// Whether the Final Summary section has text.
     pub final_summary: bool,
+    /// Earlier IDs, from `Renumbered: OLD -> NEW` lines in the notes.
+    pub renumbered_from: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

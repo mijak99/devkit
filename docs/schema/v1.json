@@ -135,7 +135,7 @@
     "text": { "type": ["string", "null"] },
     "strings": { "type": "array", "items": { "type": "string" } },
     "count": { "type": "integer", "minimum": 0 },
-    "kind": { "enum": ["ticket", "draft", "milestone", "requirement", "adr", "design", "test"] },
+    "kind": { "enum": ["ticket", "draft", "milestone", "requirement", "adr", "design", "test", "commit"] },
     "ref": {
       "type": "object",
       "description": "An item: its system, kind, ID (a path for test files), title and file.",

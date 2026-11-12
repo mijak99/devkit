@@ -33,7 +33,48 @@ pub fn is_repository(dir: &Path) -> bool {
 
 /// Non-merge commits after `rev` up to `HEAD`, oldest first.
 pub fn commits_since(dir: &Path, rev: &str) -> Result<Vec<Commit>, String> {
-    let range = format!("{rev}..HEAD");
+    log(dir, &format!("{rev}..HEAD"))
+}
+
+/// Every non-merge commit reachable from `HEAD`, oldest first; none in a
+/// repository without commits.
+pub fn history(dir: &Path) -> Result<Vec<Commit>, String> {
+    if git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_err() {
+        return Ok(Vec::new());
+    }
+    log(dir, "HEAD")
+}
+
+/// The new-side line ranges (1-based start, count) that commit `hash`
+/// changed in `path`; a count of 0 is a deletion after line `start`.
+pub fn changed_lines(dir: &Path, hash: &str, path: &str) -> Result<Vec<(usize, usize)>, String> {
+    let out = git(
+        dir,
+        &[
+            "show",
+            "--format=",
+            "--unified=0",
+            "--no-color",
+            hash,
+            "--",
+            path,
+        ],
+    )?;
+    Ok(out
+        .lines()
+        .filter_map(|l| {
+            let new = l
+                .strip_prefix("@@ ")?
+                .split(' ')
+                .nth(1)?
+                .strip_prefix('+')?;
+            let (start, count) = new.split_once(',').unwrap_or((new, "1"));
+            Some((start.parse().ok()?, count.parse().ok()?))
+        })
+        .collect())
+}
+
+fn log(dir: &Path, range: &str) -> Result<Vec<Commit>, String> {
     let out = git(
         dir,
         &[
@@ -43,7 +84,7 @@ pub fn commits_since(dir: &Path, rev: &str) -> Result<Vec<Commit>, String> {
             "--relative",
             "--name-only",
             "--format=%x1e%H%x1f%B%x1f",
-            &range,
+            range,
         ],
     )?;
     Ok(out

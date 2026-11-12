@@ -22,7 +22,7 @@ Every command opens through the index. `task list` takes ticket fields from the 
 
 `trace <ref> --depth N` starts at one item and follows its relations depth-first, outgoing and incoming separately. A chain keeps its direction: from an item reached by an outgoing relation only outgoing relations are followed, and the same for incoming. An item already reached in that direction is listed again but not expanded. Each step records its depth, direction, the relation's name as seen from the item it starts at, its target (an item or a missing reference) and the step that reached its start.
 
-`<ref>` is an ID as `task` takes it, `system:ID`, or the path of a design document, ADR or test file.
+`<ref>` is an ID as `task` takes it, `system:ID`, or an item's file path. `trace` and `matrix` add the git history before walking, so commits appear with their `implements` relations and tickets with the `changes` relations their commits give them ([commits.md](commits.md)).
 
 ## Matrix
 

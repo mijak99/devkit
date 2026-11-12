@@ -56,7 +56,8 @@ fn kind(name: &str) -> Result<Kind, String> {
 /// `ID`, or `system:ID` when the repository has several systems.
 fn id(ws: &Workspace, i: usize) -> String {
     let item = &ws.items[i];
-    if ws.config.systems.len() > 1 {
+    // A commit spanning systems belongs to none.
+    if ws.config.systems.len() > 1 && !item.system.is_empty() {
         format!("{}:{}", item.system, item.id)
     } else {
         item.id.clone()

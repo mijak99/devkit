@@ -47,6 +47,17 @@ enum Cmd {
     Next(NextArgs),
     /// Give an item the next ID and rewrite the references to it.
     Renumber(RenumberArgs),
+    /// The commit-msg hook that checks trailers, and its installer.
+    #[command(subcommand)]
+    Hook(HookCmd),
+}
+
+#[derive(Subcommand)]
+enum HookCmd {
+    /// Check a commit message file's references (run by git).
+    CommitMsg { file: String },
+    /// Install the commit-msg hook in this repository.
+    Install,
 }
 
 #[derive(Args)]
@@ -232,7 +243,13 @@ fn run(cli: Cli) -> Result<(), String> {
     let cwd = std::env::current_dir().map_err(|e| format!("working directory: {e}"))?;
     let root = Workspace::find_root(&cwd)
         .ok_or("no devkit.toml in this folder or any above it; run devkit inside a repository that has one")?;
-    let ws = devkit_index::open(&root).map_err(|e| e.to_string())?;
+    let mut ws = devkit_index::open(&root).map_err(|e| e.to_string())?;
+    // Commits are items only for the commands that walk the graph.
+    if matches!(cli.cmd, Cmd::Trace(_) | Cmd::Matrix(_))
+        && let Err(e) = ws.add_history()
+    {
+        eprintln!("warning: git history not read: {e}");
+    }
     let scope = match cli.system.as_deref() {
         Some(name) => Some(
             ws.system(name)
@@ -247,6 +264,8 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Task(t) => *t,
         Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
+        Cmd::Hook(HookCmd::CommitMsg { file }) => return commit_msg(&ws, &file),
+        Cmd::Hook(HookCmd::Install) => return install_hook(&ws),
         Cmd::Check(a) => return check(&ws, scope, &a),
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
@@ -315,6 +334,61 @@ fn check(ws: &Workspace, scope: Option<&SystemDecl>, a: &CheckArgs) -> Result<()
     } else {
         Ok(())
     }
+}
+
+/// GIT-003: rejects a message whose references do not resolve, or that
+/// leaves them unqualified in a commit spanning systems.
+fn commit_msg(ws: &Workspace, file: &str) -> Result<(), String> {
+    let raw = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let message = devkit_core::commits::hook_message(&raw);
+    let staged =
+        devkit_core::git::git(&ws.root, &["diff", "--cached", "--name-only", "--relative"])?;
+    let files: Vec<String> = staged.lines().map(String::from).collect();
+    let problems: Vec<String> = devkit_core::commits::references(ws, &message, &files)
+        .into_iter()
+        .filter_map(|r| r.problem)
+        .collect();
+    if problems.is_empty() {
+        return Ok(());
+    }
+    for p in &problems {
+        eprintln!("devkit: {p}");
+    }
+    eprintln!("devkit: commit refused; fix the trailers (Task:, Req:, ADR:) and commit again");
+    Err(String::new())
+}
+
+const HOOK_MARK: &str = "# devkit commit-msg hook";
+
+/// GIT-003: writes `commit-msg` in the repository's hooks folder, calling
+/// this binary by its path. A hook devkit did not write is left alone.
+fn install_hook(ws: &Workspace) -> Result<(), String> {
+    let dir = devkit_core::git::git(&ws.root, &["rev-parse", "--git-path", "hooks"])?;
+    let dir = ws.root.join(dir.trim());
+    let path = dir.join("commit-msg");
+    if let Ok(existing) = std::fs::read_to_string(&path)
+        && !existing.contains(HOOK_MARK)
+    {
+        return Err(format!(
+            "{} exists and was not written by devkit; add this line to it: devkit hook commit-msg \"$1\"",
+            path.display()
+        ));
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find the devkit binary: {e}"))?;
+    let exe = exe.to_string_lossy().replace('\\', "/");
+    let script = format!(
+        "#!/bin/sh\n{HOOK_MARK} (GIT-003); `devkit hook install` rewrites it.\nexec \"{exe}\" hook commit-msg \"$1\"\n"
+    );
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::write(&path, script).map_err(|e| format!("{}: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    println!("Installed {}", path.display());
+    Ok(())
 }
 
 /// IDS-001

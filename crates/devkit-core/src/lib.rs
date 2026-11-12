@@ -3,6 +3,7 @@
 pub mod backlog;
 pub mod body;
 pub mod check;
+pub mod commits;
 pub mod config;
 pub mod frontmatter;
 pub mod git;

@@ -1,10 +1,9 @@
 //! `check`: flow's rules and the graph's integrity as findings with rule,
 //! severity, file and line (CHECK-001). Each rule is one function.
 
-use crate::git;
 use crate::item::{Item, Kind, Location, ReqStatus};
 use crate::relations::End;
-use crate::{Resolution, Workspace};
+use crate::{Workspace, commits, git};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
@@ -108,9 +107,14 @@ fn read_problems(ws: &Workspace, f: &mut Vec<Finding>) {
     }
 }
 
-/// CHECK-002
+/// CHECK-002. References in past commits cannot be corrected, so only
+/// files are checked here; CHECK-008 checks new commits.
 fn dangling(ws: &Workspace, f: &mut Vec<Finding>) {
-    for r in &ws.relations {
+    for r in ws
+        .relations
+        .iter()
+        .filter(|r| !r.path.to_string_lossy().starts_with("commit "))
+    {
         for end in [&r.from, &r.to] {
             if let End::Missing(m) = end {
                 f.push(finding(
@@ -418,7 +422,7 @@ fn unverified(ws: &Workspace, f: &mut Vec<Finding>) {
     }
 }
 
-/// CHECK-008, with GIT-002's rule for unqualified references.
+/// CHECK-008, through the same reference rules as the commit-msg hook.
 fn commits(ws: &Workspace, rev: &str, f: &mut Vec<Finding>) {
     let commits = match git::commits_since(&ws.root, rev) {
         Ok(c) => c,
@@ -434,70 +438,13 @@ fn commits(ws: &Workspace, rev: &str, f: &mut Vec<Finding>) {
         }
     };
     for c in commits {
-        let short = &c.hash[..c.hash.len().min(7)];
-        let at = format!("commit {short}");
-        let subject = c.message.lines().next().unwrap_or("");
-        let mut systems: BTreeSet<&str> = c
-            .files
-            .iter()
-            .filter_map(|p| ws.system_of(Path::new(p)).map(|s| s.name.as_str()))
-            .collect();
-        // A commit touching no system's files is unambiguous with one system.
-        if systems.is_empty() && ws.config.systems.len() == 1 {
-            systems.insert(&ws.config.systems[0].name);
+        let at = format!("commit {}", &c.hash[..c.hash.len().min(7)]);
+        let refs = commits::references(ws, &c.message, &c.files);
+        for problem in refs.iter().filter_map(|r| r.problem.clone()) {
+            f.push(finding("CHECK-008", Severity::Error, &at, 0, problem));
         }
-        let mut task = false;
-        for (key, r) in git::message_refs(&c.message) {
-            if key.is_empty() && !looks_like_id(&r) {
-                continue;
-            }
-            let system = match (r.split_once(':'), systems.len()) {
-                (Some(_), _) | (None, 1) => systems.first().copied().unwrap_or(""),
-                (None, _) => {
-                    let names: Vec<_> = systems.iter().copied().collect();
-                    f.push(finding(
-                        "CHECK-008",
-                        Severity::Error,
-                        &at,
-                        0,
-                        format!(
-                            "`{r}` must be written system:ID, as {short} changes files in {}",
-                            if names.is_empty() {
-                                "no system".into()
-                            } else {
-                                names.join(", ")
-                            }
-                        ),
-                    ));
-                    continue;
-                }
-            };
-            let found: Vec<&Item> = match ws.resolve(system, &r) {
-                Resolution::Found(i) => vec![i],
-                Resolution::Ambiguous(v) => v,
-                _ => Vec::new(),
-            };
-            if found.is_empty() {
-                let what = if key.is_empty() {
-                    format!("[{r}] in the subject")
-                } else {
-                    format!("`{key}: {r}`")
-                };
-                f.push(finding(
-                    "CHECK-008",
-                    Severity::Error,
-                    &at,
-                    0,
-                    format!("{what} names no item"),
-                ));
-            }
-            task |= key == "Task"
-                || (key.is_empty()
-                    && found
-                        .iter()
-                        .any(|i| matches!(i.kind, Kind::Ticket | Kind::Draft)));
-        }
-        if !task {
+        if !commits::has_task(ws, &refs) {
+            let subject = c.message.lines().next().unwrap_or("");
             f.push(finding(
                 "CHECK-008",
                 Severity::Error,
@@ -507,14 +454,6 @@ fn commits(ws: &Workspace, rev: &str, f: &mut Vec<Finding>) {
             ));
         }
     }
-}
-
-/// `CODE-12` or `system:CODE-12`.
-fn looks_like_id(r: &str) -> bool {
-    let id = r.rsplit(':').next().unwrap_or(r);
-    id.rsplit_once('-').is_some_and(|(c, n)| {
-        !c.is_empty() && !n.is_empty() && n.chars().all(|d| d.is_ascii_digit())
-    })
 }
 
 /// CHECK-009

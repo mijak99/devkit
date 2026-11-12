@@ -533,3 +533,68 @@ fn next_and_renumber() {
     assert!(ok(d, &["task", "2"]).contains("Dependencies: TASK-3"));
     assert!(ok(d, &["task", "1"]).contains("app one"));
 }
+
+// GIT-002, GIT-003: the installed commit-msg hook accepts and refuses commits.
+#[test]
+fn commit_msg_hook() {
+    let r = repo(&[("app", "."), ("worker", "worker")]);
+    let d = r.path();
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .args(args)
+            .current_dir(d)
+            .output()
+            .unwrap()
+    };
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.email", "t@example.com"],
+        &["config", "user.name", "T"],
+        &["add", "-A"],
+        &["commit", "-q", "-m", "start"],
+    ] {
+        assert!(git(args).status.success(), "{args:?}");
+    }
+    assert!(ok(d, &["hook", "install"]).starts_with("Installed "));
+    let hook = fs::read_to_string(d.join(".git/hooks/commit-msg")).unwrap();
+    assert!(
+        hook.starts_with("#!/bin/sh\n# devkit commit-msg hook"),
+        "{hook}"
+    );
+
+    let try_commit = |files: &[&str], message: &str| {
+        for f in files {
+            fs::create_dir_all(d.join(f).parent().unwrap()).unwrap();
+            fs::write(d.join(f), message).unwrap();
+        }
+        assert!(git(&["add", "-A"]).status.success());
+        git(&["commit", "-q", "-m", message])
+    };
+    let out = try_commit(&["src/a.rs"], "feat: a\n\nTask: TASK-99");
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("`Task: TASK-99` names no item"));
+    assert!(
+        try_commit(&["src/a.rs"], "feat: a\n\nTask: TASK-1")
+            .status
+            .success()
+    );
+    let out = try_commit(
+        &["src/b.rs", "worker/src/b.rs"],
+        "feat: both\n\nTask: TASK-1",
+    );
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("must be written system:ID"));
+    assert!(
+        try_commit(
+            &["src/b.rs", "worker/src/b.rs"],
+            "feat: both\n\nTask: worker:TASK-1"
+        )
+        .status
+        .success()
+    );
+
+    fs::write(d.join(".git/hooks/commit-msg"), "#!/bin/sh\necho mine\n").unwrap();
+    let out = devkit(d, &["hook", "install"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("was not written by devkit"));
+}

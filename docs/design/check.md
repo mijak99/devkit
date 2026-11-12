@@ -10,7 +10,7 @@ How `devkit check` turns flow's rules and the relation graph into findings.
 | Rule | Severity | Source |
 |---|---|---|
 | `read` | error | the workspace's problems: no `id`, bad YAML, unknown `relations:` type |
-| CHECK-002 | error | relations with an `End::Missing` end, at the declaring line |
+| CHECK-002 | error | relations declared in files with an `End::Missing` end, at the declaring line |
 | CHECK-003 | error | a second item with the same system, kind and ID (case-insensitive), naming the first |
 | CHECK-004 | error | git history of each ADR |
 | CHECK-005 | error | `supersedes` relations against each ADR's `Status:` line, both ways |
@@ -28,7 +28,7 @@ Git is reached through the `git` command (`core::git`), run in the repository ro
 
 **CHECK-004.** For each ADR, the versions are: the file at `adr_baseline` if one is configured, each commit changing it after that (`git log --reverse -- path`, contents by `git show`), and the working tree when it differs from the last commit. From the first version reading `Status: Accepted`, each next version must equal the previous one apart from its `Status:` line, which must then read `Superseded by NNNN`, unless the commit carries a `Migration:` trailer.
 
-**CHECK-008.** `git log <since>..HEAD --no-merges --name-only` lists each commit with its changed files. `core::git::message_refs` reads `Task:`, `Req:` and `ADR:` trailers (comma-separated) and `[REF]` items in the subject; subject items that do not look like IDs, such as `[skip ci]`, are ignored. An unqualified reference resolves in the one system owning the changed files, or the only system when the repository has one; otherwise it must be written `system:ID` (GIT-002). A commit passes with a `Task:` trailer, or a subject reference naming a ticket, and every reference resolving.
+**CHECK-008.** `git log <since>..HEAD --no-merges --name-only` lists each commit with its changed files, and `commits::references` resolves its message as the commit-msg hook does ([commits.md](commits.md)). Each reference's problem is an error, and so is a commit naming no ticket through a `Task:` trailer or a subject item.
 
 ## Prose
 

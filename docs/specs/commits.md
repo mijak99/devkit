@@ -14,7 +14,7 @@ devkit SHALL read the trailers `Task:`, `Req:` and `ADR:`, each holding one or m
 
 ### GIT-002: System of a commit
 Status: approved
-Unqualified trailer references SHALL resolve in the system whose path contains the commit's changed files. A commit changing files in more than one system SHALL use qualified references.
+Unqualified trailer references SHALL resolve in the system whose path contains the commit's changed files, or in the repository's only system when the commit changes no system's files. A commit changing files in more than one system SHALL use qualified references.
 
 ### GIT-003: Commit-message hook
 Status: approved

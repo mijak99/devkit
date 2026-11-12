@@ -10,8 +10,9 @@ use crate::config::{self, Config, ConfigError, SystemDecl};
 use crate::item::{Item, Kind, Location, Problem, ReqStatus, TicketFields};
 use crate::relations::{End, Link, Relation, header_lines, header_relation, parse_entry};
 use crate::{BacklogConfig, Checklist, Frontmatter, Section, TicketDoc};
+use crate::{commits, git};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -263,17 +264,148 @@ impl Workspace {
         }
         ws.link(decls);
         ws.verify(mentions);
-        ws.outgoing = vec![Vec::new(); ws.items.len()];
-        ws.incoming = vec![Vec::new(); ws.items.len()];
-        for (n, r) in ws.relations.iter().enumerate() {
-            if let End::Item(i) = r.from {
-                ws.outgoing[i].push(n);
+        ws.index_relations();
+        ws
+    }
+
+    /// Adds the git history: each non-merge commit as an item, an
+    /// `implements` relation to each item its message references (GIT-001,
+    /// GIT-004), and a `changes` relation from each ticket it names to each
+    /// requirement, ADR and design document whose text it changes
+    /// (GIT-005). Outside a git repository nothing is added.
+    // ponytail: reads all history on each call; cache commit records in the index (keyed by hash) when histories grow large.
+    pub fn add_history(&mut self) -> Result<(), String> {
+        if !git::is_repository(&self.root) {
+            return Ok(());
+        }
+        let base = self.items.len();
+        let mut items = Vec::new();
+        let mut relations = Vec::new();
+        let mut changes: BTreeSet<(usize, usize)> = BTreeSet::new();
+        for (n, c) in git::history(&self.root)?.iter().enumerate() {
+            let me = base + n;
+            let short = c.hash[..c.hash.len().min(7)].to_string();
+            let at = PathBuf::from(format!("commit {short}"));
+            let refs = commits::references(self, &c.message, &c.files);
+            for r in &refs {
+                let ends: Vec<End> = if r.targets.is_empty() {
+                    vec![End::Missing(r.text.clone())]
+                } else {
+                    r.targets.iter().map(|t| End::Item(*t)).collect()
+                };
+                relations.extend(ends.into_iter().map(|to| Relation {
+                    name: "implements".into(),
+                    from: End::Item(me),
+                    to,
+                    path: at.clone(),
+                    line: 0,
+                }));
             }
-            if let End::Item(i) = r.to {
-                ws.incoming[i].push(n);
+            let tickets: BTreeSet<usize> = refs
+                .iter()
+                .filter(|r| r.key == "Task" || r.key.is_empty())
+                .flat_map(|r| r.targets.iter().copied())
+                .filter(|t| self.items[*t].kind == Kind::Ticket)
+                .collect();
+            if !tickets.is_empty() {
+                let docs = self.changed_documents(&c.hash, &c.files);
+                for t in &tickets {
+                    // One relation per ticket and document, from the first commit.
+                    for d in docs.iter().filter(|d| changes.insert((*t, **d))) {
+                        relations.push(Relation {
+                            name: "changes".into(),
+                            from: End::Item(*t),
+                            to: End::Item(*d),
+                            path: at.clone(),
+                            line: 0,
+                        });
+                    }
+                }
+            }
+            let owners: BTreeSet<&str> = c
+                .files
+                .iter()
+                .filter_map(|f| owner(&self.config, Path::new(f)).map(|s| s.name.as_str()))
+                .collect();
+            items.push(Item {
+                system: if owners.len() == 1 {
+                    owners.first().unwrap().to_string()
+                } else {
+                    String::new()
+                },
+                kind: Kind::Commit,
+                id: short,
+                title: c.message.lines().next().unwrap_or("").to_string(),
+                path: PathBuf::new(),
+                line: 0,
+                location: Location::Active,
+                req_status: None,
+                ticket: None,
+            });
+        }
+        self.items.extend(items);
+        self.relations.extend(relations);
+        self.index_relations();
+        Ok(())
+    }
+
+    /// The requirements, ADRs and design documents whose text commit `hash`
+    /// changed: a whole ADR or design document, and in a spec file each
+    /// requirement whose section, in the file as committed, holds a changed
+    /// line. Items are matched by their current path and ID.
+    fn changed_documents(&self, hash: &str, files: &[String]) -> BTreeSet<usize> {
+        let mut out = BTreeSet::new();
+        for f in files {
+            let path = Path::new(f);
+            let here: Vec<usize> = (0..self.items.len())
+                .filter(|&n| self.items[n].path == path)
+                .collect();
+            if here
+                .iter()
+                .any(|&n| matches!(self.items[n].kind, Kind::Adr | Kind::Design))
+            {
+                out.extend(here);
+                continue;
+            }
+            if !here
+                .iter()
+                .any(|&n| self.items[n].kind == Kind::Requirement)
+            {
+                continue;
+            }
+            let (Ok(ranges), Ok(text)) = (
+                git::changed_lines(&self.root, hash, f),
+                git::show(&self.root, hash, f),
+            ) else {
+                continue;
+            };
+            let headings: Vec<(usize, &str)> = text
+                .lines()
+                .enumerate()
+                .filter_map(|(i, l)| requirement_heading(l).map(|(id, _)| (i + 1, id)))
+                .collect();
+            for (start, count) in ranges {
+                for line in start..start + count.max(1) {
+                    if let Some((_, id)) = headings.iter().rev().find(|(h, _)| *h <= line) {
+                        out.extend(here.iter().copied().filter(|&n| self.items[n].id == *id));
+                    }
+                }
             }
         }
-        ws
+        out
+    }
+
+    fn index_relations(&mut self) {
+        self.outgoing = vec![Vec::new(); self.items.len()];
+        self.incoming = vec![Vec::new(); self.items.len()];
+        for (n, r) in self.relations.iter().enumerate() {
+            if let End::Item(i) = r.from {
+                self.outgoing[i].push(n);
+            }
+            if let End::Item(i) = r.to {
+                self.incoming[i].push(n);
+            }
+        }
     }
 
     /// Every relation of item `item` (an index into `items`), named as
@@ -363,7 +495,7 @@ impl Workspace {
                 match i.kind {
                     Kind::Ticket | Kind::Draft | Kind::Milestone => true,
                     Kind::Requirement | Kind::Adr => i.id == id,
-                    Kind::Design | Kind::Test => false,
+                    Kind::Design | Kind::Test | Kind::Commit => false,
                 }
             })
             .collect())
@@ -666,6 +798,14 @@ impl FileRecord {
                 .body()
                 .section(Section::FinalSummary)
                 .is_some_and(|s| !s.is_empty()),
+            renumbered_from: doc
+                .body()
+                .section(Section::Notes)
+                .unwrap_or_default()
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("Renumbered:")?.split_once("->"))
+                .map(|(old, _)| old.trim().to_string())
+                .collect(),
         };
         let me = self.push(Item {
             system: sys.name.clone(),
