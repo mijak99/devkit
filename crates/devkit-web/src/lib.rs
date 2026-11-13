@@ -153,6 +153,12 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         (tiny_http::Method::Post, ["api", "tickets", s, id, "move"]) => {
             json_ok(200, move_ticket(ctx, s, id, &body)?)
         }
+        (tiny_http::Method::Post, ["api", "tickets", s, id, "archive"]) => {
+            json_ok(200, archive(ctx, s, id, true)?)
+        }
+        (tiny_http::Method::Post, ["api", "tickets", s, id, "unarchive"]) => {
+            json_ok(200, archive(ctx, s, id, false)?)
+        }
         _ => Err((404, format!("no such page: {path}"))),
     }
 }
@@ -497,6 +503,16 @@ fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Jso
     }
     ws.write_all(&changes).map_err(|e| (409, e.to_string()))?;
     Ok(json!({"moved": item.id, "status": status, "written": changes.len()}))
+}
+
+/// CLI-007 through the web: the ticket's file moves to or from the archive.
+fn archive(ctx: &Ctx, system_name: &str, id: &str, archived: bool) -> Result<Json, (u16, String)> {
+    let ws = open(ctx)?;
+    let sys = system(&ws, system_name)?;
+    let item = ticket(&ws, system_name, id)?;
+    let (to, changes) = tickets::archive(&ws, sys, item, archived).map_err(|e| (400, e))?;
+    ws.write_all(&changes).map_err(|e| (409, e.to_string()))?;
+    Ok(json!({"id": item.id, "path": to.to_string_lossy().replace('\\', "/")}))
 }
 
 /// WEB-005: waits up to 25 seconds for the repository to differ from

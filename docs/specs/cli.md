@@ -28,6 +28,10 @@ A failed command SHALL exit non-zero and state what failed and which file or ID 
 Status: approved
 `task list` over 5,000 tickets SHALL complete in under 50 ms when the index is current.
 
+### CLI-007: Archive
+Status: approved
+`task archive <id>` SHALL move a ticket's file to its system's `backlog/archive/tasks` and `task unarchive <id>` SHALL move it back to `backlog/tasks`, leaving the content unchanged. Tickets are archived, not deleted.
+
 ### CLI-006: MCP adapter
 Status: future
 The CLI's operations SHALL be available as an MCP server for agents without a shell.

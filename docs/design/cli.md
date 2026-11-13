@@ -11,6 +11,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `task list` | active tickets grouped by status; filters `-s`, `-l` (all must match), `-m`, `-a` |
 | `task create <title>` | new ticket with the next ID |
 | `task edit <id>` | change fields and sections |
+| `task archive <id>`, `task unarchive <id>` | move the file to or from `backlog/archive/tasks`, content unchanged |
 | `trace <ref>` | an item's relations to `--depth` ([index.md](index.md)) |
 | `matrix <from> <to>` | items of one kind against the items of another they reach |
 | `check [--since <rev>]` | findings for flow's rules; exit 1 on errors ([check.md](check.md)) |

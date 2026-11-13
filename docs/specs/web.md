@@ -18,7 +18,7 @@ The board SHALL show tickets in one column per configured status. Moving a ticke
 
 ### WEB-003: Create and edit tickets
 Status: approved
-A user SHALL be able to create a ticket and edit every field the CLI can edit, including acceptance criteria, labels, milestone and relations.
+A user SHALL be able to create a ticket, edit every field the CLI can edit, including acceptance criteria, labels, milestone and relations, and archive and unarchive it (CLI-007).
 
 ### WEB-004: Same writes as the CLI
 Status: approved

@@ -28,7 +28,10 @@ async function api(method, path, body) {
   return { ok: res.ok, status: res.status, data };
 }
 
-function say(text) { $("message").textContent = text || ""; }
+function say(text, info) {
+  $("message").textContent = text || "";
+  $("message").className = info ? "info" : "";
+}
 
 // ---- board ----
 
@@ -43,6 +46,10 @@ async function loadBoard() {
   state.board = r.data;
   state.system = r.data.system;
   render();
+  // The toggles add tickets from backlog/completed and the archive; say so when there are none.
+  const none = ["completed", "archived"].filter((l) =>
+    $("show-" + l).checked && !r.data.tickets.some((t) => t.location === l));
+  if (none.length) say(`No ${none.join(" or ")} tickets: Done tickets stay in the Done column until \`backlog cleanup\` moves them to backlog/completed.`, true);
 }
 
 function column(status) {
@@ -141,14 +148,18 @@ function showPanel(t, isNew) {
     field("Implementation plan", "plan", text(t.plan), true),
     field("Implementation notes", "notes", text(t.notes), true),
     field("Append to notes (keeps what is there)", "append_note", "", true),
-    field("Final summary", "final_summary", text(t.final_summary), true),
-    el("div", { class: "error", id: "panel-error", role: "alert" }),
+    field("Final summary", "final_summary", text(t.final_summary), true));
+  // Title, unsaved mark and buttons stay in view while the form scrolls.
+  const head = el("div", { class: "panel-head" },
+    el("h2", { id: "panel-title" }, isNew ? "New ticket" : `${t.id} · ${t.location}`),
     el("div", { class: "row" },
-      el("button", { type: "submit", class: "primary" }, isNew ? "Create" : "Save"),
-      el("button", { type: "button", onclick: () => closePanel() && hidePanel() }, "Cancel"),
+      el("button", { type: "submit", form: "edit", class: "primary" }, isNew ? "Create" : "Save"),
+      el("button", { type: "button", onclick: () => closePanel() }, "Cancel"),
       isNew ? null : el("button", { type: "button", onclick: () => step(-1) }, "Move up"),
-      isNew ? null : el("button", { type: "button", onclick: () => step(1) }, "Move down")));
-  const head = el("h2", { id: "panel-title" }, isNew ? "New ticket" : `${t.id} · ${t.location}`);
+      isNew ? null : el("button", { type: "button", onclick: () => step(1) }, "Move down"),
+      isNew ? null : el("button", { type: "button", onclick: () => archive(t.location !== "archived") },
+        t.location === "archived" ? "Unarchive" : "Archive")),
+    el("div", { class: "error", id: "panel-error", role: "alert" }));
   $("panel").replaceChildren(head, el("div", { id: "panel-notice" }), form);
   $("panel").hidden = false;
 }
@@ -187,8 +198,8 @@ async function save() {
     : await api("PUT", `/api/tickets/${enc(state.system)}/${enc(o.orig.id)}`, { version: o.version, edit });
   if (r.status === 409 && r.data && r.data.current) return conflict(r.data.current);
   if (!r.ok) { $("panel-error").textContent = r.data ? r.data.error : "saving failed"; return; }
-  state.open.dirty = false;
-  showPanel(r.data, false);
+  hidePanel();
+  say("");
   await loadBoard();
 }
 
@@ -202,6 +213,17 @@ function conflict(current) {
     el("div", { class: "row" },
       el("button", { type: "button", onclick: () => { state.open.dirty = false; showPanel(current, false); } }, "Use current"),
       el("button", { type: "button", onclick: () => { state.open.version = current.version; $("panel-notice").replaceChildren(); } }, "Keep editing"))));
+}
+
+// CLI-007: archiving moves the file to backlog/archive/tasks; nothing is deleted.
+async function archive(on) {
+  const t = state.open.orig;
+  if (state.open.dirty && !confirm("Discard the unsaved changes?")) return;
+  const r = await api("POST", `/api/tickets/${enc(state.system)}/${enc(t.id)}/${on ? "archive" : "unarchive"}`, {});
+  if (!r.ok) { $("panel-error").textContent = r.data ? r.data.error : "archiving failed"; return; }
+  hidePanel();
+  say(on ? `Archived ${t.id}; "Show archived" lists it, and Unarchive brings it back.` : `Unarchived ${t.id}.`, true);
+  await loadBoard();
 }
 
 // Move up / down: the keyboard alternative to dragging within a column.
@@ -245,4 +267,9 @@ for (const [id, key] of [["show-completed", "devkit.completed"], ["show-archived
 }
 $("system").addEventListener("change", (e) => { if (closePanel()) { state.system = e.target.value; loadBoard(); } });
 $("new").addEventListener("click", newTicket);
+// Clicking outside the panel or pressing Esc closes it (asking first when there are unsaved changes).
+document.addEventListener("mousedown", (e) => {
+  if (!$("panel").hidden && !$("panel").contains(e.target) && !e.target.closest(".card, #new")) closePanel();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
 loadBoard().then(watch);

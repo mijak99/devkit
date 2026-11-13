@@ -2,7 +2,9 @@
 //! the CLI's `task create`/`task edit` and the web UI (WEB-004).
 
 use crate::backlog::{now_utc, ticket_file_name};
+use crate::item::{Item, Location};
 use crate::relations::set_blockers;
+use crate::workspace::Change;
 use crate::{BacklogConfig, Checklist, Section, SystemDecl, TicketDoc, Value, Workspace};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -186,6 +188,50 @@ fn apply(
         }
     }
     Ok(())
+}
+
+/// Moves a ticket of `sys` into the archive (`archived`) or back to
+/// `backlog/tasks` (CLI-007). The file moves with its content unchanged.
+/// Returns the new path and the changes for `Workspace::write_all`.
+pub fn archive(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    item: &Item,
+    archived: bool,
+) -> Result<(PathBuf, Vec<Change>), String> {
+    if (item.location == Location::Archived) == archived {
+        let state = if archived {
+            "already archived"
+        } else {
+            "not archived"
+        };
+        return Err(format!("{} is {state}", item.id));
+    }
+    let tasks = ws.tickets_dir(sys);
+    let dir = if archived {
+        tasks.parent().map_or_else(
+            || PathBuf::from("archive/tasks"),
+            |b| b.join("archive").join("tasks"),
+        )
+    } else {
+        tasks
+    };
+    let to = dir.join(item.path.file_name().ok_or("the ticket has no file name")?);
+    let src = std::fs::read_to_string(ws.root.join(&item.path))
+        .map_err(|e| format!("{}: {e}", item.path.display()))?;
+    let changes = vec![
+        Change {
+            path: item.path.clone(),
+            expected: Some(src.clone()),
+            text: None,
+        },
+        Change {
+            path: to.clone(),
+            expected: None,
+            text: Some(src),
+        },
+    ];
+    Ok((to, changes))
 }
 
 /// Ordinals for a column after moving one ticket: `column` is the column's

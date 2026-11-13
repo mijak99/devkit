@@ -331,3 +331,40 @@ fn edit_create_and_conflicts() {
         400
     );
 }
+
+// CLI-007 through the web API.
+#[test]
+fn archive_through_the_api() {
+    let r = repo();
+    let port = start(r.path());
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-2/archive",
+        Some(&json!({})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert!(
+        r.path()
+            .join("backlog/archive/tasks/task-2 - Two.md")
+            .is_file()
+    );
+    assert_eq!(column(&get(port, "/api/board"), "To Do"), ["TASK-1"]);
+    assert_eq!(
+        column(&get(port, "/api/board?archived=1"), "To Do"),
+        ["TASK-1", "TASK-2"]
+    );
+    assert_eq!(
+        call(
+            port,
+            "POST",
+            "/api/tickets/app/TASK-2/unarchive",
+            Some(&json!({})),
+            &[]
+        )
+        .0,
+        200
+    );
+    assert!(r.path().join("backlog/tasks/task-2 - Two.md").is_file());
+}

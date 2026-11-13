@@ -12,7 +12,7 @@ What a person sees and does on the board that `devkit serve` opens. The server s
 - One board per system. With several systems, a system picker at the top switches between them; the board opens on the system containing the working directory, else the first declared.
 - One column per configured status, in `config.yml` order, headed by the status and its ticket count. Tickets whose status is not configured get a trailing column of their own, so nothing disappears.
 - Cards show the ID, title, priority, labels, assignee and acceptance-criteria progress (`2/5`). Within a column, cards are ordered by `ordinal`, then priority, then ID, as Backlog.md orders them.
-- By default the board shows the active tickets (`backlog/tasks`). **Show completed** and **Show archived** add the tickets in `backlog/completed` and the archive to their status columns, dimmed and marked `completed` or `archived`; they open and edit like any other ticket. The choice is kept per browser.
+- By default the board shows the active tickets (`backlog/tasks`). **Show completed** and **Show archived** add the tickets in `backlog/completed` and the archive to their status columns, dimmed and marked `completed` or `archived`; they open and edit like any other ticket. The choice is kept per browser. Done is a status, not a place: a Done ticket stays in the Done column until `backlog cleanup` moves it to `backlog/completed`; the toggles explain this, and say so when they find nothing.
 
 ## Moving tickets
 
@@ -25,8 +25,12 @@ What a person sees and does on the board that `devkit serve` opens. The server s
 
 - **New ticket** opens the edit panel empty; only the title is required. Status defaults to the configured default; the Definition of Done defaults are added as `task create` adds them.
 - Clicking a card opens the edit panel beside the board with every field the CLI edits: title, status, labels, assignee, milestone, dependencies, description, acceptance criteria (check, uncheck, add), implementation plan, notes (edit, or append without touching earlier text), final summary.
-- **Save** writes all changed fields in one operation; **Cancel** discards them. Unsaved changes are marked, and closing the panel with unsaved changes asks first.
+- **Save** writes all changed fields in one operation and closes the panel; **Cancel**, Esc or a click outside the panel closes it without saving, asking first when there are unsaved changes. The panel's title, its unsaved mark and the buttons stay in view while the form scrolls.
 - Server messages appear in the panel as the CLI states them ("unknown status `Bogus`; statuses: …").
+
+## Archiving
+
+Tickets are archived, not deleted. **Archive** in the edit panel moves the ticket's file to `backlog/archive/tasks` and closes the panel; a message says how to find it again. With **Show archived** on, an archived ticket's panel offers **Unarchive**, which moves it back to `backlog/tasks`. The CLI does the same with `task archive` and `task unarchive`.
 
 ## Changes made elsewhere
 

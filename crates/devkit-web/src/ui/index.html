@@ -10,8 +10,8 @@
   <header class="bar">
     <h1>devkit</h1>
     <select id="system" aria-label="System" hidden></select>
-    <label><input type="checkbox" id="show-completed"> Show completed</label>
-    <label><input type="checkbox" id="show-archived"> Show archived</label>
+    <label title="Also show tickets that `backlog cleanup` moved to backlog/completed. Done tickets that are still in backlog/tasks are always in the Done column."><input type="checkbox" id="show-completed"> Show completed</label>
+    <label title="Also show tickets in backlog/archive/tasks."><input type="checkbox" id="show-archived"> Show archived</label>
     <button id="new" type="button">New ticket</button>
     <span id="message" role="status" aria-live="polite"></span>
   </header>

@@ -1,10 +1,10 @@
 ---
 id: TASK-11
 title: 'Web board: create, edit and move tickets'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-11-12 15:40'
-updated_date: '2026-11-12T22:51:00Z'
+updated_date: '2026-11-13T06:51:00Z'
 labels:
   - feat
 milestone: m-1
@@ -21,11 +21,11 @@ devkit serve with the HTTP API over core, file watching, and the board: columns 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 serve starts the UI from the binary alone (WEB-001)
-- [ ] #2 Dragging between columns changes status; within a column changes order (WEB-002)
-- [ ] #3 Every CLI-editable field is editable in the UI (WEB-003)
-- [ ] #4 Golden test: a web edit and the equivalent CLI edit produce identical files (WEB-004)
-- [ ] #5 An external edit appears in the open board; saving a stale item is refused with the current version shown (WEB-005)
+- [x] #1 serve starts the UI from the binary alone (WEB-001)
+- [x] #2 Dragging between columns changes status; within a column changes order (WEB-002)
+- [x] #3 Every CLI-editable field is editable in the UI (WEB-003)
+- [x] #4 Golden test: a web edit and the equivalent CLI edit produce identical files (WEB-004)
+- [x] #5 An external edit appears in the open board; saving a stale item is refused with the current version shown (WEB-005)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -45,4 +45,13 @@ Triage: feat; spec written. Spec: WEB-001..005
 Risk: ambiguity low, impact low, reversibility easy, UI new
 
 Built: core::tickets (create/edit shared by CLI and web, place for ordinals), devkit-web (tiny_http on 127.0.0.1, Host/JSON/Origin checks, board/ticket/create/edit/move/changes API), embedded UI, devkit serve (always prints the URL; busy port moves to the next free one). Gate B: user approved with changes (print URL always, never halt on a busy port, show completed/archived via toggles). Tests: API over a real server, WEB-004 golden web == CLI files. Browser check pending: user tests the UI by hand.
+
+Review round with the user (manual browser test): Save now closes the panel; Esc and a click outside close it, asking when there are unsaved changes; the panel header (title, unsaved mark, buttons) stays visible while scrolling. Show completed/archived explain that Done is a status and completed a folder, and say so when they find nothing. Delete was asked for: user chose Archive (reversible, as Backlog.md), added as CLI-007 with task archive/unarchive in the CLI and Archive/Unarchive in the panel; WEB-003 mentions it.
+The automated browser check could not run here (no Chrome extension connected; headless Edge waits on the long-poll), so the UI was verified by the user by hand; the API, moves, conflicts and web == CLI writes are covered by tests.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+devkit serve opens a local board (127.0.0.1, URL always printed, busy port moves on): columns per status, drag to change status and order, an edit panel for every CLI-editable field, create, archive and unarchive, live updates from disk, and stale saves refused with the current version. Writes go through core::tickets, shared with the CLI, so both produce the same files. ADR 0015: tiny_http, plain embedded UI, polled change detection.
+<!-- SECTION:FINAL_SUMMARY:END -->

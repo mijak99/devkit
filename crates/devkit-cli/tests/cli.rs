@@ -779,3 +779,26 @@ fn web_and_cli_write_the_same_files() {
         undated(&b.path().join(created))
     );
 }
+
+// CLI-007: archive and unarchive move the file and keep its content.
+#[test]
+fn archive_and_unarchive() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    let before = fs::read(ticket(d)).unwrap();
+    assert_eq!(
+        ok(d, &["task", "archive", "1"]),
+        "Archived TASK-1 (backlog/archive/tasks/task-1 - First.md)\n"
+    );
+    assert!(!ticket(d).exists());
+    assert_eq!(
+        fs::read(d.join("backlog/archive/tasks/task-1 - First.md")).unwrap(),
+        before
+    );
+    assert!(!ok(d, &["task", "list", "--plain"]).contains("TASK-1"));
+    let out = devkit(d, &["task", "archive", "1"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("TASK-1 is already archived"));
+    ok(d, &["task", "unarchive", "TASK-1"]);
+    assert_eq!(fs::read(ticket(d)).unwrap(), before);
+    assert!(!d.join("backlog/archive/tasks/task-1 - First.md").exists());
+}

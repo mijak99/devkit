@@ -22,6 +22,7 @@ Moving a ticket sets its status and its `ordinal`. A card dropped between two ot
 | `POST /api/tickets/<system>` | create; returns the ticket |
 | `PUT /api/tickets/<system>/<id>` | edit; body is the changed fields and the version they were based on |
 | `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
+| `POST /api/tickets/<system>/<id>/archive`, `/unarchive` | move the file to or from `backlog/archive/tasks` (CLI-007) |
 | `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
 
 A version is a hash of the file's content as read. An edit based on another version is refused with 409 and the current ticket (WEB-005). A move is applied to the tickets as they are on disk when it arrives. Errors return 4xx with the core's message.

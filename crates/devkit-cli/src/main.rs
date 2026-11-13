@@ -120,6 +120,10 @@ enum TaskCmd {
     List(ListArgs),
     /// Change a ticket; nothing is written if any change fails.
     Edit(EditArgs),
+    /// Move a ticket to backlog/archive/tasks.
+    Archive { id: String },
+    /// Move an archived ticket back to backlog/tasks.
+    Unarchive { id: String },
     /// View a ticket.
     View {
         id: String,
@@ -296,6 +300,8 @@ fn run(cli: Cli) -> Result<(), String> {
         Some(TaskCmd::List(a)) => list(&ws, scope, &a),
         Some(TaskCmd::Create(a)) => create(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Some(TaskCmd::Edit(a)) => edit(&ws, scope, &a),
+        Some(TaskCmd::Archive { id }) => archive(&ws, scope, &id, true),
+        Some(TaskCmd::Unarchive { id }) => archive(&ws, scope, &id, false),
     }
 }
 
@@ -840,6 +846,28 @@ fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String
     ws.write(&path, None, &text)
         .map_err(|e| format!("creating {id}: {e}; nothing written"))?;
     println!("Created {id} ({})", slash(&path));
+    Ok(())
+}
+
+/// CLI-007
+fn archive(
+    ws: &Workspace,
+    scope: Option<&SystemDecl>,
+    id: &str,
+    archived: bool,
+) -> Result<(), String> {
+    if scope.is_none() && !id.contains(':') {
+        return Err(no_system(ws));
+    }
+    let item = find(ws, scope, id, Some(Kind::Ticket))?;
+    let sys = ws
+        .system(&item.system)
+        .expect("items belong to declared systems");
+    let ctx = |e: String| format!("{} ({}): {e}; nothing written", item.id, slash(&item.path));
+    let (to, changes) = tickets::archive(ws, sys, item, archived).map_err(ctx)?;
+    ws.write_all(&changes).map_err(|e| ctx(e.to_string()))?;
+    let verb = if archived { "Archived" } else { "Unarchived" };
+    println!("{verb} {} ({})", item.id, slash(&to));
     Ok(())
 }
 
