@@ -768,9 +768,16 @@ fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Jso
             (None, None) => None,
         }
         .unwrap_or(column.len());
+        let mut before = column.clone();
+        before.push(moved);
+        before.sort_by_key(|n| order(&ws.items[*n]));
         column.insert(at, moved);
-        let with_ordinals: Vec<(usize, Option<i64>)> =
-            column.iter().map(|n| (*n, fields(*n).ordinal)).collect();
+        // Dropped where it already was: nothing to write.
+        let with_ordinals: Vec<(usize, Option<i64>)> = if column == before {
+            Vec::new()
+        } else {
+            column.iter().map(|n| (*n, fields(*n).ordinal)).collect()
+        };
         tickets::place(&with_ordinals, moved)
             .into_iter()
             .map(|(n, o)| {

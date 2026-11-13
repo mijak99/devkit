@@ -21,6 +21,11 @@ The board SHALL show tickets in one column per configured status. Moving a ticke
 - WHEN a ticket is moved to the top of it
 - THEN only that ticket's file is written
 
+#### Scenario: Drop that keeps the order
+- GIVEN a ticket in a column
+- WHEN it is dropped where it already is
+- THEN no file is written
+
 ### WEB-003: Create and edit tickets
 Status: approved
 A user SHALL be able to create a ticket, edit every field the CLI can edit, including acceptance criteria, labels, milestone and relations, and archive and unarchive it (CLI-007).

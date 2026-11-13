@@ -4,7 +4,7 @@ title: Board moves write only what they must
 status: Review
 assignee: []
 created_date: '2026-11-13T07:29:00Z'
-updated_date: '2026-11-13T07:44:00Z'
+updated_date: '2026-11-13T10:14:00Z'
 labels:
   - fix
 milestone: m-1
@@ -45,6 +45,8 @@ Triage: fix; spec changed (WEB-002 reworded with a scenario, CLI-008 added). ADR
 Found: Backlog.md renumbers the whole column on every drag (BACK-183) and gives new tickets a tail ordinal (BACK-454); devkit departs from both, recorded in ADR 0016. Backlog.md's updated_date behaviour on reorder could not be checked here; devkit leaves updated_date on any ordinal-only edit, the moved ticket's included.
 Built: tickets::edit removes the ordinal when the status changes and skips updated_date for ordinal-only edits; tickets::place widens a window around the moved ticket only as far as needed. The move endpoint is a status-only edit across columns and a place within one.
 Before/after, first drop at the top of a 13-ticket Review column without ordinals: 13 files written, now 1.
+
+Follow-up from UI test: dropping a card at the bottom of a 13-ticket column without ordinals, where it already was, wrote all 13 files (every ticket above needs an ordinal for the moved one to sort last). A drop that leaves the column order unchanged now writes nothing (before: 13 files, after: 0). A real move to the bottom of an unordered column still writes the column; avoiding that needs a different sort model.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

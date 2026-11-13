@@ -258,6 +258,19 @@ fn board_and_moves() {
     );
     assert_eq!(fs::read_to_string(&three_path).unwrap(), three);
 
+    // Dropped where it already is, at the bottom of a column without
+    // ordinals: nothing is written.
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-3/move",
+        Some(&json!({"status": "In Progress", "after": "TASK-1"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["written"], 0);
+    assert_eq!(fs::read_to_string(&three_path).unwrap(), three);
+
     // Within a column without ordinals: the moved ticket and the ones above
     // it get ordinals, nothing below.
     let (s, body) = call(
