@@ -1,10 +1,10 @@
 ---
 id: TASK-23
 title: Web planning view for milestones and releases
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-11-13T19:25:00Z'
-updated_date: '2026-11-13T20:39:00Z'
+updated_date: '2026-11-13T20:47:00Z'
 labels:
   - feat
 dependencies:
@@ -23,8 +23,8 @@ Scope, spec and UX design are decided when the ticket is picked up.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Milestones can be planned in their own web view: tickets assigned, moved between milestones and their progress shown
-- [ ] #2 A release's planned and shipped content and its notes can be viewed in the web UI, matching `release` in the CLI
+- [x] #1 Milestones can be planned in their own web view: tickets assigned, moved between milestones and their progress shown
+- [x] #2 A release's planned and shipped content and its notes can be viewed in the web UI, matching `release` in the CLI
 <!-- AC:END -->
 
 ## Definition of Done
@@ -51,4 +51,16 @@ No migration; no ADR (read-only API over existing core, writes through the exist
 
 <!-- SECTION:NOTES:BEGIN -->
 Raised while delivering TASK-13: planning milestones and releases is wanted as its own UI later, not as part of the settings page. Needs triage (spec and UX design) when picked up.
+
+Planning: GET /api/planning groups tickets into milestone columns (no milestone, active milestones by ID, then unknown values); progress counts active and completed tickets, done = last configured status, so on this repo m-1 shows 15 of 18 (archived TASK-21 not counted, while release planned lists 19 including it, as the CLI does). Moving a card reuses GET + PUT /api/tickets with milestone set, so no new write path.
+Releases: the CLI's sorting, class grouping and diff moved into core (Release::groups, Release::diff, releases::by_id) plus releases::versions; CLI output unchanged (release_commands test). GET /api/release/<system>[/<version>].
+Fix found on the way: with --milestone m-1, a ticket naming the milestone by title (milestone: MVP) was not planned, while without --milestone it was. by_item now matches by ID or title; the core test expectation changed accordingly (TASK-2 names m-1 by title). Without this the planning column's Release link would contradict the column.
+Commit item pages are found by hash alone, since a release lists commits without their system.
+Not done: composite releases in the web (REL-006); live refresh when only a tag is added (stamp does not cover refs). UI checked by node --check and the API against this repo; not clicked through in a browser (browser unavailable).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Web planning view (#/planning): milestone columns per system with tickets, progress bars and drag-to-assign; release view (#/release/<system>/<version>) showing planned vs shipped and release notes from the same core lists the CLI prints. Spec WEB-011/012, UX docs/design/planning-ux.md. Also fixes --milestone ignoring tickets that name the milestone by title.
+<!-- SECTION:FINAL_SUMMARY:END -->
