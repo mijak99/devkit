@@ -661,6 +661,41 @@ fn item_pages() {
     assert_eq!(status, 404);
 }
 
+// WEB-010: Markdown items come rendered, IDs and links to item files leading
+// to item pages, the file's HTML as text; other items come as text only.
+#[test]
+fn item_content_is_rendered() {
+    let dir = linked();
+    write(
+        dir.path(),
+        "docs/design/more.md",
+        "# More\n\nSee TASK-3, worker:TASK-1, 0001 and NOPE-9 <script>x()</script>.\n\n\
+         [login](./login.md) [banner](../adr/0001-banner.md#x) [spec](../specs/auth.md)\n",
+    );
+    let port = start(dir.path());
+    let html = get(port, "/api/items/app/design/more")["html"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for want in [
+        r##"<a href="#/item/app/ticket/TASK-3">TASK-3</a>"##,
+        r##"<a href="#/item/worker/ticket/TASK-1">worker:TASK-1</a>"##,
+        r##"<a href="#/item/app/adr/0001">0001</a> and NOPE-9 &lt;script&gt;"##,
+        r##"<a href="#/item/app/design/login">login</a>"##,
+        r##"<a href="#/item/app/adr/0001">banner</a>"##,
+        r##"<a href="../specs/auth.md">spec</a>"##,
+    ] {
+        assert!(html.contains(want), "{want} in {html}");
+    }
+    assert!(
+        get(port, "/api/items/app/requirement/AUTH-001")["html"]
+            .as_str()
+            .unwrap()
+            .starts_with("<h3>AUTH-001: Lockout</h3>")
+    );
+    assert!(get(port, "/api/items/app/test/tests%2Fauth.rs")["html"].is_null());
+}
+
 // WEB-009: settings are shown with versions; invalid and stale saves are
 // refused without writing.
 #[test]

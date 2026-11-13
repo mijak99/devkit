@@ -1,5 +1,5 @@
 //! `devkit serve`: the local web UI and its JSON API over core
-//! (WEB-001..009, ADR 0015). Every write goes through core: tickets through
+//! (WEB-001..010, ADR 0015). Every write goes through core: tickets through
 //! `core::tickets`, the code the CLI uses, and settings through
 //! `core::settings` (ADR 0017).
 
@@ -8,13 +8,17 @@ use devkit_core::relations::{self, RelationType};
 use devkit_core::settings;
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
-use devkit_core::{BacklogConfig, Checklist, End, Section, SystemDecl, TicketDoc, Workspace};
+use devkit_core::{
+    BacklogConfig, Checklist, End, Resolution, Section, SystemDecl, TicketDoc, Workspace,
+};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+mod markdown;
 
 const INDEX: &str = include_str!("ui/index.html");
 const APP_JS: &str = include_str!("ui/app.js");
@@ -91,10 +95,17 @@ fn handle(mut req: tiny_http::Request, ctx: &Ctx) {
         format!("{ctype}; charset=utf-8").as_bytes(),
     )
     .expect("a valid header");
+    // WEB-010: a second guard behind the Markdown renderer; only our own script runs.
+    let csp = tiny_http::Header::from_bytes(
+        &b"Content-Security-Policy"[..],
+        &b"script-src 'self'; object-src 'none'; base-uri 'none'"[..],
+    )
+    .expect("a valid header");
     let _ = req.respond(
         tiny_http::Response::from_string(body)
             .with_status_code(status)
-            .with_header(header),
+            .with_header(header)
+            .with_header(csp),
     );
 }
 
@@ -596,6 +607,8 @@ fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16
         .ok_or_else(|| (404, format!("no {} {system_name}:{id}", kind.name())))?;
     let item = &ws.items[n];
     let text = content(&ws, item, &mut HashMap::new()).map_err(|e| (500, e))?;
+    let html = (item.kind != Kind::Commit && item.path.extension().is_some_and(|e| e == "md"))
+        .then(|| rendered(&ws, item, &text));
     let relations: Vec<Json> = ws
         .links(n)
         .iter()
@@ -612,8 +625,52 @@ fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16
         "path": item.path.to_string_lossy().replace('\\', "/"), "line": item.line,
         "location": location(item.location), "req_status": req_status,
         "status": item.ticket.as_ref().and_then(|t| t.status.clone()),
-        "content": text, "relations": relations,
+        "content": text, "html": html, "relations": relations,
     }))
+}
+
+/// WEB-010: `text` of `item` as HTML, IDs of other items resolved as `item`
+/// would resolve them and relative links to item files leading to those
+/// items' pages.
+fn rendered(ws: &Workspace, item: &Item, text: &str) -> String {
+    let href = |i: &Item| {
+        let sys = if i.system.is_empty() { "-" } else { &i.system };
+        format!("#/item/{}/{}/{}", encode(sys), i.kind.name(), encode(&i.id))
+    };
+    let dir = item.path.parent().unwrap_or(Path::new(""));
+    markdown::render(
+        text,
+        |word| match ws.resolve(&item.system, word) {
+            Resolution::Found(i) if !std::ptr::eq(i, item) => Some(href(i)),
+            _ => None,
+        },
+        |link| {
+            let mut path = PathBuf::new();
+            for c in dir.join(decode(link)).components() {
+                match c {
+                    std::path::Component::ParentDir => _ = path.pop(),
+                    std::path::Component::Normal(p) => path.push(p),
+                    _ => {}
+                }
+            }
+            ws.items
+                .iter()
+                .find(|i| i.path == path && !matches!(i.kind, Kind::Requirement | Kind::Commit))
+                .map(href)
+        },
+    )
+}
+
+/// `s` percent-encoded as one URL path segment, as the page's `encodeURIComponent`.
+fn encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 /// Every field the edit panel shows, read from the file's `text`.

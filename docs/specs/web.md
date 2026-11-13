@@ -63,3 +63,17 @@ A user SHALL be able to view and edit statuses, labels, milestones, systems, rel
 - GIVEN a system with path `worker`
 - WHEN another system is given the path `./worker`
 - THEN the change is refused, naming both systems
+
+### WEB-010: Rendered content
+Status: approved
+An item page SHALL show a Markdown item's text rendered (headings, lists, checklists, tables, code and links), with a way to show the text as written. Rendering SHALL NOT run or embed HTML or scripts from the file: HTML in the text is shown as text, HTML comments are hidden, and a link whose scheme is not `http`, `https` or `mailto` keeps only its text. Another item's ID in the text, and a relative link to an item's file, SHALL lead to that item's page.
+
+#### Scenario: Script in a ticket
+- GIVEN a ticket whose description holds `<script>alert(1)</script>` and `[x](javascript:alert(1))`
+- WHEN its page is shown
+- THEN the script tag appears as text and `x` is not a link
+
+#### Scenario: References in a design document
+- GIVEN a design document mentioning `TASK-3` and linking `[ux](web-ux.md)`
+- WHEN its page is shown
+- THEN `TASK-3` links to that ticket's page and `ux` to the `web-ux` design document's page

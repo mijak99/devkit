@@ -1,10 +1,10 @@
 ---
 id: TASK-18
 title: 'Web: render Markdown on item pages'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-13T07:19:00Z'
-updated_date: '2026-11-13T07:19:00Z'
+updated_date: '2026-11-13T20:16:00Z'
 labels:
   - feat
 dependencies:

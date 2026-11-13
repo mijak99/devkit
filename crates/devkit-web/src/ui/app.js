@@ -287,7 +287,24 @@ async function loadItem() {
       el("h1", {}, it.title), el("div", { class: "muted" }, facts),
       it.kind === "ticket" ? el("button", { type: "button", "data-opens-panel": true, onclick: () => openTicket(it.system, it.id) }, "Edit") : null),
     el("div", { class: "split" }, relations,
-      el("section", { class: "content", "aria-label": "Content" }, el("h2", {}, "Content"), el("pre", {}, it.content)))));
+      el("section", { class: "content", "aria-label": "Content" }, content(it)))));
+}
+
+// WEB-010: Markdown items rendered, with the source a click away (kept per browser).
+function content(it) {
+  const pre = el("pre", {}, it.content);
+  if (it.html == null) return [el("h2", {}, "Content"), pre];
+  const md = el("div", { class: "md" });
+  md.innerHTML = it.html; // the server's rendering: none of the file's HTML, no script URLs
+  const toggle = el("button", { type: "button", class: "toggle", onclick: () => show(md.hidden) });
+  const show = (source) => {
+    pre.hidden = !source;
+    md.hidden = source;
+    toggle.textContent = source ? "Rendered" : "Source";
+    remember("source", source ? "1" : "");
+  };
+  show(remember("source") === "1");
+  return [el("h2", {}, "Content ", toggle), md, pre];
 }
 
 // ---- edit panel ----

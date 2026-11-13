@@ -92,3 +92,16 @@ mark { background: var(--warn-bg); color: inherit; border-radius: 2px; }
 .relations a { text-decoration: none; color: var(--text); }
 .missing { color: var(--error); }
 .content pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0; }
+.content h2 .toggle { font-size: 12px; padding: 1px 8px; margin-left: 6px; }
+.md { overflow-wrap: anywhere; line-height: 1.5; }
+.md > :first-child { margin-top: 0; }
+.content .md h1 { font-size: 18px; margin: 16px 0 8px; color: var(--text); }
+.content .md h2 { font-size: 16px; margin: 16px 0 6px; color: var(--text); }
+.content .md h3, .content .md h4 { font-size: 14px; margin: 12px 0 4px; color: var(--text); }
+.content .md pre { margin: 8px 0; }
+.md code { font-size: 13px; background: var(--surface); border-radius: 4px; padding: 0 3px; }
+.md pre code { background: none; padding: 0; }
+.md table { display: block; overflow-x: auto; border-collapse: collapse; margin: 8px 0; }
+.md th, .md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+.md li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.2em; }
+.md img { max-width: 100%; }

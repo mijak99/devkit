@@ -14,6 +14,7 @@ devkit-core = { path = "crates/devkit-core" }
 devkit-index = { path = "crates/devkit-index" }
 devkit-web = { path = "crates/devkit-web" }
 jsonschema = { version = "0.61", default-features = false }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 rusqlite = { version = "0.42", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

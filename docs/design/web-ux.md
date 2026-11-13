@@ -1,5 +1,5 @@
 # Web UI: UX
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010
 
 What a person sees and does in the UI that `devkit serve` opens: the board, search, item pages and settings. The server side is in [web.md](web.md).
 
@@ -66,7 +66,7 @@ Tickets are archived, not deleted. **Archive** in the edit panel moves the ticke
 
 - The heading shows the kind, `ID` (or `system:ID`), title, and the file and line it comes from. For a ticket: its status, location and an **Edit** button opening the edit panel; for a requirement: its status.
 - **Relations** list every relation of the item, outgoing first then incoming, grouped by the name as seen from the item: `blocked by`, `covered by`, `verified by`, `implemented by`… Each related item shows its kind, ID and title and links to its own page. A reference that names no item is shown as written, marked "not found". Commits from the git history are included, as `trace` includes them; a commit's page shows its message.
-- **Content** shows the item's text as written (Markdown source, wrapped): a ticket's file, a requirement's section from its heading to the next requirement, an ADR's, design document's or test file's whole text.
+- **Content** shows the item's text: a ticket's file, a requirement's section from its heading to the next requirement, an ADR's, design document's or test file's whole text. Markdown is rendered: headings, lists, checklists (read-only boxes), tables, code and links, with a ticket's frontmatter as a code block. HTML in the file shows as text and HTML comments are hidden. Other items' IDs and relative links to item files lead to their pages. A **Source** button beside the heading shows the text as written, wrapped, and **Rendered** goes back; the choice is kept per browser. Test files and commit messages are always shown as written.
 - On wide screens relations sit beside the content; on narrow ones above it.
 - The page refreshes when its file changes on disk.
 

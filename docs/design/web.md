@@ -1,5 +1,5 @@
 # Web server
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010
 
 How `devkit serve` serves the board, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
@@ -24,7 +24,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `GET /api/board?system=&completed=&archived=&<filters>` | the systems, the board's statuses, and its tickets with their system and card fields: active ones, plus completed and archived ones when asked |
 | `GET /api/search?q=&kind=&systems=&<filters>` | search results (see below), at most 200, and the total |
 | `GET /api/facets?systems=` | the values each ticket filter offers |
-| `GET /api/items/<system>/<kind>/<id>` | one item: its fields, its content and its relations |
+| `GET /api/items/<system>/<kind>/<id>` | one item: its fields, its content, its content as HTML for a Markdown item, and its relations |
 | `GET /api/tickets/<system>/<id>` | one ticket: every editable field and its version |
 | `POST /api/tickets/<system>` | create; returns the ticket |
 | `PUT /api/tickets/<system>/<id>` | edit; body is the changed fields and the version they were based on |
@@ -67,6 +67,16 @@ There is no text index: each query reads the files it searches, each once. That 
 ## Item content and relations
 
 An item's content is its text as written: a ticket's, ADR's, design document's or test's whole file, a requirement's lines from its heading to the next heading of the same or a higher level, a commit's message from `git show`. Relations come from `Workspace::links` after `add_history`, so commits and the `changes` relations they give tickets appear as in `trace`; each end is the related item's system, kind, ID and title, or the reference as written when it names no item.
+
+## Rendered content
+
+A Markdown item's content (a `.md` file's item; not a test or commit) also comes as HTML, rendered on the server by `markdown.rs` with `pulldown-cmark` ([ADR 0018](../adr/0018-markdown-rendered-on-the-server.md)): CommonMark with tables, task lists and strikethrough, and the frontmatter as a YAML code block. The page inserts that HTML as it is, so the renderer is where the file's own markup is stopped (WEB-010):
+
+- Raw HTML, block or inline, becomes text: a block as an `html` code block, inline HTML escaped in place. Blocks and inline pieces that are only HTML comments, such as Backlog.md's section markers, are dropped.
+- A link or image keeps its tag only when its URL has no scheme or an `http`, `https` or `mailto` one; otherwise only its text is kept. A relative link whose path, taken from the item's directory, is another item's file leads to that item's page, its `#fragment` dropped; one to a file without an item, such as a spec, stays as written.
+- In text outside code, links and images, each word holding a digit is resolved with `Workspace::resolve` from the item's system, so `TASK-3`, `WEB-008`, `0015` and `worker:TASK-1` link as the CLI would resolve them. Only a single match links; the item's own ID does not.
+
+Every response also carries `Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none'`, so markup that got past the renderer still could not run script.
 
 ## Safety
 
