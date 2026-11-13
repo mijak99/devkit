@@ -4,7 +4,7 @@ title: serve does not lock the devkit binary
 status: To Do
 assignee: []
 created_date: '2026-11-13T07:36:00Z'
-updated_date: '2026-11-13T07:36:00Z'
+updated_date: '2026-11-13T07:37:00Z'
 labels:
   - fix
 milestone: m-1
@@ -33,3 +33,9 @@ Proposed: on Windows, serve copies its executable to a per-run file in the temp 
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dropped: only replacing the binary is blocked, never running the CLI beside serve. In development that is acceptable (build ticket commands into another target directory while serve runs); users stop serve to upgrade.
+<!-- SECTION:NOTES:END -->
