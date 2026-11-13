@@ -368,3 +368,243 @@ fn archive_through_the_api() {
     );
     assert!(r.path().join("backlog/tasks/task-2 - Two.md").is_file());
 }
+
+/// Two systems with tickets, requirements, an ADR, a design document and a
+/// test, related to each other.
+fn linked() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(
+        r,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\n[[system]]\nname = \"worker\"\npath = \"worker\"\n",
+    );
+    let t = |id: &str, title: &str, extra: &str, body: &str| {
+        format!("---\nid: {id}\ntitle: {title}\n{extra}---\n\n## Description\n\n{body}\n")
+    };
+    write(
+        r,
+        "backlog/tasks/task-1 - Lockout.md",
+        &t(
+            "TASK-1",
+            "Lockout screen",
+            "status: To Do\npriority: high\nlabels: [ui]\nassignee: ['@ana']\ndependencies: [TASK-2]\nrelations:\n  - changes AUTH-001\n  - relates NOPE-9\n",
+            "Show the lockout banner.",
+        ),
+    );
+    write(
+        r,
+        "backlog/tasks/task-2 - Sessions.md",
+        &t(
+            "TASK-2",
+            "Sessions",
+            "status: In Progress\nlabels: [api]\nrelations:\n  - relates TASK-3\n",
+            "Expire them.",
+        ),
+    );
+    write(
+        r,
+        "backlog/tasks/task-3 - Polish.md",
+        &t(
+            "TASK-3",
+            "Polish",
+            "status: In Progress\nlabels: [ui]\n",
+            "Nothing yet.",
+        ),
+    );
+    write(
+        r,
+        "worker/backlog/tasks/task-1 - Job.md",
+        &t(
+            "TASK-1",
+            "Worker banner job",
+            "status: To Do\nlabels: [ui]\n",
+            "Runs.",
+        ),
+    );
+    write(
+        r,
+        "docs/specs/auth.md",
+        "---\ncode: AUTH\n---\n# Auth\n\n### AUTH-001: Lockout\nStatus: approved\nThe system SHALL show a banner.\n\n#### Scenario: locked\n- THEN a banner\n\n### AUTH-002: Sessions\nStatus: approved\nThe system SHALL expire sessions.\n",
+    );
+    write(
+        r,
+        "docs/adr/0001-banner.md",
+        "# 0001. Banner placement\nStatus: Accepted\nSpecs: AUTH-001\n\nOn top.\n",
+    );
+    write(
+        r,
+        "docs/design/login.md",
+        "# Login\nSpecs: AUTH-001\n\nThe banner is red.\n",
+    );
+    write(r, "tests/auth.rs", "// AUTH-001\n");
+    dir
+}
+
+fn hits(v: &Value) -> Vec<String> {
+    v["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| {
+            format!(
+                "{}:{}:{}",
+                h["system"].as_str().unwrap(),
+                h["kind"].as_str().unwrap(),
+                h["id"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+// WEB-006, WEB-007: every searched kind is found; title matches come first,
+// then tickets, requirements, ADRs and design documents.
+#[test]
+fn search_finds_every_kind_in_order() {
+    let dir = linked();
+    let port = start(dir.path());
+    let all = get(port, "/api/search?q=BANNER");
+    assert_eq!(
+        hits(&all),
+        [
+            "worker:ticket:TASK-1",
+            "app:adr:0001",
+            "app:ticket:TASK-1",
+            "app:requirement:AUTH-001",
+            "app:design:login",
+        ]
+    );
+    assert_eq!(all["total"], 5);
+    let ticket = &all["results"][2];
+    assert_eq!(ticket["snippet"], "Show the lockout banner.");
+    // A requirement's text is its own section only.
+    assert_eq!(
+        hits(&get(port, "/api/search?q=expire+sessions")),
+        ["app:ticket:TASK-2", "app:requirement:AUTH-002"]
+    );
+    assert_eq!(
+        hits(&get(port, "/api/search?q=banner&kind=adr")),
+        ["app:adr:0001"]
+    );
+    assert_eq!(
+        hits(&get(port, "/api/search?q=banner&systems=worker")),
+        ["worker:ticket:TASK-1"]
+    );
+    assert_eq!(
+        get(port, "/api/search?q=banner&systems=app,worker")["total"],
+        5
+    );
+    assert_eq!(get(port, "/api/search?q=")["total"], 0);
+    let (status, _) = call(port, "GET", "/api/search?q=x&systems=nope", None, &[]);
+    assert_eq!(status, 404);
+}
+
+// WEB-006, WEB-007: filters combine on the board and in search; cards
+// carry their system.
+#[test]
+fn filters_combine() {
+    let dir = linked();
+    let port = start(dir.path());
+    let board = get(port, "/api/board?system=app&label=UI");
+    assert_eq!(column(&board, "To Do"), ["TASK-1"]);
+    assert_eq!(column(&board, "In Progress"), ["TASK-3"]);
+    assert_eq!(board["tickets"][0]["system"], "app");
+    let board = get(port, "/api/board?system=app&label=ui&status=in+progress");
+    assert_eq!(column(&board, "In Progress"), ["TASK-3"]);
+    assert_eq!(column(&board, "To Do"), Vec::<String>::new());
+    let board = get(
+        port,
+        "/api/board?system=app&assignee=@ana&priority=high&label=api",
+    );
+    assert!(board["tickets"].as_array().unwrap().is_empty());
+    // An empty search with a filter lists the matching tickets, and only tickets.
+    assert_eq!(
+        hits(&get(port, "/api/search?label=ui")),
+        [
+            "app:ticket:TASK-1",
+            "worker:ticket:TASK-1",
+            "app:ticket:TASK-3"
+        ]
+    );
+    assert_eq!(
+        hits(&get(port, "/api/search?q=banner&label=ui&systems=app")),
+        ["app:ticket:TASK-1"]
+    );
+    let f = get(port, "/api/facets?systems=app");
+    assert_eq!(f["status"], json!(["To Do", "In Progress", "Done"]));
+    assert_eq!(f["label"], json!(["api", "ui"]));
+    assert_eq!(f["assignee"], json!(["@ana"]));
+}
+
+// WEB-008: relations by name from the source, reverse name from the target,
+// each end naming the item to link to; missing references are kept.
+#[test]
+fn item_pages() {
+    let dir = linked();
+    let port = start(dir.path());
+    let rels = |v: &Value| -> Vec<String> {
+        v["relations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let o = &r["other"];
+                match o["missing"].as_str() {
+                    Some(m) => format!("{} ?{m}", r["name"].as_str().unwrap()),
+                    None => format!(
+                        "{} {}:{}:{}",
+                        r["name"].as_str().unwrap(),
+                        o["system"].as_str().unwrap(),
+                        o["kind"].as_str().unwrap(),
+                        o["id"].as_str().unwrap()
+                    ),
+                }
+            })
+            .collect()
+    };
+    let t1 = get(port, "/api/items/app/ticket/task-1");
+    assert_eq!(t1["title"], "Lockout screen");
+    assert_eq!(t1["status"], "To Do");
+    assert!(
+        t1["content"]
+            .as_str()
+            .unwrap()
+            .contains("Show the lockout banner.")
+    );
+    // Outgoing first, then incoming: `dependencies` is stored as TASK-2 blocks TASK-1.
+    assert_eq!(
+        rels(&t1),
+        [
+            "changes app:requirement:AUTH-001",
+            "relates ?NOPE-9",
+            "blocked by app:ticket:TASK-2",
+        ]
+    );
+    let mut r = rels(&get(port, "/api/items/app/ticket/TASK-2"));
+    r.sort();
+    assert_eq!(r, ["blocks app:ticket:TASK-1", "relates app:ticket:TASK-3"]);
+    assert_eq!(
+        rels(&get(port, "/api/items/app/ticket/TASK-3")),
+        ["relates app:ticket:TASK-2"]
+    );
+    let req = get(port, "/api/items/app/requirement/AUTH-001");
+    assert_eq!(req["req_status"], "approved");
+    let text = req["content"].as_str().unwrap();
+    assert!(text.starts_with("### AUTH-001: Lockout") && text.ends_with("- THEN a banner"));
+    let mut r = rels(&req);
+    r.sort();
+    assert_eq!(
+        r,
+        [
+            "changed by app:ticket:TASK-1",
+            "covered by app:adr:0001",
+            "covered by app:design:login",
+            "verified by app:test:tests/auth.rs",
+        ]
+    );
+    // An ID holding a slash travels as one encoded segment.
+    let test = get(port, "/api/items/app/test/tests%2Fauth.rs");
+    assert_eq!(rels(&test), ["verifies app:requirement:AUTH-001"]);
+    let (status, _) = call(port, "GET", "/api/items/app/ticket/TASK-99", None, &[]);
+    assert_eq!(status, 404);
+}

@@ -3,19 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>devkit board</title>
+  <title>devkit</title>
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
   <header class="bar">
     <h1>devkit</h1>
-    <select id="system" aria-label="System" hidden></select>
-    <label title="Also show tickets that `backlog cleanup` moved to backlog/completed. Done tickets that are still in backlog/tasks are always in the Done column."><input type="checkbox" id="show-completed"> Show completed</label>
-    <label title="Also show tickets in backlog/archive/tasks."><input type="checkbox" id="show-archived"> Show archived</label>
+    <nav><a href="#/board" id="nav-board">Board</a><a href="#/search" id="nav-search">Search</a></nav>
+    <input type="search" id="q" placeholder="Search tickets, requirements, ADRs, design" aria-label="Search">
+    <details id="systems" class="systems" hidden><summary id="systems-label">Systems</summary><div id="systems-list" class="menu"></div></details>
     <button id="new" type="button">New ticket</button>
     <span id="message" role="status" aria-live="polite"></span>
   </header>
-  <main id="board" class="board" aria-label="Board"></main>
+  <div id="filters" class="filters" aria-label="Filters">
+    <span id="ticket-filters"></span>
+    <button id="clear" type="button" hidden>Clear filters</button>
+    <label class="search-only">Kind <select id="kind">
+      <option value="">Any</option><option value="ticket">Tickets</option><option value="requirement">Requirements</option>
+      <option value="adr">ADRs</option><option value="design">Design docs</option>
+    </select></label>
+    <label class="board-only" title="Also show tickets that `backlog cleanup` moved to backlog/completed. Done tickets that are still in backlog/tasks are always in the Done column."><input type="checkbox" id="show-completed"> Show completed</label>
+    <label class="board-only" title="Also show tickets in backlog/archive/tasks."><input type="checkbox" id="show-archived"> Show archived</label>
+  </div>
+  <main id="view"></main>
   <aside id="panel" class="panel" aria-label="Ticket" hidden></aside>
   <script src="/app.js"></script>
 </body>

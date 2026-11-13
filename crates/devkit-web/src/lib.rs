@@ -1,13 +1,14 @@
 //! `devkit serve`: the local web UI and its JSON API over core
-//! (WEB-001..005, ADR 0015). Every write goes through `core::tickets`, the
+//! (WEB-001..008, ADR 0015). Every write goes through `core::tickets`, the
 //! code the CLI uses (ADR 0008).
 
-use devkit_core::item::{Item, Kind, Location};
+use devkit_core::item::{Item, Kind, Location, ReqStatus, TicketFields};
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
-use devkit_core::{Checklist, Section, SystemDecl, TicketDoc, Workspace};
+use devkit_core::{Checklist, End, Section, SystemDecl, TicketDoc, Workspace};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -140,6 +141,9 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         (tiny_http::Method::Get, ["app.css"]) => Ok((200, "text/css", APP_CSS.to_string())),
         (tiny_http::Method::Get, ["api", "board"]) => json_ok(200, board(ctx, query)?),
         (tiny_http::Method::Get, ["api", "changes"]) => json_ok(200, changes(ctx, query)),
+        (tiny_http::Method::Get, ["api", "search"]) => json_ok(200, search(ctx, query)?),
+        (tiny_http::Method::Get, ["api", "facets"]) => json_ok(200, facets(ctx, query)?),
+        (tiny_http::Method::Get, ["api", "items", s, k, id]) => json_ok(200, page(ctx, s, k, id)?),
         (tiny_http::Method::Get, ["api", "tickets", s, id]) => {
             let ws = open(ctx)?;
             let item = ticket(&ws, s, id)?;
@@ -272,6 +276,7 @@ fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let cfg = ws.backlog_config(sys).map_err(|e| (500, e.to_string()))?;
     let flag = |k: &str| param(query, k).is_some_and(|v| v == "1" || v == "true");
     let (completed, archived) = (flag("completed"), flag("archived"));
+    let filter = Filter::from_query(query);
     let mut items: Vec<&Item> = ws
         .items_of(&sys.name)
         .filter(|i| i.kind == Kind::Ticket)
@@ -280,6 +285,7 @@ fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
             Location::Completed => completed,
             Location::Archived => archived,
         })
+        .filter(|i| filter.matches(i.ticket.as_ref()))
         .collect();
     items.sort_by_key(|i| order(i));
     let mut statuses = cfg.statuses.clone();
@@ -295,7 +301,7 @@ fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         .map(|i| {
             let t = i.ticket.clone().unwrap_or_default();
             json!({
-                "id": i.id, "title": i.title, "status": t.status, "priority": t.priority,
+                "system": i.system, "id": i.id, "title": i.title, "status": t.status, "priority": t.priority,
                 "labels": t.labels, "assignee": t.assignee, "milestone": t.milestone,
                 "ac_done": t.ac_done, "ac_total": t.ac_total, "ordinal": t.ordinal,
                 "location": location(i.location),
@@ -306,6 +312,299 @@ fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     Ok(json!({
         "systems": systems, "system": sys.name, "statuses": statuses,
         "default_status": cfg.default_status, "tickets": cards,
+    }))
+}
+
+/// WEB-006: the ticket filters; a ticket matches when it matches every one
+/// set, ignoring case.
+#[derive(Default)]
+struct Filter {
+    status: Option<String>,
+    label: Option<String>,
+    milestone: Option<String>,
+    assignee: Option<String>,
+    priority: Option<String>,
+}
+
+impl Filter {
+    fn from_query(query: &str) -> Filter {
+        let p = |k| param(query, k).filter(|v| !v.trim().is_empty());
+        Filter {
+            status: p("status"),
+            label: p("label"),
+            milestone: p("milestone"),
+            assignee: p("assignee"),
+            priority: p("priority"),
+        }
+    }
+
+    fn is_set(&self) -> bool {
+        [
+            &self.status,
+            &self.label,
+            &self.milestone,
+            &self.assignee,
+            &self.priority,
+        ]
+        .iter()
+        .any(|f| f.is_some())
+    }
+
+    fn matches(&self, t: Option<&TicketFields>) -> bool {
+        let t = t.cloned().unwrap_or_default();
+        let same = |w: &String, h: &String| h.trim().eq_ignore_ascii_case(w.trim());
+        let one = |want: &Option<String>, have: &Option<String>| {
+            want.as_ref()
+                .is_none_or(|w| have.as_ref().is_some_and(|h| same(w, h)))
+        };
+        let any = |want: &Option<String>, have: &[String]| {
+            want.as_ref()
+                .is_none_or(|w| have.iter().any(|h| same(w, h)))
+        };
+        one(&self.status, &t.status)
+            && one(&self.milestone, &t.milestone)
+            && one(&self.priority, &t.priority)
+            && any(&self.label, &t.labels)
+            && any(&self.assignee, &t.assignee)
+    }
+}
+
+/// WEB-007: the systems named by `systems=a,b`; none named means all.
+fn selected(ws: &Workspace, query: &str) -> Result<Vec<String>, (u16, String)> {
+    let named: Vec<String> = param(query, "systems")
+        .unwrap_or_default()
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if named.is_empty() {
+        return Ok(ws.config.systems.iter().map(|s| s.name.clone()).collect());
+    }
+    for n in &named {
+        system(ws, n)?;
+    }
+    Ok(named)
+}
+
+/// The kinds search covers, in result order (WEB-006).
+const SEARCHED: [Kind; 4] = [Kind::Ticket, Kind::Requirement, Kind::Adr, Kind::Design];
+
+/// An item's text as written: a requirement's section, a commit's message,
+/// any other item's file. Files are read once per `cache`.
+fn content(
+    ws: &Workspace,
+    item: &Item,
+    cache: &mut HashMap<PathBuf, String>,
+) -> Result<String, String> {
+    if item.kind == Kind::Commit {
+        return devkit_core::git::git(&ws.root, &["show", "-s", "--format=%B", &item.id]);
+    }
+    if !cache.contains_key(&item.path) {
+        let text = std::fs::read_to_string(ws.root.join(&item.path))
+            .map_err(|e| format!("{}: {e}", item.path.display()))?;
+        cache.insert(item.path.clone(), text);
+    }
+    let text = &cache[&item.path];
+    Ok(if item.kind == Kind::Requirement {
+        section(text, item.line)
+    } else {
+        text.clone()
+    })
+}
+
+/// The heading on 1-based `line` and what follows it up to the next heading
+/// of the same or a higher level.
+// ponytail: ignores code fences; a `#` line inside one ends the section early.
+fn section(text: &str, line: usize) -> String {
+    let level = |l: &str| {
+        let n = l.chars().take_while(|c| *c == '#').count();
+        (n > 0 && l[n..].starts_with(' ')).then_some(n)
+    };
+    let mut lines = text.lines().skip(line.saturating_sub(1));
+    let Some(head) = lines.next() else {
+        return String::new();
+    };
+    let top = level(head).unwrap_or(1);
+    let mut out = vec![head];
+    out.extend(lines.take_while(|l| level(l).is_none_or(|n| n > top)));
+    out.join("\n").trim_end().to_string()
+}
+
+/// The line holding the first of `words` found in `text`, cut to 160
+/// characters around the match.
+fn snippet(text: &str, words: &[String]) -> String {
+    let Some((line, at)) = text.lines().find_map(|l| {
+        let low = l.to_lowercase();
+        words
+            .iter()
+            .find_map(|w| low.find(w.as_str()))
+            .map(|at| (l.trim(), low[..at].chars().count()))
+    }) else {
+        return String::new();
+    };
+    let chars: Vec<char> = line.chars().collect();
+    if chars.len() <= 160 {
+        return line.to_string();
+    }
+    let start = at.saturating_sub(60).min(chars.len() - 160);
+    let cut: String = chars[start..start + 160].iter().collect();
+    let more = |b: bool| if b { "…" } else { "" };
+    format!(
+        "{}{cut}{}",
+        more(start > 0),
+        more(start + 160 < chars.len())
+    )
+}
+
+/// WEB-006, WEB-007: every word of `q`, in any order and ignoring case, in
+/// an item's ID, title or text. Title matches first, then kind, then ID.
+// ponytail: reads every searched file per query; keep text in the index when repositories outgrow it.
+fn search(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
+    let ws = open(ctx)?;
+    let systems = selected(&ws, query)?;
+    let filter = Filter::from_query(query);
+    let kinds: Vec<Kind> = match param(query, "kind").filter(|k| !k.is_empty()) {
+        _ if filter.is_set() => vec![Kind::Ticket],
+        Some(k) => vec![
+            Kind::from_name(&k)
+                .filter(|k| SEARCHED.contains(k))
+                .ok_or_else(|| (400, format!("cannot search kind `{k}`")))?,
+        ],
+        None => SEARCHED.to_vec(),
+    };
+    let words: Vec<String> = param(query, "q")
+        .unwrap_or_default()
+        .to_lowercase()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    if words.is_empty() && !filter.is_set() {
+        return Ok(json!({"total": 0, "results": []}));
+    }
+    let mut cache = HashMap::new();
+    let mut hits = Vec::new();
+    for item in &ws.items {
+        if !kinds.contains(&item.kind)
+            || !systems.contains(&item.system)
+            || (item.kind == Kind::Ticket && !filter.matches(item.ticket.as_ref()))
+        {
+            continue;
+        }
+        let title = format!("{} {}", item.id, item.title).to_lowercase();
+        // An unreadable file is searched by its ID and title only.
+        let text = if words.is_empty() {
+            String::new()
+        } else {
+            content(&ws, item, &mut cache).unwrap_or_default()
+        };
+        let low = text.to_lowercase();
+        if !words.iter().all(|w| title.contains(w) || low.contains(w)) {
+            continue;
+        }
+        let title_hit = !words.is_empty() && words.iter().all(|w| title.contains(w));
+        let rank = SEARCHED.iter().position(|k| *k == item.kind);
+        let (_, _, n, id) = order(item);
+        let key = (!title_hit, rank, n, id, item.system.clone());
+        hits.push((key, item, snippet(&text, &words)));
+    }
+    hits.sort_by(|a, b| a.0.cmp(&b.0));
+    let results: Vec<Json> = hits
+        .iter()
+        .take(200)
+        .map(|(_, i, snip)| {
+            json!({
+                "system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
+                "location": location(i.location), "snippet": snip,
+            })
+        })
+        .collect();
+    Ok(json!({"total": hits.len(), "results": results}))
+}
+
+/// The values the ticket filters offer for the selected systems: configured
+/// statuses first, then every value the tickets use.
+fn facets(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
+    let ws = open(ctx)?;
+    let systems = selected(&ws, query)?;
+    let mut statuses: Vec<String> = Vec::new();
+    let mut add = |v: &str| {
+        if !v.trim().is_empty() && !statuses.iter().any(|x| x.eq_ignore_ascii_case(v.trim())) {
+            statuses.push(v.trim().to_string());
+        }
+    };
+    for name in &systems {
+        let cfg = ws
+            .backlog_config(system(&ws, name)?)
+            .map_err(|e| (500, e.to_string()))?;
+        cfg.statuses.iter().for_each(|s| add(s));
+    }
+    let (mut labels, mut milestones, mut assignees, mut priorities) = (
+        BTreeSet::new(),
+        BTreeSet::new(),
+        BTreeSet::new(),
+        BTreeSet::new(),
+    );
+    let tickets = ws
+        .items
+        .iter()
+        .filter(|i| i.kind == Kind::Ticket && systems.contains(&i.system))
+        .filter_map(|i| i.ticket.as_ref());
+    for t in tickets {
+        t.status.iter().for_each(|s| add(s));
+        labels.extend(t.labels.iter().cloned());
+        assignees.extend(t.assignee.iter().cloned());
+        milestones.extend(t.milestone.iter().cloned());
+        priorities.extend(t.priority.iter().cloned());
+    }
+    Ok(json!({
+        "status": statuses, "label": labels, "milestone": milestones,
+        "assignee": assignees, "priority": priorities,
+    }))
+}
+
+/// One end of a relation as the page links it.
+fn end(ws: &Workspace, e: &End) -> Json {
+    match e {
+        End::Item(n) => {
+            let i = &ws.items[*n];
+            json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title})
+        }
+        End::Missing(r) => json!({"missing": r}),
+    }
+}
+
+/// WEB-008: an item, its text and its relations in both directions,
+/// outgoing first, with the git history as `trace` reads it. `-` stands for
+/// the empty system of a commit touching several systems.
+fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16, String)> {
+    let mut ws = open(ctx)?;
+    ws.add_history().map_err(|e| (500, e))?;
+    let kind = Kind::from_name(kind).ok_or_else(|| (404, format!("no item kind `{kind}`")))?;
+    let sys = if system_name == "-" { "" } else { system_name };
+    let n = ws
+        .items
+        .iter()
+        .position(|i| i.system == sys && i.kind == kind && i.id.eq_ignore_ascii_case(id))
+        .ok_or_else(|| (404, format!("no {} {system_name}:{id}", kind.name())))?;
+    let item = &ws.items[n];
+    let text = content(&ws, item, &mut HashMap::new()).map_err(|e| (500, e))?;
+    let relations: Vec<Json> = ws
+        .links(n)
+        .iter()
+        .map(|l| json!({"name": l.name, "other": end(&ws, l.other)}))
+        .collect();
+    let req_status = item.req_status.as_ref().map(|s| match s {
+        ReqStatus::Approved => "approved".to_string(),
+        ReqStatus::Future => "future".to_string(),
+        ReqStatus::Other(s) => s.clone(),
+        ReqStatus::Missing => "missing".to_string(),
+    });
+    Ok(json!({
+        "system": item.system, "kind": kind.name(), "id": item.id, "title": item.title,
+        "path": item.path.to_string_lossy().replace('\\', "/"), "line": item.line,
+        "location": location(item.location), "req_status": req_status,
+        "status": item.ticket.as_ref().and_then(|t| t.status.clone()),
+        "content": text, "relations": relations,
     }))
 }
 
