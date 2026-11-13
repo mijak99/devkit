@@ -24,6 +24,8 @@ Until the MVP release (milestone `m-1`), features and tickets are committed dire
 
 `backlog/` is in Backlog.md format, which devkit itself reads and writes. Keep hand edits within that format.
 
+Manage tickets with the most recent devkit built from this repo, never `backlog` or an installed `devkit`: `cargo run -q -p devkit-cli -- task ...` (it rebuilds first, so it always runs the current code).
+
 `crates/devkit-core/tests/fixtures/backlog-md/` holds byte-exact golden data copied from Backlog.md. Never edit or reformat it.
 
 ## Checks
