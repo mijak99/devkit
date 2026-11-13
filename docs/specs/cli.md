@@ -32,6 +32,10 @@ Status: approved
 Status: approved
 `task archive <id>` SHALL move a ticket's file to its system's `backlog/archive/tasks` and `task unarchive <id>` SHALL move it back to `backlog/tasks`, leaving the content unchanged. Tickets are archived, not deleted.
 
+### CLI-008: Status change and board position
+Status: approved
+Changing a ticket's status with `task edit -s` SHALL remove its ordinal, as moving it to another column on the board does (WEB-002). Setting the status it already has SHALL leave the ordinal.
+
 ### CLI-006: MCP adapter
 Status: future
 The CLI's operations SHALL be available as an MCP server for agents without a shell.

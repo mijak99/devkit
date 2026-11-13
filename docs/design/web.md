@@ -11,7 +11,11 @@ How `devkit serve` serves the board, search and item pages, and writes through t
 
 Creating and editing a ticket are core operations (`tickets::create`, `tickets::edit`) taking the same fields the CLI flags carry, and returning a file change for `Workspace::write`. The CLI and the server both call them, so the same edit yields the same bytes (WEB-004, [ADR 0008](../adr/0008-web-writes-through-core.md)).
 
-Moving a ticket sets its status and its `ordinal`. A card dropped between two others gets the ordinal halfway between theirs; when there is no room, the column's ordinals are respaced (1000, 2000, ...) and all those files are written in one `write_all` batch.
+Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../adr/0016-board-order-in-ticket-ordinals.md)). A column lists tickets with an ordinal first, by ordinal, then the rest by priority and ID.
+
+- **To another column**, a move is a status edit. `tickets::edit` removes the ordinal whenever the status changes, so the ticket takes its natural place and one file is written; the CLI's `task edit -s` does the same.
+- **Within a column**, `tickets::place` gives the moved ticket an ordinal, and also each ticket above it that has none, since an unordered ticket sorts below every ordered one. The moved ticket takes the room between its neighbours, evenly spaced; when there is none, the window widens by one ticket each way until the tickets around it leave room, and only that window is respaced. The files are written in one `write_all` batch.
+- An edit that only sets the ordinal leaves `updated_date` alone: placing a ticket is not editing it.
 
 ## API
 

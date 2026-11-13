@@ -77,7 +77,8 @@ pub fn create(
     Ok((id, path, doc.render()))
 }
 
-/// `src`, a ticket of `sys`, with `edit` applied and `updated_date` set.
+/// `src`, a ticket of `sys`, with `edit` applied and `updated_date` set,
+/// unless the edit only places the ticket on the board (an ordinal alone).
 /// Fails, changing nothing, when any part of the edit cannot be made.
 pub fn edit(
     ws: &Workspace,
@@ -88,10 +89,16 @@ pub fn edit(
     let cfg = ws.backlog_config(sys).map_err(|e| e.to_string())?;
     let mut doc = TicketDoc::parse(src);
     apply(&mut doc, &sys.name, &cfg, edit)?;
-    let fm = doc
-        .frontmatter_mut()
-        .expect("apply checked the frontmatter");
-    fm.set("updated_date", &Value::Str(now_utc()));
+    let placing = TicketEdit {
+        ordinal: edit.ordinal,
+        ..TicketEdit::default()
+    };
+    if *edit != placing {
+        let fm = doc
+            .frontmatter_mut()
+            .expect("apply checked the frontmatter");
+        fm.set("updated_date", &Value::Str(now_utc()));
+    }
     Ok(doc.render())
 }
 
@@ -125,6 +132,11 @@ fn apply(
                 cfg.statuses.join(", ")
             )
         })?;
+        // WEB-002: a ticket changing column takes its natural place there.
+        let was = fm.get_str("status").ok().flatten();
+        if e.ordinal.is_none() && !was.is_some_and(|w| w.trim().eq_ignore_ascii_case(st)) {
+            fm.remove("ordinal");
+        }
         fm.set("status", &Value::Str(st.to_string()));
     }
     if let Some(v) = &e.labels {
@@ -234,36 +246,44 @@ pub fn archive(
     Ok((to, changes))
 }
 
-/// Ordinals for a column after moving one ticket: `column` is the column's
-/// tickets in board order with their ordinals, the moved one already at its
-/// new place. The moved ticket takes the ordinal halfway between its
-/// neighbours; when they leave no room, the whole column is respaced 1000,
-/// 2000, ... Returns the tickets whose ordinal changes.
+/// Ordinals after moving one ticket within its column (WEB-002). `column`
+/// lists the column's tickets in board order with their ordinals, the moved
+/// one at its new place; tickets without an ordinal sort after those with
+/// one. The moved ticket gets an ordinal, and so does each ticket above it
+/// that has none. When the neighbours leave no room, the window widens by
+/// one ticket each way until it fits, and is spaced evenly; tickets outside
+/// it keep theirs. Returns the tickets whose ordinal changes.
 pub fn place(column: &[(usize, Option<i64>)], moved: usize) -> Vec<(usize, i64)> {
-    let Some(at) = column.iter().position(|(t, _)| *t == moved) else {
+    let Some(k) = column.iter().position(|(t, _)| *t == moved) else {
         return Vec::new();
     };
-    let before = at.checked_sub(1).and_then(|i| column[i].1);
-    let after = column.get(at + 1).and_then(|c| c.1);
-    let gap = match (before, after) {
-        (None, None) if at == 0 && column.len() == 1 => Some(1000),
-        (None, Some(a)) if at == 0 && a > 1 => Some(a / 2),
-        (Some(b), None) if at + 1 == column.len() && column[..at].iter().all(|c| c.1.is_some()) => {
-            Some(b + 1000)
+    let ord = |i: usize| column[i].1.filter(|_| column[i].0 != moved);
+    let mut a = (0..k)
+        .rev()
+        .take_while(|&i| ord(i).is_none())
+        .last()
+        .unwrap_or(k);
+    let mut b = k;
+    loop {
+        // Above the window every ticket has an ordinal.
+        let lo = a.checked_sub(1).and_then(ord).unwrap_or(0);
+        let hi = column.get(b + 1).and_then(|_| ord(b + 1));
+        let n = (b - a + 1) as i64;
+        let step = match hi {
+            None => Some(1000),
+            Some(hi) if hi - lo > n => Some((hi - lo) / (n + 1)),
+            Some(_) => None,
+        };
+        if let Some(step) = step {
+            return (a..=b)
+                .zip(1..)
+                .map(|(i, j)| (i, lo + step * j))
+                .filter(|(i, o)| column[*i].1 != Some(*o))
+                .map(|(i, o)| (column[i].0, o))
+                .collect();
         }
-        (Some(b), Some(a)) if a - b > 1 && column.iter().all(|c| c.0 == moved || c.1.is_some()) => {
-            Some(b + (a - b) / 2)
-        }
-        _ => None,
-    };
-    match gap {
-        Some(o) => vec![(moved, o)],
-        None => column
-            .iter()
-            .enumerate()
-            .map(|(i, (t, _))| (*t, (i as i64 + 1) * 1000))
-            .filter(|(t, o)| column.iter().find(|c| c.0 == *t).and_then(|c| c.1) != Some(*o))
-            .collect(),
+        b += 1;
+        a = a.saturating_sub(1);
     }
 }
 
@@ -271,7 +291,8 @@ pub fn place(column: &[(usize, Option<i64>)], moved: usize) -> Vec<(usize, i64)>
 mod tests {
     use super::place;
 
-    // WEB-002: ordinals between neighbours, respacing when there is no room.
+    // WEB-002: the moved ticket and the unordered tickets above it get
+    // ordinals; no room widens the window, never the whole column.
     #[test]
     fn placing_in_a_column() {
         assert_eq!(place(&[(7, None)], 7), [(7, 1000)]);
@@ -280,16 +301,34 @@ mod tests {
             [(7, 1500)]
         );
         assert_eq!(place(&[(7, Some(9)), (1, Some(1000))], 7), [(7, 500)]);
-        assert_eq!(place(&[(1, Some(1000)), (7, None)], 7), [(7, 2000)]);
+        assert_eq!(place(&[(1, Some(1000)), (7, Some(5))], 7), [(7, 2000)]);
         assert_eq!(
-            place(&[(1, Some(1000)), (7, None), (2, Some(1001))], 7),
-            [(7, 2000), (2, 3000)],
-            "no room: respaced"
+            place(&[(7, None), (1, None), (2, None)], 7),
+            [(7, 1000)],
+            "top of a column without ordinals: one ticket"
         );
         assert_eq!(
-            place(&[(1, None), (7, Some(5)), (2, None)], 7),
-            [(1, 1000), (7, 2000), (2, 3000)],
-            "neighbours without ordinals: respaced"
+            place(&[(1, None), (2, None), (7, None), (3, None)], 7),
+            [(1, 1000), (2, 2000), (7, 3000)],
+            "the unordered tickets above get ordinals, those below none"
+        );
+        assert_eq!(
+            place(&[(1, Some(1000)), (2, None), (7, None), (3, None)], 7),
+            [(2, 2000), (7, 3000)]
+        );
+        assert_eq!(
+            place(
+                &[
+                    (1, Some(1000)),
+                    (7, None),
+                    (2, Some(1001)),
+                    (3, Some(1002)),
+                    (4, Some(5000))
+                ],
+                7
+            ),
+            [(1, 250), (7, 500), (2, 750)],
+            "no room: the nearest neighbours are respaced, not the column"
         );
     }
 }

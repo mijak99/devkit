@@ -200,6 +200,31 @@ fn append_notes_keeps_earlier_notes() {
     ));
 }
 
+// CLI-008, WEB-004: a status change drops the board position, as a move to
+// another column in the web UI does; the same status keeps it.
+#[test]
+fn status_change_drops_the_ordinal() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    let path = ticket(d);
+    let placed = fs::read_to_string(&path)
+        .unwrap()
+        .replace("dependencies: []\n", "dependencies: []\nordinal: 3000\n");
+    fs::write(&path, placed).unwrap();
+    ok(d, &["task", "edit", "1", "-s", "to do"]);
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains("ordinal: 3000\n")
+    );
+    ok(d, &["task", "edit", "1", "-s", "In Progress"]);
+    let moved = fs::read_to_string(&path).unwrap();
+    assert!(
+        moved.contains("status: In Progress\n") && !moved.contains("ordinal"),
+        "{moved}"
+    );
+}
+
 // CLI-003
 #[test]
 fn json_output_validates_against_schema() {

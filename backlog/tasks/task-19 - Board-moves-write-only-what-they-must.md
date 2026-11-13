@@ -1,10 +1,10 @@
 ---
 id: TASK-19
 title: Board moves write only what they must
-status: To Do
+status: Review
 assignee: []
 created_date: '2026-11-13T07:29:00Z'
-updated_date: '2026-11-13T07:36:00Z'
+updated_date: '2026-11-13T07:44:00Z'
 labels:
   - fix
 milestone: m-1
@@ -21,11 +21,11 @@ Rules: dropping a card in another column only changes its status and removes its
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Dropping a card in another column writes only that ticket: new status, no ordinal (WEB-002)
-- [ ] #2 Reordering within a column writes the moved ticket and only the neighbours whose ordinal must change; dropping at the top of a column without ordinals writes one file (WEB-002)
-- [ ] #3 Running out of room between ordinals respaces only nearby tickets, not the column
-- [ ] #4 ADR records why order stays in ticket files rather than a separate index
-- [ ] #5 Changing the status in the edit panel, or with task edit -s, removes the ordinal as a cross-column drop does, so web and CLI writes stay identical (WEB-004)
+- [x] #1 Dropping a card in another column writes only that ticket: new status, no ordinal (WEB-002)
+- [x] #2 Reordering within a column writes the moved ticket and only the neighbours whose ordinal must change; dropping at the top of a column without ordinals writes one file (WEB-002)
+- [x] #3 Running out of room between ordinals respaces only nearby tickets, not the column
+- [x] #4 ADR records why order stays in ticket files rather than a separate index
+- [x] #5 Changing the status in the edit panel, or with task edit -s, removes the ordinal as a cross-column drop does, so web and CLI writes stay identical (WEB-004)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -40,4 +40,15 @@ Rules: dropping a card in another column only changes its status and removes its
 
 <!-- SECTION:NOTES:BEGIN -->
 Agreed with the user: a status change from the panel is a status-only move like a cross-column drop; since panel and CLI share tickets::edit, task edit -s does the same.
+
+Triage: fix; spec changed (WEB-002 reworded with a scenario, CLI-008 added). ADR 0016. Risk: ambiguity low (rules agreed with the user), impact one module, reversible; proceeded without a gate stop.
+Found: Backlog.md renumbers the whole column on every drag (BACK-183) and gives new tickets a tail ordinal (BACK-454); devkit departs from both, recorded in ADR 0016. Backlog.md's updated_date behaviour on reorder could not be checked here; devkit leaves updated_date on any ordinal-only edit, the moved ticket's included.
+Built: tickets::edit removes the ordinal when the status changes and skips updated_date for ordinal-only edits; tickets::place widens a window around the moved ticket only as far as needed. The move endpoint is a status-only edit across columns and a place within one.
+Before/after, first drop at the top of a 13-ticket Review column without ordinals: 13 files written, now 1.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Board moves now write only what they must. A move to another column, a status change in the panel and task edit -s change the status alone and drop the ordinal, so the ticket takes its natural place (one file). A reorder within a column writes the moved ticket plus any unordered tickets above it; when ordinals run out of room only a small window is respaced. Ordinal-only edits keep updated_date. ADR 0016 records why order stays in ticket ordinals rather than a separate index, and where this departs from Backlog.md.
+<!-- SECTION:FINAL_SUMMARY:END -->

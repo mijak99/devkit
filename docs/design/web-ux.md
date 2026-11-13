@@ -32,8 +32,8 @@ A bar across the top holds, left to right: **Board** and **Search** links, the s
 
 ## Moving tickets
 
-- Dragging a card to another column changes its status; dropping it between two cards also places it there.
-- Dragging a card within its column changes its order only.
+- Dragging a card to another column changes its status only. It lands where the column's order puts it: after the cards placed by hand, by priority and ID. Changing the status in the edit panel does the same.
+- Dragging a card within its column changes its order only. Only that card, and cards above it never placed by hand, are written.
 - Keyboard and touch: the edit panel has a status field and Move up / Move down buttons that do the same.
 - A move is saved at once. If it is refused (the file changed, or a write failed) the card returns to where it was and the message is shown.
 

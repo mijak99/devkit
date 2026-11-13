@@ -14,7 +14,12 @@ Status: approved
 
 ### WEB-002: Board
 Status: approved
-The board SHALL show tickets in one column per configured status. Moving a ticket to another column SHALL change its status; moving it within a column SHALL change its order.
+The board SHALL show tickets in one column per configured status. Moving a ticket to another column SHALL change only its status and remove its ordinal, so it takes its place there by priority and ID. Moving it within a column SHALL change its order, writing the moved ticket and only those other tickets whose ordinal must change for the new order to hold.
+
+#### Scenario: First reorder in a column without ordinals
+- GIVEN a column whose tickets have no ordinal
+- WHEN a ticket is moved to the top of it
+- THEN only that ticket's file is written
 
 ### WEB-003: Create and edit tickets
 Status: approved

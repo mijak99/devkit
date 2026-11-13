@@ -697,13 +697,15 @@ fn update(
 #[serde(deny_unknown_fields)]
 struct Move {
     status: String,
-    /// The ticket it now follows in the column, if any.
+    /// Within the column: the ticket it now follows, if any.
     after: Option<String>,
-    /// The ticket it now precedes, when `after` is not given.
+    /// Within the column: the ticket it now precedes, when `after` is not
+    /// given.
     before: Option<String>,
 }
 
-/// WEB-002: a new status and a place in the column, as one batch.
+/// WEB-002: to another column, the status alone; within the column, a new
+/// place, writing only the tickets whose ordinal must change, as one batch.
 fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Json, (u16, String)> {
     let m: Move = parse(body)?;
     let ws = open(ctx)?;
@@ -729,65 +731,59 @@ fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Jso
         })?
         .to_string();
     let fields = |n: usize| ws.items[n].ticket.clone().unwrap_or_default();
-    let in_column = |n: usize| {
-        let i = &ws.items[n];
-        n != moved
-            && i.kind == Kind::Ticket
-            && i.system == sys.name
-            && i.location == item.location
-            && fields(n)
-                .status
-                .is_some_and(|s| s.eq_ignore_ascii_case(&status))
-    };
-    let mut column: Vec<usize> = (0..ws.items.len()).filter(|n| in_column(*n)).collect();
-    column.sort_by_key(|n| order(&ws.items[*n]));
-    let pos_of = |id: &str| {
-        column
-            .iter()
-            .position(|n| ws.items[*n].id.eq_ignore_ascii_case(id))
-    };
-    let at = match (&m.after, &m.before) {
-        (Some(a), _) => pos_of(a).map(|p| p + 1),
-        (None, Some(b)) => pos_of(b),
-        (None, None) => None,
-    }
-    .unwrap_or(column.len());
-    column.insert(at, moved);
-    let with_ordinals: Vec<(usize, Option<i64>)> = column
-        .iter()
-        .map(|n| {
-            (
-                *n,
-                if *n == moved {
-                    None
-                } else {
-                    fields(*n).ordinal
-                },
-            )
-        })
-        .collect();
-    let mut edits: Vec<(usize, TicketEdit)> = tickets::place(&with_ordinals, moved)
-        .into_iter()
-        .map(|(n, o)| {
-            (
-                n,
-                TicketEdit {
-                    ordinal: Some(o),
-                    ..TicketEdit::default()
-                },
-            )
-        })
-        .collect();
-    match edits.iter_mut().find(|(n, _)| *n == moved) {
-        Some((_, e)) => e.status = Some(status.clone()),
-        None => edits.push((
+    let same_column = fields(moved)
+        .status
+        .is_some_and(|s| s.eq_ignore_ascii_case(&status));
+    let edits: Vec<(usize, TicketEdit)> = if !same_column {
+        // Another column: the status alone; core drops the ordinal, so the
+        // ticket takes its natural place there.
+        vec![(
             moved,
             TicketEdit {
                 status: Some(status.clone()),
                 ..TicketEdit::default()
             },
-        )),
-    }
+        )]
+    } else {
+        let in_column = |n: usize| {
+            let i = &ws.items[n];
+            n != moved
+                && i.kind == Kind::Ticket
+                && i.system == sys.name
+                && i.location == item.location
+                && fields(n)
+                    .status
+                    .is_some_and(|s| s.eq_ignore_ascii_case(&status))
+        };
+        let mut column: Vec<usize> = (0..ws.items.len()).filter(|n| in_column(*n)).collect();
+        column.sort_by_key(|n| order(&ws.items[*n]));
+        let pos_of = |id: &str| {
+            column
+                .iter()
+                .position(|n| ws.items[*n].id.eq_ignore_ascii_case(id))
+        };
+        let at = match (&m.after, &m.before) {
+            (Some(a), _) => pos_of(a).map(|p| p + 1),
+            (None, Some(b)) => pos_of(b),
+            (None, None) => None,
+        }
+        .unwrap_or(column.len());
+        column.insert(at, moved);
+        let with_ordinals: Vec<(usize, Option<i64>)> =
+            column.iter().map(|n| (*n, fields(*n).ordinal)).collect();
+        tickets::place(&with_ordinals, moved)
+            .into_iter()
+            .map(|(n, o)| {
+                (
+                    n,
+                    TicketEdit {
+                        ordinal: Some(o),
+                        ..TicketEdit::default()
+                    },
+                )
+            })
+            .collect()
+    };
     let mut changes = Vec::new();
     for (n, edit) in &edits {
         let it = &ws.items[*n];

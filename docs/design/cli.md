@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, SYS-005, TRACE-003
+Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 

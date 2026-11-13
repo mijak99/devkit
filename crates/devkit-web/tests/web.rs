@@ -217,11 +217,24 @@ fn board_and_moves() {
     );
     let two = fs::read_to_string(r.path().join("backlog/tasks/task-2 - Two.md")).unwrap();
     assert!(
-        two.contains("status: To Do\n") && two.contains("ordinal: 500\n"),
+        two.contains(
+            "status: To Do
+"
+        ) && two.contains(
+            "ordinal: 500
+"
+        ),
         "{two}"
     );
+    assert!(
+        !two.contains("updated_date"),
+        "placing alone leaves updated_date: {two}"
+    );
 
-    // To another column, after a card: status and order.
+    // To another column: the status alone, whatever the drop position; the
+    // ordinal goes, so the ticket takes its natural place (by ID here).
+    let three_path = r.path().join("backlog/tasks/task-3 - Three.md");
+    let three = fs::read_to_string(&three_path).unwrap();
     let (s, body) = call(
         port,
         "POST",
@@ -230,14 +243,40 @@ fn board_and_moves() {
         &[],
     );
     assert_eq!(s, 200, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["written"], 1);
     let b = get(port, "/api/board");
-    assert_eq!(column(&b, "In Progress"), ["TASK-3", "TASK-1"]);
+    assert_eq!(column(&b, "In Progress"), ["TASK-1", "TASK-3"]);
     assert_eq!(column(&b, "To Do"), ["TASK-2"]);
-    let three = fs::read_to_string(r.path().join("backlog/tasks/task-3 - Three.md")).unwrap();
+    let one = fs::read_to_string(r.path().join("backlog/tasks/task-1 - One.md")).unwrap();
     assert!(
-        three.contains("ordinal: 1000\n"),
-        "a neighbour without ordinal is given one: {three}"
+        one.contains(
+            "status: In Progress
+"
+        ) && !one.contains("ordinal:")
+            && one.contains("updated_date"),
+        "{one}"
     );
+    assert_eq!(fs::read_to_string(&three_path).unwrap(), three);
+
+    // Within a column without ordinals: the moved ticket and the ones above
+    // it get ordinals, nothing below.
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-3/move",
+        Some(&json!({"status": "In Progress", "before": "TASK-1"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["written"], 1);
+    assert_eq!(
+        column(&get(port, "/api/board"), "In Progress"),
+        ["TASK-3", "TASK-1"]
+    );
+    assert!(fs::read_to_string(&three_path).unwrap().contains(
+        "ordinal: 1000
+"
+    ));
 
     let (s, body) = call(
         port,
