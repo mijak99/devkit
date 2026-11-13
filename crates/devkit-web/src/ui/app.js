@@ -259,7 +259,7 @@ function milestoneEl(system, c) {
   const head = c.id
     ? [el("h2", {}, `${c.id} · ${c.title} (${c.tickets.length})`),
       el("div", { class: "progress" }, `${c.done} of ${c.total} done`, el("progress", { max: c.total || 1, value: c.done })),
-      el("a", { href: `#/release/${enc(system)}/${enc(c.title)}?milestone=${enc(c.id)}` }, "Release")]
+      el("a", { href: `#/release/${enc(system)}/${enc(c.title)}?milestone=${enc(c.id)}` }, "Release view")]
     : el("h2", {}, `${c.title} (${c.tickets.length})`);
   const col = el("section", { class: "column", "data-milestone": c.key }, head,
     el("ul", { class: "cards" }, c.tickets.map((t) => card(t, true))));

@@ -4,7 +4,7 @@ title: Web planning view for milestones and releases
 status: Review
 assignee: []
 created_date: '2026-11-13T19:25:00Z'
-updated_date: '2026-11-13T20:47:00Z'
+updated_date: '2026-11-13T20:57:00Z'
 labels:
   - feat
 dependencies:
@@ -57,6 +57,8 @@ Releases: the CLI's sorting, class grouping and diff moved into core (Release::g
 Fix found on the way: with --milestone m-1, a ticket naming the milestone by title (milestone: MVP) was not planned, while without --milestone it was. by_item now matches by ID or title; the core test expectation changed accordingly (TASK-2 names m-1 by title). Without this the planning column's Release link would contradict the column.
 Commit item pages are found by hash alone, since a release lists commits without their system.
 Not done: composite releases in the web (REL-006); live refresh when only a tag is added (stamp does not cover refs). UI checked by node --check and the API against this repo; not clicked through in a browser (browser unavailable).
+
+Review: the milestone column's link reads "Release view", not "Release", which looked like an action; planning_order_in_the_page checks the label.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

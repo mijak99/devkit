@@ -982,6 +982,8 @@ fn planning_order_in_the_page() {
     assert!(js.contains(
         "const RELEASE_SECTIONS = [\"Planned, not shipped\", \"Shipped, not planned\", \"Release notes\", \"Planned\"];"
     ));
+    // A milestone's link reads as a view, not as an action that releases.
+    assert!(js.contains("}, \"Release view\")]"));
     let (_, html) = call(port, "GET", "/", None, &[]);
     assert!(html.contains("id=\"nav-board\">Board</a><a href=\"#/planning\" id=\"nav-planning\">Planning</a><a href=\"#/search\""));
 }

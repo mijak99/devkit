@@ -15,7 +15,7 @@ What a person sees and does in the web UI's planning view: milestones with their
 - A milestone's column is headed by its ID and title, and below them its progress: `3 of 8 done` and a bar. Done means the system's last configured status (the board's rightmost column). The count covers the milestone's active and completed tickets whatever the filters and toggles show; archived tickets do not count.
 - Cards are the board's cards plus the ticket's status. Within a column they are ordered by status in board order, then as the board orders them, so finished work sinks to the bottom.
 - The ticket filters and **Show completed** / **Show archived** apply to the cards as on the board. With a filter set, a column's card count shows the shown cards; the progress line does not change.
-- Each milestone column has a **Release** link to its release view (below), with the milestone's title as the version and its ID as the milestone.
+- Each milestone column has a **Release view** link (not **Release**, which would read as an action) to its release view (below), with the milestone's title as the version and its ID as the milestone.
 - A line above the columns says that milestones are added, renamed and archived in Settings, linking there, and has a **Releases** link opening the release form for the first selected system.
 
 ## Assigning and moving
