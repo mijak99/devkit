@@ -4,7 +4,7 @@ title: Web planning view for milestones and releases
 status: Review
 assignee: []
 created_date: '2026-11-13T19:25:00Z'
-updated_date: '2026-11-13T20:57:00Z'
+updated_date: '2026-11-13T21:02:00Z'
 labels:
   - feat
 dependencies:
@@ -59,6 +59,8 @@ Commit item pages are found by hash alone, since a release lists commits without
 Not done: composite releases in the web (REL-006); live refresh when only a tag is added (stamp does not cover refs). UI checked by node --check and the API against this repo; not clicked through in a browser (browser unavailable).
 
 Review: the milestone column's link reads "Release view", not "Release", which looked like an action; planning_order_in_the_page checks the label.
+
+Review: release notes showed [object HTMLHeadingElement]: el() flattened children one level and the notes nest two (sections of [h3, ul], and the requirement list in each item). el() now flattens at any depth, which fixes every view at once; checked by rendering releaseBody with a DOM stub.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

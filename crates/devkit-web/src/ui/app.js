@@ -17,7 +17,7 @@ function el(tag, attrs, ...children) {
     else if (v === true) e.setAttribute(k, "");
     else if (v !== false && v != null) e.setAttribute(k, v);
   }
-  for (const c of children.flat()) if (c != null) e.append(c);
+  for (const c of children.flat(Infinity)) if (c != null) e.append(c); // nested lists of nodes at any depth
   return e;
 }
 
