@@ -77,3 +77,21 @@ An item page SHALL show a Markdown item's text rendered (headings, lists, checkl
 - GIVEN a design document mentioning `TASK-3` and linking `[ux](web-ux.md)`
 - WHEN its page is shown
 - THEN `TASK-3` links to that ticket's page and `ux` to the `web-ux` design document's page
+
+### WEB-011: Milestone planning
+Status: approved
+A planning view SHALL show, for each selected system, one column per active milestone and one for tickets without a milestone, each with its tickets and its progress: how many of its active and completed tickets have the system's last configured status. A ticket whose milestone names no active milestone SHALL get a column of its own, so nothing disappears. Moving a ticket to another column SHALL change only its milestone, writing the same file content as `task edit --milestone`.
+
+#### Scenario: Assigning a ticket
+- GIVEN a ticket without a milestone and an active milestone `m-2`
+- WHEN the ticket is moved to the `m-2` column
+- THEN its file gets `milestone: m-2` and no other change, and `m-2`'s progress counts it
+
+#### Scenario: Milestone named by title
+- GIVEN milestone `m-1` titled `MVP` and a ticket with `milestone: MVP`
+- WHEN the planning view is shown
+- THEN the ticket is in the `m-1` column
+
+### WEB-012: Release view
+Status: approved
+A user SHALL be able to view a release of a system by version, and optionally milestone: its planned tickets, its shipped tickets with their requirements grouped as in the release notes (REL-004), the commits without a ticket, and the planned tickets not shipped and shipped tickets not planned (REL-005), with the same content as `release notes` and `release diff`. The system's existing release versions SHALL be offered for choosing one.

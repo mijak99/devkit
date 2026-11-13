@@ -779,3 +779,209 @@ fn settings_sections_in_order() {
     let (_, html) = call(port, "GET", "/", None, &[]);
     assert!(html.contains("<a href=\"#/search\" id=\"nav-search\">Search</a><a href=\"#/settings\" id=\"nav-settings\">Settings</a>"));
 }
+
+/// `ticket` assigned to `milestone`.
+fn planned(id: &str, status: &str, milestone: &str) -> String {
+    ticket(id, status, None).replace(
+        "labels: []\n",
+        &format!("labels: []\nmilestone: {milestone}\n"),
+    )
+}
+
+/// `repo` with milestones `m-1` (MVP) and `m-2`, and tickets assigned by
+/// ID, by title, to nothing, and to a milestone that is not active.
+fn milestones() -> tempfile::TempDir {
+    let dir = repo();
+    let r = dir.path();
+    write(
+        r,
+        "backlog/milestones/m-1 - mvp.md",
+        "---\nid: m-1\ntitle: \"MVP\"\n---\n",
+    );
+    write(
+        r,
+        "backlog/milestones/m-2 - later.md",
+        "---\nid: m-2\ntitle: \"Later\"\n---\n",
+    );
+    write(
+        r,
+        "backlog/tasks/task-2 - Two.md",
+        &planned("TASK-2", "To Do", "m-1"),
+    );
+    write(
+        r,
+        "backlog/tasks/task-3 - Three.md",
+        &planned("TASK-3", "In Progress", "MVP"),
+    );
+    write(
+        r,
+        "backlog/completed/task-4 - Four.md",
+        &planned("TASK-4", "Done", "m-1"),
+    );
+    write(
+        r,
+        "backlog/archive/tasks/task-5 - Five.md",
+        &planned("TASK-5", "Done", "m-1"),
+    );
+    write(
+        r,
+        "backlog/tasks/task-6 - Six.md",
+        &planned("TASK-6", "To Do", "old"),
+    );
+    dir
+}
+
+/// The planning columns as (key, done, total, card IDs).
+fn columns(v: &Value) -> Vec<(String, u64, u64, Vec<String>)> {
+    v["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let ids = c["tickets"].as_array().unwrap().iter();
+            (
+                c["key"].as_str().unwrap().to_string(),
+                c["done"].as_u64().unwrap(),
+                c["total"].as_u64().unwrap(),
+                ids.map(|t| t["id"].as_str().unwrap().to_string()).collect(),
+            )
+        })
+        .collect()
+}
+
+// WEB-011: columns in the order planning-ux.md gives them, progress over
+// active and completed tickets whatever is shown, and assigning by moving.
+#[test]
+fn planning_columns_and_assigning() {
+    let r = milestones();
+    let port = start(r.path());
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let p = get(port, "/api/planning");
+    assert_eq!(p["done_status"], "Done");
+    assert_eq!(
+        columns(&p),
+        [
+            ("".into(), 0, 1, s(&["TASK-1"])),
+            ("m-1".into(), 1, 3, s(&["TASK-2", "TASK-3"])),
+            ("m-2".into(), 0, 0, s(&[])),
+            ("old".into(), 0, 1, s(&["TASK-6"])),
+        ],
+        "m-1 holds TASK-3 by its title and counts the completed TASK-4, not the archived TASK-5"
+    );
+    assert_eq!(p["columns"][1]["title"], "MVP");
+    let shown = get(port, "/api/planning?completed=1&status=Done");
+    assert_eq!(columns(&shown)[1], ("m-1".into(), 1, 3, s(&["TASK-4"])));
+
+    let path = r.path().join("backlog/tasks/task-1 - One.md");
+    let before = fs::read_to_string(&path).unwrap();
+    let t = get(port, "/api/tickets/app/TASK-1");
+    let edit = json!({"version": t["version"], "edit": {"milestone": "m-2"}});
+    let (status, body) = call(port, "PUT", "/api/tickets/app/TASK-1", Some(&edit), &[]);
+    assert_eq!(status, 200, "{body}");
+    let after = fs::read_to_string(&path).unwrap();
+    let rest: String = after
+        .lines()
+        .filter(|l| *l != "milestone: m-2" && !l.starts_with("updated_date:"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert_eq!(rest, before, "only the milestone changes");
+    let p = get(port, "/api/planning");
+    assert_eq!(columns(&p)[2], ("m-2".into(), 0, 1, s(&["TASK-1"])));
+}
+
+fn git(r: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(r)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+// WEB-012: the release form's choices, and a release as `release notes`
+// and `release diff` give it.
+#[test]
+fn release_view() {
+    let r = milestones();
+    let d = r.path();
+    let port = start(d);
+    let form = get(port, "/api/release/app");
+    assert!(
+        form["error"].as_str().unwrap().contains("no `tag` pattern"),
+        "{form}"
+    );
+    write(
+        d,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\ntag = \"v{version}\"\n",
+    );
+    git(d, &["init", "-q"]);
+    git(d, &["config", "user.email", "t@example.com"]);
+    git(d, &["config", "user.name", "T"]);
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "feat: one\n\nTask: TASK-1"]);
+    git(d, &["tag", "v0.1.0"]);
+    write(d, "src/a.rs", "a");
+    git(d, &["add", "-A"]);
+    git(
+        d,
+        &[
+            "commit",
+            "-q",
+            "-m",
+            "fix: two\n\nTask: TASK-2\nTask: TASK-1",
+        ],
+    );
+    write(d, "src/b.rs", "b");
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "docs: loose"]);
+
+    let form = get(port, "/api/release/app");
+    assert_eq!(form["versions"], json!(["0.1.0"]));
+    assert_eq!(form["milestones"][0]["id"], "m-1");
+    let rel = get(port, "/api/release/app/MVP?milestone=m-1");
+    let ids = |k: &str| {
+        rel[k]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["id"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (rel["previous"].as_str(), rel["tagged"].as_bool()),
+        (Some("v0.1.0"), Some(false))
+    );
+    assert_eq!(ids("planned"), ["TASK-2", "TASK-3", "TASK-4", "TASK-5"]);
+    assert_eq!(ids("shipped"), ["TASK-1", "TASK-2"]);
+    assert_eq!(ids("planned_not_shipped"), ["TASK-3", "TASK-4", "TASK-5"]);
+    assert_eq!(ids("shipped_not_planned"), ["TASK-1"]);
+    assert_eq!(rel["groups"][0]["label"], "other");
+    assert_eq!(rel["commits"].as_array().unwrap().len(), 2);
+    let loose = rel["commits"][1]["hash"].as_str().unwrap();
+    assert_eq!(rel["commits"][1]["subject"], "docs: loose");
+    let commit = get(port, &format!("/api/items/-/commit/{loose}"));
+    assert_eq!(
+        commit["title"], "docs: loose",
+        "a release's commit opens without its system"
+    );
+    let (status, _) = call(port, "GET", "/api/release/app/1.0?milestone=m-1", None, &[]);
+    assert_eq!(status, 200);
+}
+
+// WEB-011, WEB-012: the nav and release sections keep the order planning-ux.md gives them.
+#[test]
+fn planning_order_in_the_page() {
+    let r = repo();
+    let port = start(r.path());
+    let (_, js) = call(port, "GET", "/app.js", None, &[]);
+    assert!(js.contains(
+        "const RELEASE_SECTIONS = [\"Planned, not shipped\", \"Shipped, not planned\", \"Release notes\", \"Planned\"];"
+    ));
+    let (_, html) = call(port, "GET", "/", None, &[]);
+    assert!(html.contains("id=\"nav-board\">Board</a><a href=\"#/planning\" id=\"nav-planning\">Planning</a><a href=\"#/search\""));
+}

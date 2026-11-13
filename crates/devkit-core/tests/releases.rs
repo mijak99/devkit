@@ -1,7 +1,7 @@
 //! Releases over a two-system repository with tags.
 
 use devkit_core::Workspace;
-use devkit_core::releases::{class, composite, release};
+use devkit_core::releases::{class, composite, release, versions};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -157,6 +157,30 @@ fn tagged_release_counts_the_systems_commits() {
     );
     let t2 = ws.indices("app", "TASK-2").unwrap()[0];
     assert_eq!(class(&ws, t2), "fix");
+    // REL-004, REL-005: what notes and diff list, shared by the CLI and the web.
+    let list = |v: &[usize]| {
+        v.iter()
+            .map(|t| ws.items[*t].id.as_str())
+            .collect::<Vec<_>>()
+    };
+    let groups: Vec<(&str, Vec<&str>)> =
+        rel.groups(&ws).iter().map(|(c, t)| (*c, list(t))).collect();
+    assert_eq!(
+        groups,
+        [
+            ("feat", vec!["TASK-1"]),
+            ("fix", vec!["TASK-2"]),
+            ("chore", vec!["TASK-4"])
+        ]
+    );
+    let (missing, extra) = rel.diff(&ws);
+    assert_eq!(
+        (list(&missing), list(&extra)),
+        (vec!["TASK-3"], vec!["TASK-4"])
+    );
+    assert_eq!(versions(&ws, "app").unwrap(), ["1.1.0", "1.0.0", "0.9.0"]);
+    assert_eq!(versions(&ws, "worker").unwrap(), ["1.0.0"]);
+    assert!(versions(&ws, "untagged").is_err());
 }
 
 // REL-002 with --milestone; REL-003 up to HEAD and for another system.
@@ -174,7 +198,8 @@ fn untagged_releases_and_milestone_override() {
     let by_id = release(&ws, "app", "1.1.0", Some("m-1")).unwrap();
     assert_eq!(
         ids(&ws, by_id.planned.iter().copied()),
-        ["TASK-1", "TASK-3"]
+        ["TASK-1", "TASK-2", "TASK-3"],
+        "TASK-2 names m-1 by its title"
     );
     let worker = release(&ws, "worker", "1.1.0", None).unwrap();
     assert_eq!(worker.previous.as_deref(), Some("worker/v1.0.0"));

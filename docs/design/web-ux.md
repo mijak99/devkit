@@ -9,7 +9,7 @@ What a person sees and does in the UI that `devkit serve` opens: the board, sear
 
 ## Layout
 
-A bar across the top holds, left to right: **Board** and **Search** links, the search box, the system filter (only when the repository declares more than one system), **New ticket**, and the message line. Below it a filter row holds the ticket filters. The address bar follows the view (`#/board`, `#/search?q=…`, `#/item/<system>/<kind>/<id>`), so Back, Forward, reload and bookmarks work.
+A bar across the top holds, left to right: **Board**, **Planning** and **Search** links, the search box, the system filter (only when the repository declares more than one system), **New ticket**, and the message line. Below it a filter row holds the ticket filters. The address bar follows the view (`#/board`, `#/planning`, `#/search?q=…`, `#/item/<system>/<kind>/<id>`), so Back, Forward, reload and bookmarks work.
 
 ## System filter
 
@@ -76,7 +76,7 @@ Tickets are archived, not deleted. **Archive** in the edit panel moves the ticke
 - With several systems, a **System** dropdown heads the first part; it opens on the first system the filter selects.
 - **Statuses**: one row per status in board order, each a text field with **Move up**, **Move down**, **Remove** and a **Default** choice; **Add status** below.
 - **Labels**: one text field per label with **Remove**; **Add label**.
-- **Milestones**: one row per active milestone, its ID fixed and its title editable, with **Archive**, which moves the file to `backlog/archive/milestones`; **Add milestone** takes the next free `m-N`.
+- **Milestones**: one row per active milestone, its ID fixed and its title editable, with **Archive**, which moves the file to `backlog/archive/milestones`; **Add milestone** takes the next free `m-N`. Assigning tickets to milestones and following their progress is the planning view ([planning-ux.md](planning-ux.md)).
 - **Systems**: one row per system with name, path, tag pattern and test patterns (comma-separated), and **Remove**. An existing system's name is fixed; **Add system** adds a row with every field open.
 - **Relation types**: one row per type with name, reverse name, and the kinds it goes from and to. Built-in types are marked `built-in`; editing one saves an override, and **Reset** on an overridden one removes the override. Added types have **Remove**.
 - Each section has its own **Save** and **Revert**, enabled once it has changes, and saves only that section. Leaving the page with unsaved changes asks first.

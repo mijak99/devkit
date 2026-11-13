@@ -58,8 +58,8 @@ a { color: var(--accent); }
 .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .filters #ticket-filters { display: contents; }
 .filters select { margin-left: 3px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-body:not([data-view=board]) .board-only, body:not([data-view=search]) .search-only { display: none; }
-body[data-view=item] .filters, body[data-view=settings] .filters { display: none; }
+body:not([data-view=board]):not([data-view=planning]) .board-only, body:not([data-view=search]) .search-only { display: none; }
+body[data-view=item] .filters, body[data-view=settings] .filters, body[data-view=release] .filters { display: none; }
 .settings { max-width: 1000px; }
 .settings h1 { font-size: 18px; margin: 18px 0 2px; }
 .settings-section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-top: 14px; }
@@ -105,3 +105,14 @@ mark { background: var(--warn-bg); color: inherit; border-radius: 2px; }
 .md th, .md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .md li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.2em; }
 .md img { max-width: 100%; }
+.lead { margin: 12px 16px 0; }
+.progress { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin: -4px 4px 8px; }
+.progress progress { flex: 1; height: 6px; accent-color: var(--accent); }
+.column > a { font-size: 12px; margin: 0 4px 8px; display: inline-block; }
+.release form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 8px 0 16px; }
+.release form input, .release form select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.release h1 { font-size: 20px; margin: 4px 0; }
+.release h2 { font-size: 16px; margin: 18px 0 6px; }
+.release h3 { font-size: 14px; margin: 10px 0 4px; }
+.release ul { margin: 0; padding-left: 20px; }
+.release li { padding: 2px 0; }

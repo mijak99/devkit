@@ -27,7 +27,7 @@ One binary built from four crates, plus the agent plugin:
 - **index**: SQLite cache of per-file parse results, and text for search; trace and matrix queries over the relations. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)): [index.md](index.md).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core: [cli.md](cli.md).
 - **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
-- **web**: local HTTP API over core, change notification to open pages, and the embedded single-page UI (board, item pages, search, configuration): [web.md](web.md).
+- **web**: local HTTP API over core, change notification to open pages, and the embedded single-page UI (board, planning, releases, item pages, search, configuration): [web.md](web.md).
 
 ## Data & state
 

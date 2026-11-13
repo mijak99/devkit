@@ -1,7 +1,7 @@
 # Web server
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012
 
-How `devkit serve` serves the board, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
+How `devkit serve` serves the board, planning, releases, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md) and [planning-ux.md](planning-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
 ## Shape
 
@@ -30,6 +30,9 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `PUT /api/tickets/<system>/<id>` | edit; body is the changed fields and the version they were based on |
 | `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
 | `POST /api/tickets/<system>/<id>/archive`, `/unarchive` | move the file to or from `backlog/archive/tasks` (CLI-007) |
+| `GET /api/planning?system=&completed=&archived=&<filters>` | the milestone columns of a system (see below), each with its progress and cards |
+| `GET /api/release/<system>` | the system's released versions, newest first, and its active milestones; `error` when it has no tag pattern |
+| `GET /api/release/<system>/<version>?milestone=` | the release: range, commits, notes groups, planned, shipped and the two differences |
 | `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
 
 `<filters>` are `status`, `label`, `milestone`, `assignee` and `priority`; a ticket passes when it matches every one given, ignoring case. `systems` is a comma-separated list, all systems when absent. In an item path, an ID holding `/` (a design document or test) is one percent-encoded segment, and `-` stands for the empty system of a commit touching several systems.
@@ -57,6 +60,16 @@ Each `PUT` body carries the version it was based on and returns what `GET /api/c
 ## Changes on disk
 
 The server keeps a stamp of the repository: a hash over `devkit.toml`, each system's `backlog/config.yml`, and every source file's path, modification time and size, the same listing the index uses. `GET /api/changes` compares it every few hundred milliseconds and returns when it differs, and the page then refetches what it shows. Every request opens the workspace through the index, so reads always reflect the files.
+
+## Planning
+
+`/api/planning` puts the system's tickets into columns: one keyed `""` for tickets without a milestone, one per active milestone in ID order keyed by its ID, then one per remaining milestone value as written. A ticket's `milestone` selects the column whose key it equals, or the active milestone whose title it equals, ignoring case. `done` and `total` count the column's active and completed tickets whatever the filters and toggles, `done` those with the last configured status; the cards are the shown tickets, ordered by status in configured order, then by board order.
+
+Moving a card between columns is an ordinary ticket edit: the page reads the ticket's version and sends `PUT /api/tickets/<system>/<id>` with `milestone` set to the column's key, so the write is `task edit --milestone`'s. There is no planning write of its own.
+
+## Releases
+
+`/api/release` runs `releases::release` and lists what `Release::groups` and `Release::diff` give, the same functions `release notes` and `release diff` print ([releases.md](releases.md)), with each ticket's status. A commit's item page is found by its hash alone, since a release lists commits without their system.
 
 ## Search
 

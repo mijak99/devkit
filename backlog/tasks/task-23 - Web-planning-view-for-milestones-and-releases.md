@@ -1,10 +1,10 @@
 ---
 id: TASK-23
 title: Web planning view for milestones and releases
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-13T19:25:00Z'
-updated_date: '2026-11-13T19:25:00Z'
+updated_date: '2026-11-13T20:39:00Z'
 labels:
   - feat
 dependencies:
@@ -34,6 +34,18 @@ Scope, spec and UX design are decided when the ticket is picked up.
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Spec: WEB-011 (milestone planning), WEB-012 (release view) in docs/specs/web.md. UX: docs/design/planning-ux.md.
+2. Core releases.rs: move the CLI's ticket sorting, class grouping and diff lists into core (Release::groups, Release::diff) so CLI and web give the same content; add releases::versions(ws, system), the tagged versions newest first. CLI output unchanged.
+3. Web API: GET /api/planning?system=&completed=&archived=&<filters> (milestone columns, progress over active+completed tickets, cards); GET /api/release/<system>[/<version>]?milestone= (versions and milestones for the form; with a version, the release as release notes + diff give it).
+4. Moving a card between milestones uses the existing GET + PUT /api/tickets (TicketEdit.milestone), so the bytes are task edit --milestone's; no new write path.
+5. app.js/index.html/app.css: Planning nav link, #/planning and #/release views. Tests in crates/devkit-web/tests/web.rs naming WEB-011/012, one for the column order planning-ux.md fixes.
+6. Docs: web.md API table and shape, web-ux.md layout (Planning link; settings milestones point to planning), releases.md (shared grouping in core).
+No migration; no ADR (read-only API over existing core, writes through the existing edit path).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

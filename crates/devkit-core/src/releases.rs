@@ -38,15 +38,8 @@ pub struct Shipped {
     pub tickets: Vec<usize>,
 }
 
-/// The release `version` of `system`. Planned tickets are those whose
-/// milestone is, by ID or title, the version or the tag, or `milestone`
-/// when given.
-pub fn release(
-    ws: &Workspace,
-    system: &str,
-    version: &str,
-    milestone: Option<&str>,
-) -> Result<Release, String> {
+/// The system's `tag` pattern, which must hold `{version}` (REL-001).
+fn pattern<'a>(ws: &'a Workspace, system: &str) -> Result<&'a str, String> {
     let sys = ws
         .system(system)
         .ok_or_else(|| format!("unknown system `{system}`"))?;
@@ -59,18 +52,41 @@ pub fn release(
             "the tag pattern `{pattern}` of `{system}` has no {{version}}"
         ));
     }
-    let tag = pattern.replace("{version}", version);
+    Ok(pattern)
+}
+
+/// The versions of the tags following `pattern`, newest first.
+fn tagged_versions(ws: &Workspace, pattern: &str) -> Result<Vec<String>, String> {
     let tags = git::git(&ws.root, &["tag", "--list"])?;
-    let mut versions: Vec<&str> = tags
+    let mut v: Vec<String> = tags
         .lines()
         .filter_map(|t| version_of(pattern, t.trim()))
+        .map(String::from)
         .collect();
-    let tagged = versions.contains(&version);
+    v.sort_by(|a, b| compare(b, a));
+    Ok(v)
+}
+
+/// The system's released versions: its tags under its pattern, newest first.
+pub fn versions(ws: &Workspace, system: &str) -> Result<Vec<String>, String> {
+    tagged_versions(ws, pattern(ws, system)?)
+}
+
+/// The release `version` of `system`. Planned tickets are those whose
+/// milestone is, by ID or title, the version or the tag, or `milestone`
+/// when given.
+pub fn release(
+    ws: &Workspace,
+    system: &str,
+    version: &str,
+    milestone: Option<&str>,
+) -> Result<Release, String> {
+    let pattern = pattern(ws, system)?;
+    let tag = pattern.replace("{version}", version);
+    let mut versions = tagged_versions(ws, pattern)?;
+    let tagged = versions.iter().any(|v| v == version);
     versions.retain(|v| compare(v, version) == Ordering::Less);
-    let previous = versions
-        .into_iter()
-        .max_by(|a, b| compare(a, b))
-        .map(|v| pattern.replace("{version}", v));
+    let previous = versions.first().map(|v| pattern.replace("{version}", v));
     let end = if tagged {
         tag.clone()
     } else {
@@ -143,14 +159,59 @@ pub fn release(
         let Some(m) = item.ticket.as_ref().and_then(|t| t.milestone.as_deref()) else {
             continue;
         };
-        let by_item = milestones
-            .iter()
-            .any(|ms| ms.id.eq_ignore_ascii_case(m.trim()) && (named(&ms.id) || named(&ms.title)));
+        // A ticket names its milestone item by ID or by title.
+        let by_item = milestones.iter().any(|ms| {
+            (ms.id.eq_ignore_ascii_case(m.trim()) || ms.title.eq_ignore_ascii_case(m.trim()))
+                && (named(&ms.id) || named(&ms.title))
+        });
         if item.system == system && item.kind == Kind::Ticket && (named(m) || by_item) {
             out.planned.insert(n);
         }
     }
     Ok(out)
+}
+
+impl Release {
+    /// REL-004: shipped tickets by class label, in `CLASSES` order then
+    /// `other`, each group in ID order; empty groups left out.
+    pub fn groups(&self, ws: &Workspace) -> Vec<(&'static str, Vec<usize>)> {
+        CLASSES
+            .iter()
+            .copied()
+            .chain(["other"])
+            .map(|c| {
+                let of_class = self.shipped.keys().copied().filter(|t| class(ws, *t) == c);
+                (c, by_id(ws, of_class))
+            })
+            .filter(|(_, t)| !t.is_empty())
+            .collect()
+    }
+
+    /// REL-005: planned tickets not shipped, and shipped tickets not
+    /// planned, each in ID order.
+    pub fn diff(&self, ws: &Workspace) -> (Vec<usize>, Vec<usize>) {
+        let missing = self.planned.iter().copied();
+        let extra = self.shipped.keys().copied();
+        (
+            by_id(ws, missing.filter(|t| !self.shipped.contains_key(t))),
+            by_id(ws, extra.filter(|t| !self.planned.contains(t))),
+        )
+    }
+}
+
+/// Tickets in ID number order, `TASK-2` before `TASK-10`.
+pub fn by_id(ws: &Workspace, tickets: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    let mut v: Vec<usize> = tickets.into_iter().collect();
+    v.sort_by_key(|t| {
+        let id = &ws.items[*t].id;
+        let n: u64 = id
+            .rsplit('-')
+            .next()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(u64::MAX);
+        (n, id.clone())
+    });
+    v
 }
 
 /// A ticket's class label, or `other`.

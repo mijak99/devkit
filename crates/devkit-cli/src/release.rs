@@ -3,7 +3,7 @@
 use crate::{Out, SCHEMA, print_json, slash};
 use clap::{Args, Subcommand};
 use devkit_core::Workspace;
-use devkit_core::releases::{self, CLASSES, Release};
+use devkit_core::releases::{self, Release};
 use serde_json::{Value as Json, json};
 
 #[derive(Subcommand)]
@@ -46,20 +46,6 @@ fn load(ws: &Workspace, a: &ReleaseArgs) -> Result<Release, String> {
     releases::release(ws, &a.system, &a.version, a.milestone.as_deref())
 }
 
-/// Tickets in ID order, `TASK-2` before `TASK-10`.
-fn sorted(ws: &Workspace, mut v: Vec<usize>) -> Vec<usize> {
-    v.sort_by_key(|t| {
-        let id = &ws.items[*t].id;
-        let n: u64 = id
-            .rsplit('-')
-            .next()
-            .and_then(|n| n.parse().ok())
-            .unwrap_or(u64::MAX);
-        (n, id.clone())
-    });
-    v
-}
-
 fn item(ws: &Workspace, i: usize) -> Json {
     let it = &ws.items[i];
     json!({"system": it.system, "kind": it.kind.name(), "id": it.id, "title": it.title, "path": slash(&it.path)})
@@ -86,25 +72,7 @@ fn release_json(r: &Release) -> Json {
 
 /// REL-004
 fn notes(ws: &Workspace, r: &Release, as_json: bool) -> Result<(), String> {
-    let groups: Vec<(&str, Vec<usize>)> = CLASSES
-        .iter()
-        .copied()
-        .chain(["other"])
-        .map(|c| {
-            (
-                c,
-                sorted(
-                    ws,
-                    r.shipped
-                        .keys()
-                        .copied()
-                        .filter(|t| releases::class(ws, *t) == c)
-                        .collect(),
-                ),
-            )
-        })
-        .filter(|(_, t)| !t.is_empty())
-        .collect();
+    let groups = r.groups(ws);
     let loose: Vec<_> = r.commits.iter().filter(|c| c.tickets.is_empty()).collect();
     if as_json {
         let groups: Vec<Json> = groups
@@ -155,26 +123,11 @@ fn notes(ws: &Workspace, r: &Release, as_json: bool) -> Result<(), String> {
 
 /// REL-005
 fn diff(ws: &Workspace, r: &Release, as_json: bool) -> Result<(), String> {
-    let shipped = sorted(ws, r.shipped.keys().copied().collect());
-    let missing = sorted(
-        ws,
-        r.planned
-            .iter()
-            .copied()
-            .filter(|t| !r.shipped.contains_key(t))
-            .collect(),
-    );
-    let extra = sorted(
-        ws,
-        shipped
-            .iter()
-            .copied()
-            .filter(|t| !r.planned.contains(t))
-            .collect(),
-    );
+    let shipped = releases::by_id(ws, r.shipped.keys().copied());
+    let (missing, extra) = r.diff(ws);
     if as_json {
         let list = |v: &[usize]| v.iter().map(|t| item(ws, *t)).collect::<Vec<_>>();
-        let planned = sorted(ws, r.planned.iter().copied().collect());
+        let planned = releases::by_id(ws, r.planned.iter().copied());
         let mut j = release_json(r);
         j["planned"] = json!(list(&planned));
         j["shipped"] = json!(list(&shipped));
