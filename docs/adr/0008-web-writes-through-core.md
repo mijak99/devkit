@@ -1,5 +1,5 @@
 # 0008. The web UI writes through the core
-Status: Accepted
+Status: Superseded by 0017
 Date: 2026-11-12
 Specs: WEB-004, WEB-005
 

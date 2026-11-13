@@ -59,7 +59,17 @@ a { color: var(--accent); }
 .filters #ticket-filters { display: contents; }
 .filters select { margin-left: 3px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 body:not([data-view=board]) .board-only, body:not([data-view=search]) .search-only { display: none; }
-body[data-view=item] .filters { display: none; }
+body[data-view=item] .filters, body[data-view=settings] .filters { display: none; }
+.settings { max-width: 1000px; }
+.settings h1 { font-size: 18px; margin: 18px 0 2px; }
+.settings-section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-top: 14px; }
+.settings-section h2 { font-size: 15px; margin: 0 0 8px; }
+.srow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 3px 0; }
+.srow input[type=text] { flex: 1 1 140px; min-width: 0; padding: 4px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.srow input[readonly] { color: var(--muted); }
+.settings-section .row { display: flex; gap: 8px; margin-top: 10px; }
+.settings-section > button { margin-top: 6px; }
+button:disabled { opacity: .5; cursor: default; }
 .lane > h2 { font-size: 15px; margin: 14px 16px 0; }
 .muted { color: var(--muted); }
 .page { padding: 16px; max-width: 1200px; }

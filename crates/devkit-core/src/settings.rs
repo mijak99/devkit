@@ -1,0 +1,494 @@
+//! Configuration edits (WEB-009): a system's statuses, labels and
+//! milestones, and `devkit.toml`'s systems and relation types. Each edit is
+//! refused when the result would not load or would change what existing
+//! files mean.
+
+use crate::backlog::ticket_file_name;
+use crate::config::{self, Config};
+use crate::item::{Item, Kind, Location};
+use crate::relations::{self, RelationType};
+use crate::workspace::Change;
+use crate::yaml::double_quoted;
+use crate::{BacklogConfig, SystemDecl, Workspace};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+/// The `config.yml` settings the web edits.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct BacklogSettings {
+    pub statuses: Vec<String>,
+    pub default_status: String,
+    pub labels: Vec<String>,
+}
+
+/// A milestone as edited: an existing one by ID, a new one without.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Milestone {
+    pub id: Option<String>,
+    pub title: String,
+}
+
+/// A system as edited.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct System {
+    pub name: String,
+    pub path: String,
+    pub tag: Option<String>,
+    pub tests: Vec<String>,
+}
+
+/// Where `sys` keeps its Backlog.md files, relative to the root.
+pub fn backlog_dir(ws: &Workspace, sys: &SystemDecl) -> PathBuf {
+    let tasks = ws.tickets_dir(sys);
+    tasks
+        .parent()
+        .map_or_else(|| PathBuf::from("backlog"), PathBuf::from)
+}
+
+/// Tickets whose values must stay configured: active and completed ones.
+fn live_tickets<'a>(ws: &'a Workspace, sys: &'a str) -> impl Iterator<Item = &'a Item> + 'a {
+    ws.items_of(sys)
+        .filter(|i| i.kind == Kind::Ticket && i.location != Location::Archived)
+}
+
+/// Trimmed, non-empty, unique ignoring case.
+fn clean(what: &str, values: &[String]) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for v in values.iter().map(|v| v.trim()) {
+        if v.is_empty() {
+            return Err(format!("a {what} is empty"));
+        }
+        if out.iter().any(|o| o.eq_ignore_ascii_case(v)) {
+            return Err(format!("{what} `{v}` is listed twice"));
+        }
+        out.push(v.to_string());
+    }
+    Ok(out)
+}
+
+fn has(list: &[String], v: &str) -> bool {
+    list.iter().any(|x| x.eq_ignore_ascii_case(v.trim()))
+}
+
+/// "TASK-3, TASK-7" for the tickets `pick` selects, if any.
+fn users<'a>(tickets: impl Iterator<Item = &'a Item>) -> Option<String> {
+    let ids: Vec<&str> = tickets.map(|i| i.id.as_str()).collect();
+    (!ids.is_empty()).then(|| ids.join(", "))
+}
+
+/// The new text of `sys`'s `config.yml` (`text`, empty when there is none).
+/// Only the keys whose value changes are rewritten.
+pub fn backlog(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    text: &str,
+    new: &BacklogSettings,
+) -> Result<String, String> {
+    let old = BacklogConfig::parse(text)?;
+    let statuses = clean("status", &new.statuses)?;
+    let labels = clean("label", &new.labels)?;
+    if statuses.is_empty() {
+        return Err("at least one status is needed".into());
+    }
+    let default = statuses
+        .iter()
+        .find(|s| s.eq_ignore_ascii_case(new.default_status.trim()))
+        .ok_or_else(|| {
+            format!(
+                "the default status `{}` is not one of the statuses",
+                new.default_status.trim()
+            )
+        })?
+        .clone();
+    let tickets: Vec<&Item> = live_tickets(ws, &sys.name).collect();
+    let fields = |i: &&Item| i.ticket.clone().unwrap_or_default();
+    for s in old.statuses.iter().filter(|s| !has(&statuses, s)) {
+        let used = tickets
+            .iter()
+            .filter(|i| fields(i).status.is_some_and(|t| t.eq_ignore_ascii_case(s)));
+        if let Some(ids) = users(used.copied()) {
+            return Err(format!("`{s}` is used by {ids}; move them first"));
+        }
+    }
+    for l in old.labels.iter().filter(|l| !has(&labels, l)) {
+        let used = tickets.iter().filter(|i| has(&fields(i).labels, l));
+        if let Some(ids) = users(used.copied()) {
+            return Err(format!(
+                "label `{l}` is used by {ids}; remove it from them first"
+            ));
+        }
+    }
+    let mut out = text.to_string();
+    if statuses != old.statuses {
+        out = set_key(&out, "statuses", &flow_list(&statuses));
+    }
+    if default != old.default_status {
+        out = set_key(&out, "default_status", &double_quoted(&default));
+    }
+    if labels != old.labels {
+        out = set_key(&out, "labels", &flow_list(&labels));
+    }
+    Ok(out)
+}
+
+/// `["a", "b"]`, as Backlog.md writes lists in `config.yml`.
+fn flow_list(values: &[String]) -> String {
+    let items: Vec<String> = values.iter().map(|v| double_quoted(v)).collect();
+    format!("[{}]", items.join(", "))
+}
+
+/// `text` with the top-level `key` set to `value`: its line, and any
+/// indented or `-` lines continuing it, replaced; appended when absent.
+fn set_key(text: &str, key: &str, value: &str) -> String {
+    let line = format!("{key}: {value}\n");
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let is_key = |l: &str| {
+        l.strip_prefix(key)
+            .is_some_and(|r| r.trim_start().starts_with(':'))
+    };
+    let Some(at) = lines.iter().position(|l| is_key(l)) else {
+        let sep = if text.is_empty() || text.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        return format!("{text}{sep}{line}");
+    };
+    let end = at
+        + 1
+        + lines[at + 1..]
+            .iter()
+            .take_while(|l| l.starts_with([' ', '\t', '-']))
+            .count();
+    let mut out: String = lines[..at].concat();
+    out.push_str(&line);
+    out.push_str(&lines[end..].concat());
+    out
+}
+
+/// The file changes that make `sys`'s active milestones `new`: titles
+/// edited by ID, new ones created with the next `m-N`, missing ones moved to
+/// `backlog/archive/milestones`.
+pub fn milestones(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    new: &[Milestone],
+) -> Result<Vec<Change>, String> {
+    let all: Vec<&Item> = ws
+        .items_of(&sys.name)
+        .filter(|i| i.kind == Kind::Milestone)
+        .collect();
+    let active: Vec<&Item> = all
+        .iter()
+        .copied()
+        .filter(|i| i.location == Location::Active)
+        .collect();
+    let titles: Vec<String> = new.iter().map(|m| m.title.clone()).collect();
+    clean("milestone title", &titles)?;
+    for m in new.iter().filter_map(|m| m.id.as_deref()) {
+        if !active.iter().any(|i| i.id.eq_ignore_ascii_case(m)) {
+            return Err(format!("no active milestone `{m}`"));
+        }
+    }
+    // A ticket's milestone names one by ID or title; it must keep naming one.
+    let named = |id: &str, title: &str, v: &str| {
+        id.eq_ignore_ascii_case(v.trim()) || title.eq_ignore_ascii_case(v.trim())
+    };
+    for i in &active {
+        let kept = new.iter().find(|m| {
+            m.id.as_deref()
+                .is_some_and(|id| id.eq_ignore_ascii_case(&i.id))
+        });
+        let used = live_tickets(ws, &sys.name).filter(|t| {
+            t.ticket
+                .as_ref()
+                .and_then(|f| f.milestone.as_deref())
+                .is_some_and(|v| {
+                    named(&i.id, &i.title, v)
+                        && !kept.is_some_and(|k| named(&i.id, k.title.trim(), v))
+                })
+        });
+        if let Some(ids) = users(used) {
+            let what = if kept.is_some() {
+                "renamed"
+            } else {
+                "archived"
+            };
+            return Err(format!(
+                "milestone `{}` is used by {ids}; it cannot be {what} while they name it",
+                i.id
+            ));
+        }
+    }
+    let read = |i: &Item| {
+        std::fs::read_to_string(ws.root.join(&i.path))
+            .map_err(|e| format!("{}: {e}", i.path.display()))
+    };
+    let dir = backlog_dir(ws, sys);
+    let mut changes = Vec::new();
+    for i in &active {
+        let src = read(i)?;
+        match new.iter().find(|m| {
+            m.id.as_deref()
+                .is_some_and(|id| id.eq_ignore_ascii_case(&i.id))
+        }) {
+            Some(m) if m.title.trim() != i.title => changes.push(Change {
+                path: i.path.clone(),
+                expected: Some(src.clone()),
+                text: Some(set_title(&src, m.title.trim())),
+            }),
+            Some(_) => {}
+            None => {
+                let name = i.path.file_name().ok_or("a milestone has no file name")?;
+                changes.push(Change {
+                    path: i.path.clone(),
+                    expected: Some(src.clone()),
+                    text: None,
+                });
+                changes.push(Change {
+                    path: dir.join("archive/milestones").join(name),
+                    expected: None,
+                    text: Some(src),
+                });
+            }
+        }
+    }
+    let first = all
+        .iter()
+        .filter_map(|i| i.id.to_lowercase().strip_prefix("m-")?.parse::<u64>().ok())
+        .max()
+        .map_or(0, |n| n + 1);
+    for (next, m) in (first..).zip(new.iter().filter(|m| m.id.is_none())) {
+        let (id, title) = (format!("m-{next}"), m.title.trim());
+        changes.push(Change {
+            path: dir
+                .join("milestones")
+                .join(ticket_file_name(&id, &title.to_lowercase())),
+            expected: None,
+            text: Some(format!(
+                "---\nid: {id}\ntitle: {}\n---\n\n## Description\n\nMilestone: {title}\n",
+                double_quoted(title)
+            )),
+        });
+    }
+    Ok(changes)
+}
+
+/// `src` with its frontmatter `title:` line set to `title`.
+fn set_title(src: &str, title: &str) -> String {
+    let mut out = String::new();
+    let mut done = false;
+    for (n, line) in src.split_inclusive('\n').enumerate() {
+        if !done && n > 0 && line.starts_with("title:") {
+            out.push_str(&format!("title: {}\n", double_quoted(title)));
+            done = true;
+        } else {
+            if n > 0 && line.trim_end() == "---" {
+                done = true;
+            }
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+/// The new text of `devkit.toml` (`text`) with `systems` and the relation
+/// types `relations` (built-in ones included; only those differing from the
+/// built-in are written).
+pub fn devkit(
+    ws: &Workspace,
+    text: &str,
+    systems: &[System],
+    relations: &[RelationType],
+) -> Result<String, String> {
+    use toml_edit::{Array, ArrayOfTables, DocumentMut, Item as T, Table, value};
+    let mut doc: DocumentMut = text.parse().map_err(|e| format!("devkit.toml: {e}"))?;
+    for s in systems {
+        if let Some(tag) = s.tag.as_deref().filter(|t| !t.trim().is_empty())
+            && !tag.contains("{version}")
+        {
+            return Err(format!(
+                "the tag pattern `{tag}` of `{}` has no {{version}}",
+                s.name
+            ));
+        }
+    }
+    let strings = |v: &[String]| {
+        let mut a = Array::new();
+        for s in v {
+            a.push(s.trim());
+        }
+        a
+    };
+    // Existing system tables are edited in place, so their comments stay.
+    let old: Vec<Table> = doc
+        .get("system")
+        .and_then(T::as_array_of_tables)
+        .map(|a| a.iter().cloned().collect())
+        .unwrap_or_default();
+    let mut tables = ArrayOfTables::new();
+    for s in systems {
+        let decl = ws.config.systems.iter().find(|d| d.name == s.name);
+        let mut t = old
+            .iter()
+            .find(|t| t.get("name").and_then(T::as_str) == Some(&s.name))
+            .cloned()
+            .unwrap_or_default();
+        t["name"] = value(s.name.trim());
+        if decl.is_none_or(|d| config::normalise(&s.path) != Some(d.path.clone())) {
+            t["path"] = value(s.path.trim());
+        }
+        match s.tag.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            Some(tag) => {
+                if decl.is_none_or(|d| d.tag.as_deref() != Some(tag)) {
+                    t["tag"] = value(tag);
+                }
+            }
+            None => {
+                t.remove("tag");
+            }
+        }
+        let tests: Vec<String> = s.tests.iter().map(|t| t.trim().to_string()).collect();
+        if decl.is_none_or(|d| d.tests != tests) {
+            t["tests"] = value(strings(&tests));
+        }
+        tables.push(t);
+    }
+    doc["system"] = T::ArrayOfTables(tables);
+    let defaults = relations::default_types();
+    let configured: Vec<&RelationType> =
+        relations.iter().filter(|r| !defaults.contains(r)).collect();
+    let current: Vec<RelationType> = ws
+        .config
+        .relations
+        .iter()
+        .filter(|r| !defaults.contains(r))
+        .cloned()
+        .collect();
+    if configured.iter().copied().cloned().collect::<Vec<_>>() != current {
+        let mut tables = ArrayOfTables::new();
+        for r in &configured {
+            let mut t = Table::new();
+            t["name"] = value(r.name.trim());
+            t["reverse"] = value(r.reverse.trim());
+            t["from"] = value(strings(&r.from));
+            t["to"] = value(strings(&r.to));
+            tables.push(t);
+        }
+        if tables.is_empty() {
+            doc.remove("relation");
+        } else {
+            doc["relation"] = T::ArrayOfTables(tables);
+        }
+    }
+    let out = doc.to_string();
+    let config = Config::parse(&out).map_err(|e| e.to_string())?;
+    same_meaning(ws, config)?;
+    Ok(out)
+}
+
+/// Refuses a configuration under which an existing item would belong to
+/// another system or none, or a relation would no longer be read. Test
+/// files come and go with their patterns, so they are exempt.
+// ponytail: reads every file again; fine at this size, use the index's records when it is not.
+fn same_meaning(ws: &Workspace, config: Config) -> Result<(), String> {
+    let root = ws.root.clone();
+    let records = Workspace::sources(&root, &config)
+        .iter()
+        .map(|s| Workspace::parse(&root, &config, s))
+        .collect();
+    let new = Workspace::assemble(root, config, records);
+    for i in ws.items.iter().filter(|i| i.kind != Kind::Test) {
+        let now = new
+            .items
+            .iter()
+            .find(|n| n.kind == i.kind && n.path == i.path && n.id == i.id);
+        match now {
+            Some(n) if n.system == i.system => {}
+            Some(n) => {
+                return Err(format!(
+                    "{} ({}) would move from system `{}` to `{}`",
+                    i.id,
+                    slash(&i.path),
+                    i.system,
+                    n.system
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "{} ({}) would no longer belong to a system",
+                    i.id,
+                    slash(&i.path)
+                ));
+            }
+        }
+    }
+    let tests: BTreeSet<&PathBuf> = ws
+        .items
+        .iter()
+        .filter(|i| i.kind == Kind::Test)
+        .map(|i| &i.path)
+        .collect();
+    let read: BTreeSet<(&str, &PathBuf, usize)> = new
+        .relations
+        .iter()
+        .map(|r| (r.name.as_str(), &r.path, r.line))
+        .collect();
+    if let Some(r) = ws
+        .relations
+        .iter()
+        .filter(|r| !tests.contains(&r.path))
+        .find(|r| !read.contains(&(r.name.as_str(), &r.path, r.line)))
+    {
+        return Err(format!(
+            "the `{}` relation in {} line {} would no longer be read",
+            r.name,
+            slash(&r.path),
+            r.line
+        ));
+    }
+    Ok(())
+}
+
+fn slash(p: &std::path::Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_key_rewrites_one_key() {
+        let t = "a: 1\nstatuses: [\"x\"]\nb: 2\n";
+        assert_eq!(
+            set_key(t, "statuses", "[\"y\"]"),
+            "a: 1\nstatuses: [\"y\"]\nb: 2\n"
+        );
+        let block = "statuses:\n  - x\n  - y\nb: 2\n";
+        assert_eq!(set_key(block, "statuses", "[]"), "statuses: []\nb: 2\n");
+        assert_eq!(set_key("a: 1", "labels", "[]"), "a: 1\nlabels: []\n");
+        assert_eq!(set_key("", "labels", "[]"), "labels: []\n");
+        assert_eq!(
+            set_key("statuses_x: 1\n", "statuses", "[]"),
+            "statuses_x: 1\nstatuses: []\n"
+        );
+    }
+
+    #[test]
+    fn set_title_edits_the_frontmatter_only() {
+        let src = "---\nid: m-1\ntitle: \"Old\"\n---\n\ntitle: body\n";
+        assert_eq!(
+            set_title(src, "New \"one\""),
+            "---\nid: m-1\ntitle: \"New \\\"one\\\"\"\n---\n\ntitle: body\n"
+        );
+    }
+
+    #[test]
+    fn lists_are_cleaned() {
+        assert_eq!(clean("status", &[" a ".into()]), Ok(vec!["a".into()]));
+        assert!(clean("status", &["a".into(), "A".into()]).is_err());
+        assert!(clean("status", &[" ".into()]).is_err());
+    }
+}

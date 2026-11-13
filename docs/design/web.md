@@ -1,7 +1,7 @@
 # Web server
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009
 
-How `devkit serve` serves the board, search and item pages, and writes through the core. What the user sees: [web-ux.md](web-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
+How `devkit serve` serves the board, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
 ## Shape
 
@@ -9,7 +9,7 @@ How `devkit serve` serves the board, search and item pages, and writes through t
 
 ## Ticket operations live in core
 
-Creating and editing a ticket are core operations (`tickets::create`, `tickets::edit`) taking the same fields the CLI flags carry, and returning a file change for `Workspace::write`. The CLI and the server both call them, so the same edit yields the same bytes (WEB-004, [ADR 0008](../adr/0008-web-writes-through-core.md)).
+Creating and editing a ticket are core operations (`tickets::create`, `tickets::edit`) taking the same fields the CLI flags carry, and returning a file change for `Workspace::write`. The CLI and the server both call them, so the same edit yields the same bytes (WEB-004, [ADR 0017](../adr/0017-web-writes-through-core-config-without-cli.md)).
 
 Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../adr/0016-board-order-in-ticket-ordinals.md)). A column lists tickets with an ordinal first, by ordinal, then the rest by priority and ID.
 
@@ -36,9 +36,27 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 
 A version is a hash of the file's content as read. An edit based on another version is refused with 409 and the current ticket (WEB-005). A move is applied to the tickets as they are on disk when it arrives. Errors return 4xx with the core's message.
 
+## Configuration
+
+Settings are edited by core operations in `settings.rs`, each taking a section's new value and returning the new file text or file changes. The server compares the version the page was shown with the file's current one first, and writes through `Workspace::write` or `write_all`, so a file changed in between is refused too. Nothing is written unless every check passes.
+
+- **`backlog/config.yml`**: statuses, default status and labels. Only the changed keys' lines are rewritten, in Backlog.md's style (`statuses: ["To Do", "Done"]`); a missing key is appended. Other keys, their order and anything devkit does not read stay as they are. Names are trimmed, non-empty and unique ignoring case, and the default status is one of the statuses.
+- **Milestones**: files in `backlog/milestones`, as Backlog.md keeps them. Adding one writes `m-<n> - <title in lower case>.md`, `n` one above the highest of the system's active and archived milestones (`m-0` for the first), with a `title:` and a `## Description`. Renaming rewrites the frontmatter's `title:` line and keeps the file name. Archiving moves the file to `backlog/archive/milestones`.
+- **`devkit.toml`**: systems (path, tag, tests) and `[[relation]]` entries, edited with `toml_edit` so comments, order and the `[check]` table stay as they are. The result must pass `Config::parse`, and a tag pattern must hold `{version}`. Existing system tables are edited in place, writing only the keys whose value changes; `[[relation]]` holds the types that differ from the built-in ones, and is rewritten only when that set changes.
+- **What files mean**: the edited configuration is checked against the workspace. Removing a status or label that was configured and that an active or completed ticket uses is refused with the tickets' IDs, as is archiving or renaming a milestone such a ticket names by ID or title. Archived tickets do not count. For `devkit.toml`, the workspace is assembled again from the new configuration (`Workspace::sources` and `parse` take a `Config`): every item other than a test file must keep its system, and every relation outside test files must still be read, under the same type, from the same line. Test files come and go with their patterns.
+
+| Method and path | Does |
+|---|---|
+| `GET /api/config?system=` | that system's (the first one's, when it names none) statuses, default, labels and active milestones, the systems, the relation types and the built-in ones, and a version for each of `config.yml`, the milestones and `devkit.toml` |
+| `PUT /api/config/<system>/backlog` | statuses, default status and labels |
+| `PUT /api/config/<system>/milestones` | the milestone list: titles by ID, new ones without an ID, archived ones left out |
+| `PUT /api/config/devkit` | systems and configured relation types |
+
+Each `PUT` body carries the version it was based on and returns what `GET /api/config` returns for its `?system=`. A stale version is refused with 409, a refused change with 422 and the core's message.
+
 ## Changes on disk
 
-The server keeps a stamp of the repository: a hash over every source file's path, modification time and size, the same listing the index uses. `GET /api/changes` compares it every few hundred milliseconds and returns when it differs, and the page then refetches what it shows. Every request opens the workspace through the index, so reads always reflect the files.
+The server keeps a stamp of the repository: a hash over `devkit.toml`, each system's `backlog/config.yml`, and every source file's path, modification time and size, the same listing the index uses. `GET /api/changes` compares it every few hundred milliseconds and returns when it differs, and the page then refetches what it shows. Every request opens the workspace through the index, so reads always reflect the files.
 
 ## Search
 
@@ -56,5 +74,5 @@ The server listens on 127.0.0.1 only. Requests whose `Host` is not `127.0.0.1:<p
 
 ## Where to look
 
-- `crates/devkit-web/src/` (server, routes, embedded `ui/`); `crates/devkit-core/src/tickets.rs`
+- `crates/devkit-web/src/` (server, routes, embedded `ui/`); `crates/devkit-core/src/tickets.rs`, `crates/devkit-core/src/settings.rs`
 - `crates/devkit-web/tests/`

@@ -203,7 +203,7 @@ fn merge_relations(configured: Vec<RelationType>) -> Result<Vec<RelationType>, C
 
 /// A relative path with `.` and empty parts removed; `None` if absolute or
 /// leaving the repository.
-fn normalise(p: &str) -> Option<PathBuf> {
+pub(crate) fn normalise(p: &str) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for c in Path::new(p).components() {
         match c {

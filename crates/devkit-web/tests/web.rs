@@ -660,3 +660,87 @@ fn item_pages() {
     let (status, _) = call(port, "GET", "/api/items/app/ticket/TASK-99", None, &[]);
     assert_eq!(status, 404);
 }
+
+// WEB-009: settings are shown with versions; invalid and stale saves are
+// refused without writing.
+#[test]
+fn settings_through_the_api() {
+    let r = repo();
+    let d = r.path();
+    let port = start(d);
+    let c = get(port, "/api/config?system=app");
+    assert_eq!(
+        c["backlog"]["statuses"],
+        json!(["To Do", "In Progress", "Done"])
+    );
+    assert_eq!(c["devkit"]["systems"][0]["name"], "app");
+    assert!(c["devkit"]["builtins"].as_array().unwrap().len() > 1);
+    let version = c["backlog"]["version"].as_str().unwrap().to_string();
+    let config = fs::read_to_string(d.join("backlog/config.yml")).unwrap();
+
+    let put = |path: &str, body: Value| call(port, "PUT", path, Some(&body), &[]);
+    let (s, body) = put(
+        "/api/config/app/backlog?system=app",
+        json!({"version": version, "statuses": ["To Do", "Done"], "default_status": "To Do", "labels": []}),
+    );
+    assert_eq!(s, 422, "{body}");
+    assert!(body.contains("`In Progress` is used by TASK-3"), "{body}");
+    let (s, _) = put(
+        "/api/config/app/backlog",
+        json!({"version": "stale", "statuses": ["To Do", "In Progress", "Done"], "default_status": "To Do", "labels": []}),
+    );
+    assert_eq!(s, 409);
+    assert_eq!(
+        fs::read_to_string(d.join("backlog/config.yml")).unwrap(),
+        config
+    );
+
+    let (s, body) = put(
+        "/api/config/app/backlog?system=app",
+        json!({"version": version, "statuses": ["To Do", "In Progress", "Review", "Done"], "default_status": "To Do", "labels": ["feat"]}),
+    );
+    assert_eq!(s, 200, "{body}");
+    let c: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(c["backlog"]["statuses"][2], "Review");
+    assert!(
+        fs::read_to_string(d.join("backlog/config.yml"))
+            .unwrap()
+            .contains("statuses: [\"To Do\", \"In Progress\", \"Review\", \"Done\"]\ndefinition_of_done: [\"tests pass\"]\nlabels: [\"feat\"]\n")
+    );
+
+    let devkit = &c["devkit"];
+    let mut systems = devkit["systems"].clone();
+    systems
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "two", "path": "./", "tag": null, "tests": []}));
+    let (s, body) = put(
+        "/api/config/devkit",
+        json!({"version": devkit["version"], "systems": systems, "relations": devkit["relations"]}),
+    );
+    assert_eq!(s, 422, "{body}");
+    assert!(
+        body.contains("systems `app` and `two` have the same path"),
+        "{body}"
+    );
+
+    let (s, body) = put(
+        "/api/config/app/milestones",
+        json!({"version": c["milestones"]["version"], "list": [{"id": null, "title": "MVP"}]}),
+    );
+    assert_eq!(s, 200, "{body}");
+    assert!(d.join("backlog/milestones/m-0 - mvp.md").is_file());
+}
+
+// WEB-009: the settings sections keep the order web-ux.md gives them.
+#[test]
+fn settings_sections_in_order() {
+    let r = repo();
+    let port = start(r.path());
+    let (_, js) = call(port, "GET", "/app.js", None, &[]);
+    assert!(js.contains(
+        "const SECTIONS = [\"Statuses\", \"Labels\", \"Milestones\", \"Systems\", \"Relation types\"];"
+    ));
+    let (_, html) = call(port, "GET", "/", None, &[]);
+    assert!(html.contains("<a href=\"#/search\" id=\"nav-search\">Search</a><a href=\"#/settings\" id=\"nav-settings\">Settings</a>"));
+}

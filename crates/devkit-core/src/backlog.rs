@@ -11,6 +11,7 @@ pub struct BacklogConfig {
     pub task_prefix: String,
     pub statuses: Vec<String>,
     pub default_status: String,
+    pub labels: Vec<String>,
     pub definition_of_done: Vec<String>,
     /// The web UI's port and whether `serve` opens a browser.
     pub default_port: u16,
@@ -23,6 +24,7 @@ impl Default for BacklogConfig {
             task_prefix: "task".into(),
             statuses: vec!["To Do".into(), "In Progress".into(), "Done".into()],
             default_status: "To Do".into(),
+            labels: Vec::new(),
             definition_of_done: Vec::new(),
             default_port: 6420,
             auto_open_browser: true,
@@ -43,11 +45,15 @@ impl BacklogConfig {
                 });
             }
         };
-        let bad = |message: String| Error::Config {
+        Self::parse(&text).map_err(|message| Error::Config {
             path: path.to_path_buf(),
             message,
-        };
-        let docs = YamlLoader::load_from_str(&text).map_err(|e| bad(e.to_string()))?;
+        })
+    }
+
+    /// Reads the text of a `config.yml`.
+    pub fn parse(text: &str) -> std::result::Result<BacklogConfig, String> {
+        let docs = YamlLoader::load_from_str(text).map_err(|e| e.to_string())?;
         let Some(y) = docs.first() else {
             return Ok(Self::default());
         };
@@ -72,6 +78,7 @@ impl BacklogConfig {
             default_status: y["default_status"]
                 .as_str()
                 .map_or(d.default_status, String::from),
+            labels: list("labels"),
             definition_of_done: list("definition_of_done"),
             default_port: y["default_port"]
                 .as_i64()

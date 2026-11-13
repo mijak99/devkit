@@ -2,7 +2,7 @@
 //! declare them.
 
 use crate::{Frontmatter, Result, Value};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Item kinds a relation type may name at either end.
@@ -18,7 +18,7 @@ pub const KINDS: &[&str] = &[
     "any",
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelationType {
     pub name: String,

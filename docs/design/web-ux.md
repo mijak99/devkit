@@ -1,7 +1,7 @@
 # Web UI: UX
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009
 
-What a person sees and does in the UI that `devkit serve` opens: the board, search and item pages. The server side is in [web.md](web.md).
+What a person sees and does in the UI that `devkit serve` opens: the board, search, item pages and settings. The server side is in [web.md](web.md).
 
 ## Starting
 
@@ -70,6 +70,15 @@ Tickets are archived, not deleted. **Archive** in the edit panel moves the ticke
 - On wide screens relations sit beside the content; on narrow ones above it.
 - The page refreshes when its file changes on disk.
 
-## Out of scope here
+## Settings
 
-The configuration editor (WEB-009) gets its own UX section when it is built.
+- **Settings** in the top bar, after **Search**, opens `#/settings`. It has two parts: the selected system's Backlog.md settings, saved to its `backlog/config.yml` and milestone files, and the repository's settings, saved to `devkit.toml`.
+- With several systems, a **System** dropdown heads the first part; it opens on the first system the filter selects.
+- **Statuses**: one row per status in board order, each a text field with **Move up**, **Move down**, **Remove** and a **Default** choice; **Add status** below.
+- **Labels**: one text field per label with **Remove**; **Add label**.
+- **Milestones**: one row per active milestone, its ID fixed and its title editable, with **Archive**, which moves the file to `backlog/archive/milestones`; **Add milestone** takes the next free `m-N`.
+- **Systems**: one row per system with name, path, tag pattern and test patterns (comma-separated), and **Remove**. An existing system's name is fixed; **Add system** adds a row with every field open.
+- **Relation types**: one row per type with name, reverse name, and the kinds it goes from and to. Built-in types are marked `built-in`; editing one saves an override, and **Reset** on an overridden one removes the override. Added types have **Remove**.
+- Each section has its own **Save** and **Revert**, enabled once it has changes, and saves only that section. Leaving the page with unsaved changes asks first.
+- A refused save keeps the section's edits and shows the reason as the core states it, naming what holds the change back: the tickets still using a status, label or milestone, or the two systems sharing a path.
+- Changes on disk refresh sections without unsaved edits. Saving a section whose file changed since it was shown is refused with a **Reload** that discards the section's edits.
