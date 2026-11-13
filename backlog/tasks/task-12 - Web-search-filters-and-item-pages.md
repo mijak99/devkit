@@ -1,10 +1,10 @@
 ---
 id: TASK-12
 title: Web search, filters and item pages
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-12 15:40'
-updated_date: '2026-11-13T07:13:00Z'
+updated_date: '2026-11-13T18:55:00Z'
 labels:
   - feat
 milestone: m-1

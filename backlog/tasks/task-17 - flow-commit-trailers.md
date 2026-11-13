@@ -1,10 +1,10 @@
 ---
 id: TASK-17
 title: 'flow: commit trailers'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-12T20:14:00Z'
-updated_date: '2026-11-12T22:19:00Z'
+updated_date: '2026-11-13T18:55:00Z'
 labels:
   - chore
 milestone: m-1

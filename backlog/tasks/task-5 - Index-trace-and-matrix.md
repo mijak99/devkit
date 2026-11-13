@@ -1,10 +1,10 @@
 ---
 id: TASK-5
 title: Index, trace and matrix
-status: Review
+status: Done
 assignee: []
 created_date: 2026-11-12 15:40
-updated_date: '2026-11-12T21:16:00Z'
+updated_date: '2026-11-13T18:55:00Z'
 labels:
   - feat
 milestone: m-1

@@ -1,10 +1,10 @@
 ---
 id: TASK-19
 title: Board moves write only what they must
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-13T07:29:00Z'
-updated_date: '2026-11-13T10:14:00Z'
+updated_date: '2026-11-13T18:55:00Z'
 labels:
   - fix
 milestone: m-1

@@ -1,10 +1,10 @@
 ---
 id: TASK-8
 title: Commit trailers and hook
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-12 15:40'
-updated_date: '2026-11-12T22:13:00Z'
+updated_date: '2026-11-13T18:55:00Z'
 labels:
   - feat
 milestone: m-1

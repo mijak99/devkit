@@ -1,10 +1,10 @@
 ---
 id: TASK-11
 title: 'Web board: create, edit and move tickets'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-12 15:40'
-updated_date: '2026-11-13T06:51:00Z'
+updated_date: '2026-11-13T18:55:00Z'
 labels:
   - feat
 milestone: m-1
