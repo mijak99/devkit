@@ -821,6 +821,8 @@ fn relationship_graph() {
     assert!(js.contains("relationGraph(it.graph)"));
     // The labels' entity codes are shown as characters, as text.
     assert!(js.contains("decodeEntities(d);"));
+    // A code mermaid split across two lines is joined before decoding.
+    assert!(js.contains("let v = carry + n.nodeValue;"));
 }
 
 // WEB-009: settings are shown with versions; invalid and stale saves are

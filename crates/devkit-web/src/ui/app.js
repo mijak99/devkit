@@ -613,12 +613,22 @@ function relationGraph(g) {
 }
 
 // The graph's labels reach the SVG as the entity codes the server wrote (#45;); show them as the
-// characters they stand for. Set as text, so nothing here can become markup.
+// characters they stand for. Set as text, so nothing here can become markup. Mermaid breaks a long
+// word across lines anywhere, even inside a code (`&#` | `58;`), so an unfinished code is carried
+// into the next piece of the same <text>.
 function decodeEntities(root) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let carry = "", owner = null, last = null;
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    n.nodeValue = n.nodeValue.replace(/&#([0-9]+);/g, (m, c) => (Number(c) <= 0x10ffff ? String.fromCodePoint(Number(c)) : m));
+    const text = n.parentNode.closest("text");
+    if (text !== owner) { if (last) last.nodeValue += carry; carry = ""; owner = text; }
+    let v = carry + n.nodeValue;
+    carry = text ? (v.match(/&(#[0-9]*)?$/) || [""])[0] : "";
+    v = v.slice(0, v.length - carry.length);
+    n.nodeValue = v.replace(/&#([0-9]+);/g, (m, c) => (Number(c) <= 0x10ffff ? String.fromCodePoint(Number(c)) : m));
+    last = n;
   }
+  if (last) last.nodeValue += carry;
 }
 
 async function drawAll(blocks) {

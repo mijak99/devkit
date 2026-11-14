@@ -108,7 +108,7 @@ A ```` ```mermaid ```` block reaches the page as `pulldown-cmark` renders any fe
 - A related item's node gets `click nK href "<url>"`, the URL being `#/item/<system>/<kind>/<id>` percent-encoded as in rendered content. The item's own node and a missing reference get none.
 - `omitted` counts the related ends beyond 25.
 
-The page renders `source` with the settings other diagrams use, in the `default` and `dark` themes, and inserts both SVGs into a `<div class="graph">` above the Relations list; CSS shows the light one or the dark one by `prefers-color-scheme`. Beneath it, `omitted` reads "N more in Relations". The graph is drawn through the same queue as other diagrams, so mermaid's global settings never change mid-render.
+The page renders `source` with the settings other diagrams use, in the `default` and `dark` themes, and inserts both SVGs into a `<div class="graph">` above the Relations list; CSS shows the light one or the dark one by `prefers-color-scheme`. Mermaid draws the labels' entity codes as written, so the page decodes them in the SVG's text nodes, setting text only. Mermaid breaks a word too long for its node anywhere, even inside a code, so an unfinished code at the end of one line is joined with the start of the next line of the same label before decoding. Beneath it, `omitted` reads "N more in Relations". The graph is drawn through the same queue as other diagrams, so mermaid's global settings never change mid-render.
 
 ## Safety
 
