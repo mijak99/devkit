@@ -890,6 +890,36 @@ fn plugin_matches_the_binary() {
     );
 }
 
+// AGENT-005
+#[test]
+fn init_writes_a_config_devkit_opens_and_keeps_an_existing_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().join("my project");
+    fs::create_dir_all(d.join("backlog/tasks")).unwrap();
+    ok(&d, &["init"]);
+    let toml = fs::read_to_string(d.join("devkit.toml")).unwrap();
+    assert!(
+        toml.contains(
+            "name = \"my-project\"
+path = \".\""
+        ),
+        "{toml}"
+    );
+    ok(&d, &["task", "list"]);
+    fs::write(
+        d.join("devkit.toml"),
+        "schema = 1
+",
+    )
+    .unwrap();
+    ok(&d, &["init"]);
+    assert_eq!(
+        fs::read_to_string(d.join("devkit.toml")).unwrap(),
+        "schema = 1
+"
+    );
+}
+
 // AGENT-003, AGENT-004
 #[test]
 fn init_twice_keeps_rules_and_one_block() {
@@ -897,10 +927,13 @@ fn init_twice_keeps_rules_and_one_block() {
     let d = dir.path();
     let rules = "# Rules\n\nAlways run the tests.\n";
     fs::write(d.join("CLAUDE.md"), rules).unwrap();
-    assert_eq!(ok(d, &["init"]), "AGENTS.md: created\nCLAUDE.md: updated\n");
     assert_eq!(
         ok(d, &["init"]),
-        "AGENTS.md: unchanged\nCLAUDE.md: unchanged\n"
+        "devkit.toml: created\nAGENTS.md: created\nCLAUDE.md: updated\n"
+    );
+    assert_eq!(
+        ok(d, &["init"]),
+        "devkit.toml: unchanged\nAGENTS.md: unchanged\nCLAUDE.md: unchanged\n"
     );
     for name in ["AGENTS.md", "CLAUDE.md"] {
         let text = fs::read_to_string(d.join(name)).unwrap();

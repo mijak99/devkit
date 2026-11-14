@@ -62,10 +62,51 @@ pub fn with_block(text: &str) -> String {
     format!("{text}{sep}{block}")
 }
 
-/// Writes the block into `AGENTS.md` and `CLAUDE.md` in `root`, creating
-/// them when missing; returns a line per file.
+/// The `devkit.toml` for a folder: this binary's schema, the flow profile and
+/// one system named after the folder.
+fn default_config(root: &Path) -> String {
+    let name: String = root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let name = if name.is_empty() { "project" } else { &name };
+    format!(
+        "schema = {}
+profile = \"flow@1\"
+
+[[system]]
+name = \"{name}\"
+path = \".\"
+",
+        devkit_core::migrate::SCHEMA
+    )
+}
+
+/// Writes a default `devkit.toml` when `root` has none, then the block into
+/// `AGENTS.md` and `CLAUDE.md`, creating them when missing; returns a line
+/// per file.
 pub fn init(root: &Path) -> Result<String, String> {
     let mut out = String::new();
+    let config = root.join("devkit.toml");
+    out += &if config.exists() {
+        "devkit.toml: unchanged
+"
+        .to_string()
+    } else {
+        std::fs::write(&config, default_config(root)).map_err(|e| format!("devkit.toml: {e}"))?;
+        "devkit.toml: created
+"
+        .to_string()
+    };
     for name in ["AGENTS.md", "CLAUDE.md"] {
         let path = root.join(name);
         let old = match std::fs::read_to_string(&path) {

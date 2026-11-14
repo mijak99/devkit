@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004
+Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -46,7 +46,7 @@ Create allocates the highest ticket number in the system plus one, completed and
 
 The `devkit` Claude Code plugin lives in `plugin/`: `.claude-plugin/plugin.json` and the skill `skills/use/SKILL.md` (`devkit:use`), which covers tool usage only; workflow stays in flow ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)). The binary embeds that file with `include_str!`, so `instructions` prints the skill's body (frontmatter dropped) and `instructions <topic>` the `## ` section of that name, ignoring case. The plugin's version equals the crate version; a CLI test fails when they differ. Install it with `claude --plugin-dir plugin`.
 
-`init` and `instructions` run without a `devkit.toml`. `init` works in the repository root (the folder of `devkit.toml`, else the working directory) and, in `AGENTS.md` and `CLAUDE.md`, writes the current block over the text from `<!-- devkit:begin -->` to `<!-- devkit:end -->`, or appends the block when there is none, creating a missing file. Text outside the markers is not touched, so running it again changes nothing.
+`init` and `instructions` run without a `devkit.toml`. `init` works in the repository root (the folder of `devkit.toml`, else the working directory). It writes a default `devkit.toml` there when none exists (the binary's schema, `profile = "flow@1"`, one system named after the folder with every character other than letters, digits, `-` and `_` replaced by `-`, `path = "."`) and leaves an existing one alone. In `AGENTS.md` and `CLAUDE.md`, writes the current block over the text from `<!-- devkit:begin -->` to `<!-- devkit:end -->`, or appends the block when there is none, creating a missing file. Text outside the markers is not touched, so running it again changes nothing.
 
 ## Where to look
 

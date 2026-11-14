@@ -28,3 +28,12 @@ Status: approved
 - GIVEN a CLAUDE.md with project rules and no devkit block
 - WHEN `init` runs twice
 - THEN the file holds the project rules unchanged and exactly one devkit block
+
+### AGENT-005: Init writes a default config
+Status: approved
+`init` SHALL write a `devkit.toml` in the repository root when none exists, declaring the binary's schema, the `flow@1` profile and one system named after the folder with path `.`. An existing `devkit.toml` SHALL be left unchanged.
+
+#### Scenario: Existing Backlog.md project
+- GIVEN a folder with `backlog/` and no `devkit.toml`
+- WHEN `init` runs
+- THEN a `devkit.toml` exists that devkit opens, and a second `init` leaves it unchanged
