@@ -1,10 +1,10 @@
 ---
 id: TASK-25
 title: 'Web: Mermaid diagrams on item pages'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-13T20:35:00Z'
-updated_date: '2026-11-14T17:23:00Z'
+updated_date: '2026-11-14T19:08:00Z'
 labels:
   - feat
 milestone: m-1

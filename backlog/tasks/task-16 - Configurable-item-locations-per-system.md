@@ -1,10 +1,10 @@
 ---
 id: TASK-16
 title: Configurable item locations per system
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-12T17:03:00Z'
-updated_date: '2026-11-14T17:39:00Z'
+updated_date: '2026-11-14T19:08:00Z'
 labels:
   - feat
 milestone: m-1
