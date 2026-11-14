@@ -865,6 +865,10 @@ function ticketBody(t, statuses) {
   const sm = mark_();
   const status = el("select", { "aria-label": "Status", onchange: (e) => saveField({ status: e.target.value }, sm) }, statusOptions(statuses, t.status));
   o.syncs.push((d) => { if (document.activeElement !== status) status.value = statuses.find((s) => s.toLowerCase() === (d.status || "").toLowerCase()) || status.value; });
+  const priority = el("select", { "aria-label": "Priority", onchange: (e) => saveField({ priority: e.target.value }, pm) },
+    ["", "high", "medium", "low"].map((p) => el("option", { value: p, selected: p === (t.priority || "").toLowerCase() }, p || "none")));
+  o.syncs.push((d) => { if (document.activeElement !== priority) priority.value = (d.priority || "").toLowerCase(); });
+  const pm = mark_();
   const row = (name, f) => [el("span", { class: "k" }, name), el("div", {}, f.input, f.m)];
   const text_ = (name, key, build, edit) => {
     const f = lineField(name, build(t), build, edit);
@@ -874,7 +878,7 @@ function ticketBody(t, statuses) {
   const lists = (key) => (v) => { const x = list(v); return same(x, o.orig[key]) ? null : { [key]: x }; };
   const facts = el("div", { class: "facts" },
     el("span", { class: "k" }, "Status"), el("div", {}, status, sm),
-    t.priority ? [el("span", { class: "k" }, "Priority"), el("span", {}, t.priority)] : null,
+    el("span", { class: "k" }, "Priority"), el("div", {}, priority, pm),
     text_("Milestone", "milestone", (d) => text(d.milestone), (v) => (v.trim() === text(o.orig.milestone).trim() ? null : { milestone: v })),
     text_("Assignee", "assignee", (d) => d.assignee.join(", "), lists("assignee")),
     text_("Labels", "labels", (d) => d.labels.join(", "), lists("labels")),

@@ -177,6 +177,9 @@ struct Fields {
     /// Set the milestone; `-m ""` clears it.
     #[arg(short, long)]
     milestone: Option<String>,
+    /// Set the priority (high, medium, low); `--priority ""` clears it.
+    #[arg(long)]
+    priority: Option<String>,
     /// Replace the dependencies; `--dep ""` clears them.
     #[arg(long = "dep", visible_alias = "depends-on", value_delimiter = ',')]
     deps: Option<Vec<String>>,
@@ -876,6 +879,7 @@ impl Fields {
             labels: self.labels.clone(),
             assignee: self.assignee.clone(),
             milestone: self.milestone.clone(),
+            priority: self.priority.clone(),
             dependencies: self.deps.clone(),
             plan: self.plan.clone(),
             notes: self.notes.clone(),

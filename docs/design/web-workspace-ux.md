@@ -50,7 +50,7 @@ One component shows a ticket, beside the board (split view) or full width at its
 
 ## Saving
 
-- A field saves when it loses focus, a checkbox when it changes, and a status choice when chosen. Priority is shown but not editable, as `task edit` has no flag for it. Each save sends the ticket's current version with only that field (WEB-004: the same file content as the equivalent CLI command).
+- A field saves when it loses focus, a checkbox when it changes, and a status choice when chosen. Priority is a choice (none, high, medium, low) saved when chosen. Each save sends the ticket's current version with only that field (WEB-004: the same file content as the equivalent CLI command).
 - A small indicator by the field shows **Saving**, then **Saved**, or the server's reason when it refuses. A refused field keeps what was typed.
 - When the file changed on disk since the reader loaded it, the save is refused (WEB-005) and the reader shows the current value of the field in a notice above the form, with **Use current** and **Keep mine**. **Keep mine** saves the typed value against the current version. A change on disk that touches no field being edited updates the reader in place.
 - A field being edited is never replaced by a refresh; when the file changes on disk meanwhile, the reader keeps the typed text and the version it was based on, says so, and the save then shows both versions. There is no Save, Cancel or discard confirmation: leaving a field saves it, and Esc inside a field restores the saved value.

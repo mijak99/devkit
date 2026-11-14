@@ -25,6 +25,8 @@ pub struct TicketEdit {
     pub assignee: Option<Vec<String>>,
     /// Sets the milestone; empty removes it.
     pub milestone: Option<String>,
+    /// Sets the priority (`high`, `medium` or `low`, any case); empty removes it.
+    pub priority: Option<String>,
     /// Replaces the blockers (LINK-003); empty clears them.
     pub dependencies: Option<Vec<String>>,
     pub plan: Option<String>,
@@ -160,6 +162,16 @@ fn apply(
             fm.remove("milestone");
         }
         Some(m) => fm.set("milestone", &Value::Str(m.to_string())),
+        None => {}
+    }
+    match e.priority.as_deref().map(|p| p.trim().to_lowercase()) {
+        Some(p) if p.is_empty() => {
+            fm.remove("priority");
+        }
+        Some(p) if ["high", "medium", "low"].contains(&p.as_str()) => {
+            fm.set("priority", &Value::Str(p))
+        }
+        Some(p) => return Err(format!("unknown priority `{p}`; use high, medium or low")),
         None => {}
     }
     if let Some(v) = &e.dependencies {

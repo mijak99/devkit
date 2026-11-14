@@ -124,6 +124,8 @@ fn create_and_edit_fields() {
             "1",
             "-m",
             "m-1",
+            "--priority",
+            "High",
         ],
     );
     assert!(out.contains("Created TASK-6"), "{out}");
@@ -134,6 +136,7 @@ fn create_and_edit_fields() {
     assert_eq!(fm.get_str("status").unwrap().unwrap(), "To Do");
     assert_eq!(fm.get_list("dependencies").unwrap(), ["TASK-1"]);
     assert_eq!(fm.get_str("milestone").unwrap().unwrap(), "m-1");
+    assert_eq!(fm.get_str("priority").unwrap().unwrap(), "high");
     assert_eq!(t.body().section(Section::Description).unwrap(), "Why.");
     assert_eq!(
         t.body().checklist(Checklist::AcceptanceCriteria)[0].text,
@@ -160,6 +163,8 @@ fn create_and_edit_fields() {
             "fix",
             "-m",
             "",
+            "--priority",
+            "",
             "--dep",
             "",
             "--notes",
@@ -172,8 +177,27 @@ fn create_and_edit_fields() {
     assert_eq!(fm.get_list("assignee").unwrap(), ["@me", "@you"]);
     assert_eq!(fm.get_list("labels").unwrap(), ["x"]);
     assert!(!fm.contains("milestone"));
+    assert!(!fm.contains("priority"));
     assert!(fm.get_list("dependencies").unwrap().is_empty());
     assert_eq!(t.body().section(Section::Notes).unwrap(), "Replaced");
+}
+
+// CLI-001: an unknown priority is refused and nothing is written.
+#[test]
+fn unknown_priority_writes_nothing() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    ok(d, &["task", "create", "One"]);
+    let before = fs::read_to_string(ticket(d)).ok();
+    let out = devkit(d, &["task", "edit", "1", "--priority", "urgent"]);
+    assert!(!out.status.success());
+    assert_eq!(fs::read_to_string(ticket(d)).ok(), before);
+    assert!(
+        !devkit(d, &["task", "create", "Two", "--priority", "x"])
+            .status
+            .success()
+    );
+    assert!(!d.join("backlog/tasks/task-2 - Two.md").exists());
 }
 
 // CLI-002
