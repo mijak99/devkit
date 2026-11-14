@@ -1,7 +1,7 @@
 # Web UI: UX
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-014
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-014, WEB-015
 
-What a person sees and does in the UI that `devkit serve` opens: the board, search, item pages and settings. The server side is in [web.md](web.md).
+What a person sees and does in the UI that `devkit serve` opens: the board, search, item pages and settings. The page chrome (rail, header, palette) and the ticket reader are in [web-workspace-ux.md](web-workspace-ux.md); the server side is in [web.md](web.md).
 
 ## Starting
 
@@ -9,7 +9,7 @@ What a person sees and does in the UI that `devkit serve` opens: the board, sear
 
 ## Layout
 
-A bar across the top holds, left to right: **Board**, **Planning** and **Search** links, the search box, the system filter (only when the repository declares more than one system), **New ticket**, and the message line. Below it a filter row holds the ticket filters. The address bar follows the view (`#/board`, `#/planning`, `#/search?q=…`, `#/item/<system>/<kind>/<id>`), so Back, Forward, reload and bookmarks work.
+A rail on the left holds **Board**, **Planning**, **Releases**, **Search** and **Settings** and, when the repository declares more than one system, the system filter. A header holds the filters, the palette's search button and **New ticket**; messages appear as toasts ([web-workspace-ux.md](web-workspace-ux.md)). The address bar follows the view (`#/board`, `#/planning`, `#/search?q=…`, `#/item/<system>/<kind>/<id>`), so Back, Forward, reload and bookmarks work.
 
 ## System filter
 
@@ -19,7 +19,7 @@ A bar across the top holds, left to right: **Board**, **Planning** and **Search*
 
 ## Ticket filters
 
-- **Status**, **Label**, **Milestone**, **Assignee** and **Priority**, each a dropdown with **Any** and the values the selected systems' tickets use (statuses also include the configured ones). Values match ignoring case.
+- **Status**, **Label**, **Milestone**, **Assignee** and **Priority**, each a chip with its name, a choice of **Any** and the values the selected systems' tickets use (statuses also include the configured ones). Values match ignoring case.
 - Filters combine: a ticket is shown only when it matches every filter set. **Clear filters** appears when any is set.
 - They apply to the board (non-matching cards are hidden and column counts show the shown cards) and to search (setting one limits results to tickets). The choice is kept per browser.
 
@@ -32,39 +32,39 @@ A bar across the top holds, left to right: **Board**, **Planning** and **Search*
 
 ## Moving tickets
 
-- Dragging a card to another column changes its status only. It lands where the column's order puts it: after the cards placed by hand, by priority and ID. Changing the status in the edit panel does the same.
+- Dragging a card to another column changes its status only. It lands where the column's order puts it: after the cards placed by hand, by priority and ID. Changing the status in the ticket reader does the same.
 - Dragging a card within its column changes its order only. Only that card, and cards above it never placed by hand, are written.
-- Keyboard and touch: the edit panel has a status field and Move up / Move down buttons that do the same.
+- Keyboard and touch: the ticket reader has a status field and **Move up** / **Move down** in its menu that do the same.
 - A move is saved at once. If it is refused (the file changed, or a write failed) the card returns to where it was and the message is shown.
 
 ## Creating and editing
 
-- **New ticket** opens the edit panel empty; only the title is required. With several systems selected, the panel starts with a **System** choice, which also sets the statuses offered. Status defaults to the configured default; the Definition of Done defaults are added as `task create` adds them.
-- Clicking a card opens the edit panel beside the board; its **Open page** link leads to the ticket's item page with every field the CLI edits: title, status, labels, assignee, milestone, dependencies, description, acceptance criteria (check, uncheck, add), implementation plan, notes (edit, or append without touching earlier text), final summary.
-- **Save** writes all changed fields in one operation and closes the panel; **Cancel**, Esc or a click outside the panel closes it without saving, asking first when there are unsaved changes. The panel's title, its unsaved mark and the buttons stay in view while the form scrolls.
-- Server messages appear in the panel as the CLI states them ("unknown status `Bogus`; statuses: …").
+- **New ticket** opens the ticket reader with the title and status fields; only the title is required. With several systems selected, a **System** choice also sets the statuses offered. Status defaults to the configured default; the Definition of Done defaults are added as `task create` adds them. **Create** makes the ticket, and the reader then shows it with all its fields.
+- Clicking a card opens the ticket reader beside the board. It shows and edits every field the CLI edits: title, status, labels, assignee, milestone, blockers, description, acceptance criteria (check, uncheck, add), implementation plan, notes (edit, or append without touching earlier text), final summary. **Open full page** in its menu shows the same reader at the ticket's item address.
+- A field saves when it loses focus, writing only that field, and shows **Saved** or the reason it was refused. Esc closes the reader; there is no Save, Cancel or discard prompt ([web-workspace-ux.md](web-workspace-ux.md)).
+- Server messages appear beside the field as the CLI states them ("unknown status `Bogus`; statuses: …").
 
 ## Archiving
 
-Tickets are archived, not deleted. **Archive** in the edit panel moves the ticket's file to `backlog/archive/tasks` and closes the panel; a message says how to find it again. With **Show archived** on, an archived ticket's panel offers **Unarchive**, which moves it back to `backlog/tasks`. The CLI does the same with `task archive` and `task unarchive`.
+Tickets are archived, not deleted. **Archive** in the ticket reader's menu moves the ticket's file to `backlog/archive/tasks` and closes the panel; a message says how to find it again. With **Show archived** on, an archived ticket's reader offers **Unarchive**, which moves it back to `backlog/tasks`. The CLI does the same with `task archive` and `task unarchive`.
 
 ## Changes made elsewhere
 
 - Edits from the CLI, an editor or `git pull` appear on the open board within about a second, without a reload.
-- If the ticket open in the panel changes on disk, a notice says so; the form keeps the person's edits.
-- Saving a ticket whose file changed since the panel opened is refused. The panel then shows the current version from disk next to the person's edits, with **Use current** (discard mine) and **Keep editing** (re-apply mine on top of the current version, then save again).
+- If the ticket open in the reader changes on disk, the reader updates in place; a field being edited keeps the typed text and a notice says the file changed.
+- Saving a field of a ticket whose file changed since the reader loaded it is refused. The reader then shows the current value of that field with **Use current** (discard mine) and **Keep mine** (save mine against the current version).
 
 ## Search
 
-- Typing in the search box shows the **Search** view, updating as the person types; Enter does the same at once.
-- It searches tickets (active, completed and archived), requirements, ADRs and design documents of the selected systems. A **Kind** dropdown narrows it to one of them. Every word must appear, in any order, ignoring case, in the item's ID, title or text: a ticket's file, a requirement's section, an ADR's or design document's file.
+- The palette (**Ctrl+K**) searches as the person types and opens the chosen item. The **Search** page has its own search box and **Kind** choice, updating as the person types; Enter does the same at once.
+- It searches tickets (active, completed and archived), requirements, ADRs and design documents of the selected systems. A **Kind** choice, or `kind:<kind>` in the palette, narrows it to one of them. Every word must appear, in any order, ignoring case, in the item's ID, title or text: a ticket's file, a requirement's section, an ADR's or design document's file.
 - Each result shows its kind, `ID` (or `system:ID`), title, a dimmed `completed` or `archived` mark where it applies, and the line with the first match, the words highlighted. Items whose title matches come first, then by kind (tickets, requirements, ADRs, design documents), then by ID. At most 200 results are shown, with the total count.
 - An empty search box with filters set lists every matching ticket, so the search view doubles as a filtered ticket list.
 - A result opens the item's page.
 
 ## Item pages
 
-- The heading shows the kind, `ID` (or `system:ID`), title, and the file and line it comes from. For a ticket: its status, location and an **Edit** button opening the edit panel; for a requirement: its status.
+- The heading shows the kind, `ID` (or `system:ID`), title, and the file and line it comes from, and for a requirement its status. A ticket's page is the ticket reader at full width.
 - **Relations** list every relation of the item, outgoing first then incoming, grouped by the name as seen from the item: `blocked by`, `covered by`, `verified by`, `implemented by`… Each related item shows its kind, ID and title and links to its own page. A reference that names no item is shown as written, marked "not found". Commits from the git history are included, as `trace` includes them; a commit's page shows its message.
 - **Content** shows the item's text: a ticket's file, a requirement's section from its heading to the next requirement, an ADR's, design document's or test file's whole text. Markdown is rendered: headings, lists, checklists (read-only boxes), tables, code and links, with a ticket's frontmatter as a code block. HTML in the file shows as text and HTML comments are hidden. Other items' IDs and relative links to item files lead to their pages. A `mermaid` code block is drawn as a diagram in the page's light or dark theme; one that does not parse shows its text with the error beneath. A **Source** button beside the heading shows the text as written, wrapped, and **Rendered** goes back; the choice is kept per browser. Test files and commit messages are always shown as written.
 - An item with relations shows a **graph** of them at the top of the Relations column: the item and each related item as a node, with one arrow per relation from the item, labelled with the name the list uses. Clicking a related item's node opens its page. At most 25 related items are drawn; "N more in Relations" beneath the graph counts the rest. It follows the light or dark theme. An item without relations has no graph.
@@ -73,7 +73,7 @@ Tickets are archived, not deleted. **Archive** in the edit panel moves the ticke
 
 ## Settings
 
-- **Settings** in the top bar, after **Search**, opens `#/settings`. It has two parts: the selected system's Backlog.md settings, saved to its `backlog/config.yml` and milestone files, and the repository's settings, saved to `devkit.toml`.
+- **Settings** in the rail opens `#/settings`. It has two parts: the selected system's Backlog.md settings, saved to its `backlog/config.yml` and milestone files, and the repository's settings, saved to `devkit.toml`.
 - With several systems, a **System** dropdown heads the first part; it opens on the first system the filter selects.
 - **Statuses**: one row per status in board order, each a text field with **Move up**, **Move down**, **Remove** and a **Default** choice; **Add status** below.
 - **Labels**: one text field per label with **Remove**; **Add label**.

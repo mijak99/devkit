@@ -7,26 +7,40 @@
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <header class="bar">
-    <h1>devkit</h1>
-    <nav><a href="#/board" id="nav-board">Board</a><a href="#/planning" id="nav-planning">Planning</a><a href="#/search" id="nav-search">Search</a><a href="#/settings" id="nav-settings">Settings</a></nav>
-    <input type="search" id="q" placeholder="Search tickets, requirements, ADRs, design" aria-label="Search">
-    <details id="systems" class="systems" hidden><summary id="systems-label">Systems</summary><div id="systems-list" class="menu"></div></details>
-    <button id="new" type="button">New ticket</button>
-    <span id="message" role="status" aria-live="polite"></span>
-  </header>
-  <div id="filters" class="filters" aria-label="Filters">
-    <span id="ticket-filters"></span>
-    <button id="clear" type="button" hidden>Clear filters</button>
-    <label class="search-only">Kind <select id="kind">
-      <option value="">Any</option><option value="ticket">Tickets</option><option value="requirement">Requirements</option>
-      <option value="adr">ADRs</option><option value="design">Design docs</option>
-    </select></label>
-    <label class="board-only" title="Also show tickets that `backlog cleanup` moved to backlog/completed. Done tickets that are still in backlog/tasks are always in the Done column."><input type="checkbox" id="show-completed"> Show completed</label>
-    <label class="board-only" title="Also show tickets in backlog/archive/tasks."><input type="checkbox" id="show-archived"> Show archived</label>
+  <nav class="rail" aria-label="Main">
+    <h1 class="brand">devkit</h1>
+    <a href="#/board" id="nav-board"><span class="ico" aria-hidden="true">▦</span><span class="lbl">Board</span></a>
+    <a href="#/planning" id="nav-planning"><span class="ico" aria-hidden="true">◧</span><span class="lbl">Planning</span></a>
+    <a href="#/release" id="nav-release"><span class="ico" aria-hidden="true">⚑</span><span class="lbl">Releases</span></a>
+    <a href="#/search" id="nav-search"><span class="ico" aria-hidden="true">⌕</span><span class="lbl">Search</span></a>
+    <a href="#/settings" id="nav-settings"><span class="ico" aria-hidden="true">⚙</span><span class="lbl">Settings</span></a>
+    <details id="systems" class="systems" hidden><summary id="systems-label" title="Systems">Systems</summary><div id="systems-list" class="menu"></div></details>
+    <button id="collapse" type="button" class="plain" aria-label="Collapse the sidebar" title="Collapse the sidebar">«</button>
+  </nav>
+  <div class="main">
+    <header class="top">
+      <h2 id="view-title">Board</h2>
+      <div id="filters" class="chips" aria-label="Filters">
+        <span id="ticket-filters"></span>
+        <button id="clear" type="button" class="plain" hidden>Clear filters</button>
+        <details class="view-menu board-only"><summary>View</summary><div class="menu">
+          <label title="Also show tickets that `backlog cleanup` moved to backlog/completed. Done tickets that are still in backlog/tasks are always in the Done column."><input type="checkbox" id="show-completed"> Show completed</label>
+          <label title="Also show tickets in backlog/archive/tasks."><input type="checkbox" id="show-archived"> Show archived</label>
+        </div></details>
+      </div>
+      <button id="open-palette" type="button" class="search-btn" aria-label="Search">Search <kbd>Ctrl K</kbd></button>
+      <button id="new" type="button" class="primary">New ticket</button>
+    </header>
+    <div class="work">
+      <main id="view"></main>
+      <aside id="panel" class="reader" aria-label="Ticket" hidden></aside>
+    </div>
   </div>
-  <main id="view"></main>
-  <aside id="panel" class="panel" aria-label="Ticket" hidden></aside>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="palette" aria-label="Search">
+    <input type="search" id="palette-q" placeholder="Search tickets, requirements, ADRs, design (kind:ticket …)" aria-label="Search" autocomplete="off">
+    <ul id="palette-results" class="results" role="listbox"></ul>
+  </dialog>
   <script src="/app.js"></script>
 </body>
 </html>

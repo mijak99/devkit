@@ -128,3 +128,17 @@ An item page with relations SHALL show them as a diagram generated from the same
 - GIVEN an item related to 30 items
 - WHEN its page is shown
 - THEN 25 are drawn and "5 more in Relations" is shown beneath the graph
+
+### WEB-015: Command palette
+Status: approved
+A keyboard shortcut SHALL open a palette that searches tickets, requirements, ADRs and design documents of the selected systems as the search view does (WEB-006), narrowed by an optional kind, and opens the chosen item's page. With no text it SHALL list the items opened most recently in that browser.
+
+#### Scenario: Open a requirement
+- GIVEN the palette is open
+- WHEN `kind:requirement lock` is typed and the first result is chosen
+- THEN the page of the first requirement matching `lock` is shown
+
+#### Scenario: Nothing typed
+- GIVEN three items were opened before
+- WHEN the palette opens with no text
+- THEN those items are listed, newest first

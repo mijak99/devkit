@@ -174,7 +174,7 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         (tiny_http::Method::Get, ["api", "tickets", s, id]) => {
             let ws = open(ctx)?;
             let item = ticket(&ws, s, id)?;
-            json_ok(200, detail(item, &read(&ws, item)?))
+            json_ok(200, detail(&ws, item, &read(&ws, item)?))
         }
         (tiny_http::Method::Post, ["api", "tickets", s]) => json_ok(201, create(ctx, s, &body)?),
         (tiny_http::Method::Put, ["api", "tickets", s, id]) => {
@@ -858,8 +858,8 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
-/// Every field the edit panel shows, read from the file's `text`.
-fn detail(item: &Item, text: &str) -> Json {
+/// Every field of a ticket, read from the file's `text`, with its text sections rendered (WEB-010).
+fn detail(ws: &Workspace, item: &Item, text: &str) -> Json {
     let doc = TicketDoc::parse(text);
     let fm = doc.frontmatter();
     let s = |k: &str| fm.and_then(|f| f.get_str(k).ok().flatten());
@@ -877,6 +877,11 @@ fn detail(item: &Item, text: &str) -> Json {
             .map(|i| json!({"index": i.index, "checked": i.checked, "text": i.text}))
             .collect::<Vec<_>>()
     };
+    let r = |s: Section| body.section(s).map(|t| rendered(ws, item, &t));
+    let html = json!({
+        "description": r(Section::Description), "plan": r(Section::Plan),
+        "notes": r(Section::Notes), "final_summary": r(Section::FinalSummary),
+    });
     json!({
         "system": item.system, "id": item.id, "location": location(item.location),
         "path": item.path.to_string_lossy().replace('\\', "/"), "version": version(text),
@@ -887,6 +892,7 @@ fn detail(item: &Item, text: &str) -> Json {
         "notes": body.section(Section::Notes), "final_summary": body.section(Section::FinalSummary),
         "acceptance_criteria": items(Checklist::AcceptanceCriteria),
         "definition_of_done": items(Checklist::DefinitionOfDone),
+        "html": html,
     })
 }
 
@@ -903,7 +909,7 @@ fn create(ctx: &Ctx, system_name: &str, body: &str) -> Result<Json, (u16, String
         .map_err(|e| (409, e.to_string()))?;
     let ws = open(ctx)?;
     let item = ticket(&ws, system_name, &id)?;
-    Ok(detail(item, &text))
+    Ok(detail(&ws, item, &text))
 }
 
 #[derive(Deserialize)]
@@ -929,7 +935,7 @@ fn update(
     let stale = |current: &str| {
         (
             409,
-            json!({"error": "the ticket changed on disk after it was opened", "current": detail(item, current)}),
+            json!({"error": "the ticket changed on disk after it was opened", "current": detail(&ws, item, current)}),
         )
     };
     if version(&src) != u.version {
@@ -937,7 +943,7 @@ fn update(
     }
     let text = tickets::edit(&ws, sys, &src, &u.edit).map_err(|e| (400, e))?;
     match ws.write(&item.path, Some(&src), &text) {
-        Ok(()) => Ok((200, detail(item, &text))),
+        Ok(()) => Ok((200, detail(&ws, item, &text))),
         Err(devkit_core::Error::Changed(_)) => Ok(stale(&read(&ws, item)?)),
         Err(e) => Err((500, e.to_string())),
     }

@@ -1,11 +1,11 @@
 # Planning: UX
 Specs: WEB-011, WEB-012
 
-What a person sees and does in the web UI's planning view: milestones with their tickets and progress, and releases with what was planned against what shipped. The rest of the UI (top bar, filters, edit panel, settings) is in [web-ux.md](web-ux.md); the server side in [web.md](web.md).
+What a person sees and does in the web UI's planning view: milestones with their tickets and progress, and releases with what was planned against what shipped. The rest of the UI (rail, filters, ticket reader, settings) is in [web-ux.md](web-ux.md) and [web-workspace-ux.md](web-workspace-ux.md); the server side in [web.md](web.md).
 
 ## Getting there
 
-**Planning** in the top bar, between **Board** and **Search**, opens `#/planning`. A release opens at `#/release/<system>/<version>`, with `?milestone=<id>` when the planned tickets come from a milestone not named after the version. Back, Forward, reload and bookmarks work as for the other views.
+**Planning** in the rail, after **Board**, opens `#/planning`. A release opens at `#/release/<system>/<version>`, with `?milestone=<id>` when the planned tickets come from a milestone not named after the version. Back, Forward, reload and bookmarks work as for the other views.
 
 ## Milestones
 
@@ -22,7 +22,7 @@ What a person sees and does in the web UI's planning view: milestones with their
 
 - Dragging a card to another column sets its milestone to that column's milestone ID, or clears it on **No milestone**. Nothing else in the file changes but its updated date, as with `task edit`. Dropping a card in its own column does nothing: order within a milestone is not stored.
 - A card dropped on a column of an unknown milestone value takes that value as written.
-- Keyboard and touch: clicking a card or pressing Enter opens the edit panel, whose **Milestone** field does the same.
+- Keyboard and touch: clicking a card or pressing Enter opens the ticket reader, whose **Milestone** field does the same.
 - A move is saved at once. If it is refused (the file changed, or a write failed) the card returns to where it was and the message is shown.
 
 ## Releases

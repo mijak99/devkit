@@ -887,7 +887,12 @@ fn settings_sections_in_order() {
         "const SECTIONS = [\"Statuses\", \"Labels\", \"Milestones\", \"Systems\", \"Relation types\"];"
     ));
     let (_, html) = call(port, "GET", "/", None, &[]);
-    assert!(html.contains("<a href=\"#/search\" id=\"nav-search\">Search</a><a href=\"#/settings\" id=\"nav-settings\">Settings</a>"));
+    let at = |id: &str| {
+        html.find(&format!("id=\"nav-{id}\""))
+            .unwrap_or_else(|| panic!("nav-{id}"))
+    };
+    let ids = ["search", "settings"];
+    assert!(ids.windows(2).all(|w| at(w[0]) < at(w[1])));
 }
 
 /// `ticket` assigned to `milestone`.
@@ -1095,5 +1100,41 @@ fn planning_order_in_the_page() {
     // A milestone's link reads as a view, not as an action that releases.
     assert!(js.contains("}, \"Release view\")]"));
     let (_, html) = call(port, "GET", "/", None, &[]);
-    assert!(html.contains("id=\"nav-board\">Board</a><a href=\"#/planning\" id=\"nav-planning\">Planning</a><a href=\"#/search\""));
+    let at = |id: &str| {
+        html.find(&format!("id=\"nav-{id}\""))
+            .unwrap_or_else(|| panic!("nav-{id}"))
+    };
+    let ids = ["board", "planning", "release", "search", "settings"];
+    assert!(ids.windows(2).all(|w| at(w[0]) < at(w[1])));
+}
+
+// WEB-003, WEB-010: a ticket's text sections come with their Markdown rendered,
+// so the reader can show them and edit the text as written.
+#[test]
+fn ticket_sections_come_rendered() {
+    let r = repo();
+    write(
+        r.path(),
+        "backlog/tasks/task-5 - Five.md",
+        "---\nid: TASK-5\ntitle: T TASK-5\nstatus: To Do\nlabels: []\n---\n\n## Description\n\n<!-- SECTION:DESCRIPTION:BEGIN -->\nSee **TASK-2** <script>x</script>\n<!-- SECTION:DESCRIPTION:END -->\n",
+    );
+    let port = start(r.path());
+    let t = get(port, "/api/tickets/app/TASK-5");
+    let html = t["html"]["description"].as_str().unwrap();
+    assert!(html.contains("<strong>TASK-2</strong>") || html.contains("#/item/app/ticket/TASK-2"));
+    assert!(!html.contains("<script>"));
+    assert_eq!(t["description"], "See **TASK-2** <script>x</script>");
+    assert!(t["html"]["plan"].is_null());
+}
+
+// WEB-015: the page carries the palette, which narrows by `kind:` and lists recent items.
+#[test]
+fn palette_in_the_page() {
+    let r = repo();
+    let port = start(r.path());
+    let (_, html) = call(port, "GET", "/", None, &[]);
+    assert!(html.contains("<dialog id=\"palette\""));
+    let (_, js) = call(port, "GET", "/app.js", None, &[]);
+    assert!(js.contains(r"/^kind:(\w+)\s*/i"));
+    assert!(js.contains("devkit.recent"));
 }

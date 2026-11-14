@@ -25,7 +25,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `GET /api/search?q=&kind=&systems=&<filters>` | search results (see below), at most 200, and the total |
 | `GET /api/facets?systems=` | the values each ticket filter offers |
 | `GET /api/items/<system>/<kind>/<id>` | one item: its fields, its content, its content as HTML for a Markdown item, and its relations |
-| `GET /api/tickets/<system>/<id>` | one ticket: every editable field and its version |
+| `GET /api/tickets/<system>/<id>` | one ticket: every editable field, its version, and its text sections rendered as HTML (`html`, as ADR 0018 renders item pages) |
 | `POST /api/tickets/<system>` | create; returns the ticket |
 | `PUT /api/tickets/<system>/<id>` | edit; body is the changed fields and the version they were based on |
 | `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
