@@ -23,6 +23,8 @@ mod markdown;
 const INDEX: &str = include_str!("ui/index.html");
 const APP_JS: &str = include_str!("ui/app.js");
 const APP_CSS: &str = include_str!("ui/app.css");
+/// WEB-013: mermaid.js 11.17.2 from npm, loaded only by pages with a diagram (ADR 0019).
+const MERMAID_JS: &str = include_str!("ui/mermaid.min.js");
 
 /// A bound, not yet running server.
 pub struct Server {
@@ -153,6 +155,9 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         (tiny_http::Method::Get, []) => Ok((200, "text/html", INDEX.to_string())),
         (tiny_http::Method::Get, ["app.js"]) => Ok((200, "text/javascript", APP_JS.to_string())),
         (tiny_http::Method::Get, ["app.css"]) => Ok((200, "text/css", APP_CSS.to_string())),
+        (tiny_http::Method::Get, ["mermaid.js"]) => {
+            Ok((200, "text/javascript", MERMAID_JS.to_string()))
+        }
         (tiny_http::Method::Get, ["api", "board"]) => json_ok(200, board(ctx, query)?),
         (tiny_http::Method::Get, ["api", "planning"]) => json_ok(200, planning(ctx, query)?),
         (tiny_http::Method::Get, ["api", "release", s]) => {

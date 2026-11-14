@@ -696,6 +696,53 @@ fn item_content_is_rendered() {
     assert!(get(port, "/api/items/app/test/tests%2Fauth.rs")["html"].is_null());
 }
 
+// WEB-013: a mermaid block reaches the page as code for the page to draw,
+// with the renderer served from the binary and loaded by the page itself
+// (ADR 0019).
+#[test]
+fn mermaid_diagrams_are_drawn_by_the_page() {
+    let dir = linked();
+    write(
+        dir.path(),
+        "docs/design/more.md",
+        "# More
+
+```mermaid
+flowchart LR
+  a --> b
+```
+",
+    );
+    let port = start(dir.path());
+    let html = get(port, "/api/items/app/design/more")["html"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        html.contains(
+            "<pre><code class=\"language-mermaid\">flowchart LR
+  a --&gt; b
+</code></pre>"
+        ),
+        "{html}"
+    );
+    let (status, lib) = call(port, "GET", "/mermaid.js", None, &[]);
+    assert_eq!(status, 200);
+    assert!(lib.contains(
+        "globalThis[\"mermaid\"] = globalThis.__esbuild_esm_mermaid_nm[\"mermaid\"].default;"
+    ));
+    let (_, js) = call(port, "GET", "/app.js", None, &[]);
+    for want in [
+        "el(\"script\", { src: \"/mermaid.js\"",
+        "securityLevel: \"strict\"",
+        "el(\"source\", { media: \"(prefers-color-scheme: dark)\", srcset: dark })",
+        "el(\"img\", { src: light, alt: text })",
+        "el(\"p\", { class: \"diagram-error\" }",
+    ] {
+        assert!(js.contains(want), "{want}");
+    }
+}
+
 // WEB-009: settings are shown with versions; invalid and stale saves are
 // refused without writing.
 #[test]

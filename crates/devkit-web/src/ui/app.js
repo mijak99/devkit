@@ -418,6 +418,7 @@ function content(it) {
   if (it.html == null) return [el("h2", {}, "Content"), pre];
   const md = el("div", { class: "md" });
   md.innerHTML = it.html; // the server's rendering: none of the file's HTML, no script URLs
+  diagrams(md);
   const toggle = el("button", { type: "button", class: "toggle", onclick: () => show(md.hidden) });
   const show = (source) => {
     pre.hidden = !source;
@@ -427,6 +428,45 @@ function content(it) {
   };
   show(remember("source") === "1");
   return [el("h2", {}, "Content ", toggle), md, pre];
+}
+
+// WEB-013: mermaid blocks drawn as images, so a diagram can run no script and
+// fetch nothing; a light and a dark rendering follow the theme (ADR 0019).
+let mermaidQueue; // loads /mermaid.js once, then draws one page at a time (initialize is global)
+function diagrams(md) {
+  const blocks = [...md.querySelectorAll("pre > code.language-mermaid")];
+  if (!blocks.length) return;
+  mermaidQueue ||= new Promise((ok, fail) => document.head.append(el("script", { src: "/mermaid.js", onload: ok, onerror: fail })));
+  mermaidQueue = mermaidQueue.then(() => drawAll(blocks), () => say("cannot load the diagram renderer"));
+}
+
+async function drawAll(blocks) {
+  for (const code of blocks) {
+    const text = code.textContent;
+    try {
+      const light = await diagram(text, "default"), dark = await diagram(text, "dark");
+      code.parentElement.replaceWith(el("picture", { class: "diagram" },
+        el("source", { media: "(prefers-color-scheme: dark)", srcset: dark }),
+        el("img", { src: light, alt: text })));
+    } catch (e) {
+      code.parentElement.after(el("p", { class: "diagram-error" }, String((e && e.message) || e)));
+    }
+  }
+}
+
+let drawn = 0;
+async function diagram(text, theme) {
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme, htmlLabels: false, flowchart: { htmlLabels: false }, suppressErrorRendering: true });
+  const { svg } = await mermaid.render(`diagram-${++drawn}`, text);
+  // Mermaid sizes the SVG to its container; as an image it needs its own size.
+  const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+  const box = (root.getAttribute("viewBox") || "").split(/[\s,]+/);
+  if (box.length === 4) {
+    root.setAttribute("width", box[2]);
+    root.setAttribute("height", box[3]);
+    root.removeAttribute("style");
+  }
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(root));
 }
 
 // ---- edit panel ----

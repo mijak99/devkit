@@ -101,6 +101,8 @@ mark { background: var(--warn-bg); color: inherit; border-radius: 2px; }
 .content .md pre { margin: 8px 0; }
 .md code { font-size: 13px; background: var(--surface); border-radius: 4px; padding: 0 3px; }
 .md pre code { background: none; padding: 0; }
+.md .diagram img { display: block; max-width: 100%; height: auto; margin: 8px 0; }
+.md .diagram-error { color: var(--error); margin: -4px 0 8px; }
 .md table { display: block; overflow-x: auto; border-collapse: collapse; margin: 8px 0; }
 .md th, .md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .md li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.2em; }

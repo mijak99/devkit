@@ -95,3 +95,17 @@ A planning view SHALL show, for each selected system, one column per active mile
 ### WEB-012: Release view
 Status: approved
 A user SHALL be able to view a release of a system by version, and optionally milestone: its planned tickets, its shipped tickets with their requirements grouped as in the release notes (REL-004), the commits without a ticket, and the planned tickets not shipped and shipped tickets not planned (REL-005), with the same content as `release notes` and `release diff`. The system's existing release versions SHALL be offered for choosing one.
+
+### WEB-013: Diagrams
+Status: approved
+An item page SHALL draw a `mermaid` code block in rendered content as a diagram in the light or dark theme the page follows; the source view SHALL still show its text. The diagram SHALL be drawn by a renderer served from the binary, fetching nothing from outside the server, and SHALL NOT run script or load anything named in the diagram. A block that does not parse SHALL show its text and the parser's error.
+
+#### Scenario: Diagram in a design document
+- GIVEN a design document holding a ```` ```mermaid ```` block with `flowchart LR` and `a --> b`
+- WHEN its page is shown
+- THEN a diagram of `a` and `b` appears where the block was, and **Source** shows the block's text
+
+#### Scenario: Diagram that does not parse
+- GIVEN a ```` ```mermaid ```` block holding `flowchart LR` and `a -->`
+- WHEN its page is shown
+- THEN the block's text is shown with the error beneath it

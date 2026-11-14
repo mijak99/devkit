@@ -1,5 +1,5 @@
 # Web server
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012, WEB-013
 
 How `devkit serve` serves the board, planning, releases, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md) and [planning-ux.md](planning-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
@@ -90,6 +90,14 @@ A Markdown item's content (a `.md` file's item; not a test or commit) also comes
 - In text outside code, links and images, each word holding a digit is resolved with `Workspace::resolve` from the item's system, so `TASK-3`, `WEB-008`, `0015` and `worker:TASK-1` link as the CLI would resolve them. Only a single match links; the item's own ID does not.
 
 Every response also carries `Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none'`, so markup that got past the renderer still could not run script.
+
+### Diagrams
+
+A ```` ```mermaid ```` block reaches the page as `pulldown-cmark` renders any fenced block, `<pre><code class="language-mermaid">`. The page draws it in the browser with mermaid.js 11.17.2, vendored as `src/ui/mermaid.min.js` and served from `/mermaid.js` ([ADR 0019](../adr/0019-mermaid-diagrams-in-the-browser.md)) (WEB-013):
+
+- `app.js` adds the script to the page the first time a page holds a diagram; other pages never load it.
+- Each block is rendered twice, with mermaid's `default` and `dark` themes, `securityLevel: "strict"` and SVG text labels instead of HTML ones. The two SVGs become `data:` URLs in a `<picture>` whose dark source has `media="(prefers-color-scheme: dark)"`, replacing the `<pre>`. As an image, the SVG runs no script and fetches nothing, so the sanitizer is not the only guard. While measuring labels mermaid parses their text as HTML in the page; an event handler in it is stopped by the CSP and fetches nothing.
+- A block mermaid cannot parse keeps its `<pre>`, with the error message in a `<p class="diagram-error">` after it.
 
 ## Safety
 

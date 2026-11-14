@@ -1,1 +1,2 @@
 * text=auto eol=lf
+crates/devkit-web/src/ui/mermaid.min.js -diff linguist-vendored
