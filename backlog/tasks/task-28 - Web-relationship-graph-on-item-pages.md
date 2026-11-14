@@ -1,10 +1,10 @@
 ---
 id: TASK-28
 title: 'Web: relationship graph on item pages'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-14T17:31:00Z'
-updated_date: '2026-11-14T17:33:00Z'
+updated_date: '2026-11-14T19:01:00Z'
 labels:
   - feat
 dependencies:

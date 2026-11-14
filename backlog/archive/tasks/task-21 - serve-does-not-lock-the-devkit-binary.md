@@ -1,10 +1,10 @@
 ---
 id: TASK-21
 title: serve does not lock the devkit binary
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-13T07:36:00Z'
-updated_date: '2026-11-13T07:37:00Z'
+updated_date: '2026-11-13T20:36:00Z'
 labels:
   - fix
 milestone: m-1

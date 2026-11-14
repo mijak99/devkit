@@ -1,10 +1,10 @@
 ---
 id: TASK-13
 title: Web configuration UI
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-12 15:40'
-updated_date: '2026-11-13T19:21:00Z'
+updated_date: '2026-11-13T20:36:00Z'
 labels:
   - feat
 milestone: m-1

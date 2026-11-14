@@ -1,12 +1,13 @@
 ---
 id: TASK-23
 title: Web planning view for milestones and releases
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-13T19:25:00Z'
-updated_date: '2026-11-13T21:02:00Z'
+updated_date: '2026-11-13T21:12:00Z'
 labels:
   - feat
+milestone: m-1
 dependencies:
   - TASK-13
 ---

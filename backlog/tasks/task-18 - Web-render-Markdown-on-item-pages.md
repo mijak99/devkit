@@ -1,12 +1,13 @@
 ---
 id: TASK-18
 title: 'Web: render Markdown on item pages'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-13T07:19:00Z'
-updated_date: '2026-11-13T20:21:00Z'
+updated_date: '2026-11-13T20:54:00Z'
 labels:
   - feat
+milestone: m-1
 dependencies:
   - TASK-12
 ---
