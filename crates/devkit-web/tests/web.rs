@@ -745,7 +745,8 @@ flowchart LR
 
 // WEB-014: the relations as mermaid source: one node per related end, one
 // ticket status per ticket node, done ones marked, one
-// edge per relation named as the list names it, links only on found items,
+// arrow per relation in its direction, named by its type (incoming ones point at
+// the item from the left), links only on found items,
 // file text only as entity codes, at most 25 ends (ADR 0020).
 #[test]
 fn relationship_graph() {
@@ -796,7 +797,7 @@ fn relationship_graph() {
   click n3 href \"#/item/app/ticket/TASK-2\"
   n0 -->|\"changes\"| n1
   n0 -->|\"relates\"| n2
-  n0 -->|\"blocked by\"| n3
+  n3 -->|\"blocks\"| n0
   class n3 done
   classDef done stroke:#2e7d32,stroke-width:3px
 "

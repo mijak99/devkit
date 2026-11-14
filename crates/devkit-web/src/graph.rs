@@ -50,9 +50,16 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
         last.as_deref().is_some_and(|l| l.eq_ignore_ascii_case(st))
     };
     let mut ends: Vec<&End> = Vec::new();
-    let mut edges: Vec<(usize, &str)> = Vec::new();
+    // (end, name, incoming). An incoming edge points at the item, from the
+    // left, so it carries the type's own name: `TASK-1 blocks` this item.
+    let mut edges: Vec<(usize, &str, bool)> = Vec::new();
     let mut omitted = 0;
     for l in links {
+        let incoming = !std::ptr::eq(l.other, &l.relation.to);
+        let name = match ws.config.relation(&l.relation.name) {
+            Some((t, _)) if incoming => t.name.as_str(),
+            _ => l.name,
+        };
         let k = match ends.iter().position(|e| *e == l.other) {
             Some(k) => k,
             None if ends.len() < LIMIT => {
@@ -65,8 +72,8 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
                 continue;
             }
         };
-        if k < LIMIT && !edges.contains(&(k, l.name)) {
-            edges.push((k, l.name));
+        if k < LIMIT && !edges.contains(&(k, name, incoming)) {
+            edges.push((k, name, incoming));
         }
     }
     let mut s = format!("flowchart LR\n  n0[\"{}\"]\n", label(n));
@@ -87,8 +94,13 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
             End::Missing(r) => _ = writeln!(s, "  n{k}[\"{}\"]", text(&format!("{r} (not found)"))),
         }
     }
-    for (k, name) in edges {
-        let _ = writeln!(s, "  n0 -->|\"{}\"| n{}", text(name), k + 1);
+    for (k, name, incoming) in edges {
+        let (name, k) = (text(name), k + 1);
+        let _ = if incoming {
+            writeln!(s, "  n{k} -->|\"{name}\"| n0")
+        } else {
+            writeln!(s, "  n0 -->|\"{name}\"| n{k}")
+        };
     }
     if !done_nodes.is_empty() {
         let ids: Vec<String> = done_nodes.iter().map(|k| format!("n{k}")).collect();
