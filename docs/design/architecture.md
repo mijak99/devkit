@@ -35,7 +35,7 @@ One binary built from four crates, plus the agent plugin:
 - **Ticket files**: Backlog.md format ([ADR 0002](../adr/0002-backlog-md-file-compatibility.md)). Parsed into a model that keeps the original bytes and spans, so an edit rewrites only the span it touches and unknown content stays as it was.
 - **Requirements**: headings `### CAP-NNN: title` in `docs/specs/*.md`; the capability code comes from the file's frontmatter. One file holds many requirements.
 - **Relations**: from ticket frontmatter, document header lines, commit trailers and test files ([ADR 0005](../adr/0005-ticket-relation-storage.md)). Relation types and their reverse names are a default table extended by configuration.
-- **Systems**: declared in the root `devkit.toml`; a file belongs to the deepest declared path containing it ([ADR 0004](../adr/0004-uniform-explicit-systems.md)).
+- **Systems**: declared in the root `devkit.toml`, each with configurable item locations; an item belongs to the system whose location for its kind holds it, other files to the deepest declared path containing them ([ADR 0004](../adr/0004-uniform-explicit-systems.md), [ADR 0013](../adr/0013-ownership-by-configured-location.md)).
 - **Schema**: one integer in `devkit.toml`; migrations recognise old file shapes ([ADR 0007](../adr/0007-shape-detected-migrations.md)).
 
 ## Cross-cutting

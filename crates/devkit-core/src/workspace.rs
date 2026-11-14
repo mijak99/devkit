@@ -97,19 +97,16 @@ struct Decl {
     line: usize,
 }
 
-/// Backlog.md folders holding one kind of file, relative to a system.
+/// Backlog.md folders holding one kind of file, relative to the Backlog.md
+/// folder.
 const BACKLOG_DIRS: &[(&str, Kind, Location)] = &[
-    ("backlog/tasks", Kind::Ticket, Location::Active),
-    ("backlog/completed", Kind::Ticket, Location::Completed),
-    ("backlog/archive/tasks", Kind::Ticket, Location::Archived),
-    ("backlog/drafts", Kind::Draft, Location::Active),
-    ("backlog/archive/drafts", Kind::Draft, Location::Archived),
-    ("backlog/milestones", Kind::Milestone, Location::Active),
-    (
-        "backlog/archive/milestones",
-        Kind::Milestone,
-        Location::Archived,
-    ),
+    ("tasks", Kind::Ticket, Location::Active),
+    ("completed", Kind::Ticket, Location::Completed),
+    ("archive/tasks", Kind::Ticket, Location::Archived),
+    ("drafts", Kind::Draft, Location::Active),
+    ("archive/drafts", Kind::Draft, Location::Archived),
+    ("milestones", Kind::Milestone, Location::Active),
+    ("archive/milestones", Kind::Milestone, Location::Archived),
 ];
 
 impl Workspace {
@@ -147,36 +144,14 @@ impl Workspace {
     pub fn sources(root: &Path, config: &Config) -> Vec<SourceFile> {
         let mut out = Vec::new();
         for sys in &config.systems {
+            let l = &sys.locations;
             for (dir, kind, location) in BACKLOG_DIRS {
-                md_files(
-                    root,
-                    config,
-                    sys,
-                    dir,
-                    false,
-                    Source::Backlog(*kind, *location),
-                    &mut out,
-                );
+                let source = Source::Backlog(*kind, *location);
+                md_files(root, config, sys, &l.backlog.join(dir), source, &mut out);
             }
-            md_files(
-                root,
-                config,
-                sys,
-                "docs/specs",
-                false,
-                Source::Spec,
-                &mut out,
-            );
-            md_files(root, config, sys, "docs/adr", false, Source::Adr, &mut out);
-            md_files(
-                root,
-                config,
-                sys,
-                "docs/design",
-                true,
-                Source::Design,
-                &mut out,
-            );
+            md_files(root, config, sys, &l.specs, Source::Spec, &mut out);
+            md_files(root, config, sys, &l.adr, Source::Adr, &mut out);
+            md_files(root, config, sys, &l.design, Source::Design, &mut out);
         }
         for sys in &config.systems {
             let base = rel_join(&sys.path, "");
@@ -503,11 +478,11 @@ impl Workspace {
 
     /// Where new tickets of `sys` are written, relative to the root.
     pub fn tickets_dir(&self, sys: &SystemDecl) -> PathBuf {
-        rel_join(&sys.path, "backlog/tasks")
+        sys.locations.backlog.join("tasks")
     }
 
     pub fn backlog_config(&self, sys: &SystemDecl) -> crate::Result<BacklogConfig> {
-        BacklogConfig::read(&self.root.join(rel_join(&sys.path, "backlog/config.yml")))
+        BacklogConfig::read(&self.root.join(&sys.locations.backlog).join("config.yml"))
     }
 
     /// The highest `PREFIX-n` ticket number in `system`, completed and
@@ -944,9 +919,8 @@ impl FileRecord {
     }
 
     fn design(&mut self, config: &Config, sys: &SystemDecl, path: PathBuf, src: &str) {
-        let design_root = rel_join(&sys.path, "docs/design");
         let id = path
-            .strip_prefix(&design_root)
+            .strip_prefix(&sys.locations.design)
             .unwrap_or(&path)
             .with_extension("")
             .to_string_lossy()
@@ -1014,19 +988,58 @@ fn sibling(path: &Path, ext: &str) -> PathBuf {
     path.with_file_name(format!(".{name}.{ext}"))
 }
 
-/// The system owning `path`: the deepest declared path containing it.
+/// The system owning `path` (SYS-002): the one with the deepest configured
+/// item location containing it, otherwise the deepest declared path.
 fn owner<'a>(config: &'a Config, path: &Path) -> Option<&'a SystemDecl> {
     config
         .systems
         .iter()
-        .filter(|s| s.path == Path::new(".") || path.starts_with(&s.path))
-        .max_by_key(|s| {
-            if s.path == Path::new(".") {
-                0
-            } else {
-                s.path.components().count()
-            }
+        .filter_map(|s| {
+            s.locations
+                .all()
+                .iter()
+                .filter_map(|(_, l)| depth(l, path))
+                .max()
+                .map(|d| (d, s))
         })
+        .max_by_key(|(d, _)| *d)
+        .or_else(|| {
+            config
+                .systems
+                .iter()
+                .filter_map(|s| depth(&s.path, path).map(|d| (d, s)))
+                .max_by_key(|(d, _)| *d)
+        })
+        .map(|(_, s)| s)
+}
+
+/// The system whose location for `source`'s kind of item is the deepest
+/// one containing `path`.
+fn owner_by<'a>(config: &'a Config, path: &Path, source: Source) -> Option<&'a SystemDecl> {
+    config
+        .systems
+        .iter()
+        .filter_map(|s| {
+            let l = &s.locations;
+            let loc = match source {
+                Source::Backlog(..) => &l.backlog,
+                Source::Spec => &l.specs,
+                Source::Adr => &l.adr,
+                Source::Design | Source::Test => &l.design,
+            };
+            depth(loc, path).map(|d| (d, s))
+        })
+        .max_by_key(|(d, _)| *d)
+        .map(|(_, s)| s)
+}
+
+/// How many components `dir` has, if it contains `path`.
+fn depth(dir: &Path, path: &Path) -> Option<usize> {
+    if dir == Path::new(".") {
+        Some(0)
+    } else {
+        path.starts_with(dir).then(|| dir.components().count())
+    }
 }
 
 /// Modification time (ns since the epoch) and length from `meta`.
@@ -1041,17 +1054,18 @@ fn stamp(meta: Option<fs::Metadata>) -> (i64, u64) {
     })
 }
 
-/// `.md` files in `dir` of `sys`, sorted, owned by `sys`, excluding
-/// Backlog.md's `readme.md` files.
+/// `.md` files in `dir` (relative to the root) for `sys`, sorted, excluding
+/// Backlog.md's `readme.md` files. Only design folders are walked into. A
+/// file is kept if `sys` owns that kind of item there (SYS-002).
 fn md_files(
     root: &Path,
     config: &Config,
     sys: &SystemDecl,
-    dir: &str,
-    recursive: bool,
+    dir: &Path,
     source: Source,
     out: &mut Vec<SourceFile>,
 ) {
+    let recursive = source == Source::Design;
     fn walk(abs: &Path, rel: &Path, recursive: bool, out: &mut Vec<(PathBuf, i64, u64)>) {
         let Ok(entries) = fs::read_dir(abs) else {
             return;
@@ -1073,10 +1087,9 @@ fn md_files(
             }
         }
     }
-    let rel = rel_join(&sys.path, dir);
     let mut found = Vec::new();
-    walk(&root.join(&rel), &rel, recursive, &mut found);
-    found.retain(|(p, ..)| owner(config, p).is_some_and(|s| s.name == sys.name));
+    walk(&root.join(dir), dir, recursive, &mut found);
+    found.retain(|(p, ..)| owner_by(config, p, source).is_some_and(|s| s.name == sys.name));
     found.sort();
     out.extend(found.into_iter().map(|(path, modified, len)| SourceFile {
         path,

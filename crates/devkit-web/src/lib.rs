@@ -1085,7 +1085,7 @@ pub fn stamp(root: &Path) -> String {
         text.hash(&mut h);
         // Settings live outside the item files.
         for s in &config.systems {
-            let yml = root.join(&s.path).join("backlog/config.yml");
+            let yml = root.join(&s.locations.backlog).join("config.yml");
             std::fs::read_to_string(yml)
                 .unwrap_or_default()
                 .hash(&mut h);

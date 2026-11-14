@@ -39,11 +39,8 @@ pub struct System {
 }
 
 /// Where `sys` keeps its Backlog.md files, relative to the root.
-pub fn backlog_dir(ws: &Workspace, sys: &SystemDecl) -> PathBuf {
-    let tasks = ws.tickets_dir(sys);
-    tasks
-        .parent()
-        .map_or_else(|| PathBuf::from("backlog"), PathBuf::from)
+pub fn backlog_dir(_ws: &Workspace, sys: &SystemDecl) -> PathBuf {
+    sys.locations.backlog.clone()
 }
 
 /// Tickets whose values must stay configured: active and completed ones.

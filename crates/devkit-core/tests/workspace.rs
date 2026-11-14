@@ -311,3 +311,76 @@ fn this_repository_opens_cleanly() {
             .any(|i| i.kind == Kind::Adr && i.id == "0012")
     );
 }
+
+// STORE-007, SYS-002
+#[test]
+fn configured_locations_decide_discovery_and_ownership() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(
+        r,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"root\"\npath = \".\"\nbacklog = \"planning\"\n[[system]]\nname = \"worker\"\npath = \"worker\"\nbacklog = \"../planning/worker\"\nspecs = \"spec\"\nadr = \"../decisions/worker\"\ndesign = \"notes\"\n",
+    );
+    write(
+        r,
+        "planning/tasks/task-1 - Root.md",
+        &ticket("TASK-1", "Root"),
+    );
+    write(
+        r,
+        "planning/worker/tasks/task-1 - Worker.md",
+        &ticket("TASK-1", "Worker"),
+    );
+    write(
+        r,
+        "worker/spec/w.md",
+        &spec("WRK", "### WRK-001: A\nStatus: approved\n"),
+    );
+    write(
+        r,
+        "decisions/worker/0001-x.md",
+        "# 0001. X\nStatus: Accepted\n",
+    );
+    write(r, "worker/notes/sub/flow.md", "# Flow\n");
+    // Defaults of the root system.
+    write(
+        r,
+        "docs/specs/root.md",
+        &spec("ROOT", "### ROOT-001: B\nStatus: approved\n"),
+    );
+    write(r, "docs/design/top.md", "# Top\n");
+    // `worker`'s default locations are not read once configured.
+    write(
+        r,
+        "worker/backlog/tasks/task-9 - Lost.md",
+        &ticket("TASK-9", "Lost"),
+    );
+    write(
+        r,
+        "worker/docs/specs/lost.md",
+        &spec("LOST", "### LOST-001: C\nStatus: approved\n"),
+    );
+    let ws = Workspace::open(r).unwrap();
+    assert!(ws.problems.is_empty(), "{:?}", ws.problems);
+    assert_eq!(ids(&ws, "root", Kind::Ticket), ["TASK-1"]);
+    assert_eq!(ids(&ws, "worker", Kind::Ticket), ["TASK-1"]);
+    assert_eq!(ids(&ws, "root", Kind::Requirement), ["ROOT-001"]);
+    assert_eq!(ids(&ws, "worker", Kind::Requirement), ["WRK-001"]);
+    assert_eq!(ids(&ws, "worker", Kind::Adr), ["0001"]);
+    assert_eq!(ids(&ws, "worker", Kind::Design), ["sub/flow"]);
+    assert_eq!(ids(&ws, "root", Kind::Design), ["top"]);
+    // Nested backlog locations: the deepest wins, outside the system folder too.
+    let w = ws.system("worker").unwrap();
+    assert_eq!(
+        ws.system_of(Path::new("planning/worker/tasks/x.md"))
+            .map(|s| &s.name),
+        Some(&w.name)
+    );
+    assert_eq!(
+        ws.system_of(Path::new("decisions/worker/0002-y.md"))
+            .map(|s| &s.name),
+        Some(&w.name)
+    );
+    assert_eq!(ws.tickets_dir(w), PathBuf::from("planning/worker/tasks"));
+}

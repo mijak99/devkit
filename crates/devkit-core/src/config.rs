@@ -38,6 +38,30 @@ pub struct SystemDecl {
     pub tag: Option<String>,
     /// Test file patterns relative to `path`, `/`-separated.
     pub tests: Vec<String>,
+    /// Item locations relative to the repository root (STORE-007).
+    pub locations: Locations,
+}
+
+/// Where a system's items live, each relative to the repository root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Locations {
+    /// The Backlog.md folder.
+    pub backlog: PathBuf,
+    pub specs: PathBuf,
+    pub adr: PathBuf,
+    pub design: PathBuf,
+}
+
+impl Locations {
+    /// The keys as written in `devkit.toml`, with their values.
+    pub fn all(&self) -> [(&'static str, &Path); 4] {
+        [
+            ("backlog", &self.backlog),
+            ("specs", &self.specs),
+            ("adr", &self.adr),
+            ("design", &self.design),
+        ]
+    }
 }
 
 impl Config {
@@ -73,6 +97,10 @@ pub enum ConfigError {
     BadPath(String),
     #[error("devkit.toml: `tests` of system `{0}` must be relative and inside the repository")]
     BadTests(String),
+    #[error("devkit.toml: `{1}` of system `{0}` must be inside the repository")]
+    BadLocation(String, &'static str),
+    #[error("devkit.toml: systems `{0}` and `{1}` both keep their `{2}` in the same folder")]
+    SharedLocation(String, String, &'static str),
     #[error("devkit.toml: relation type `{0}`: {1}")]
     BadRelation(String, String),
 }
@@ -104,6 +132,10 @@ struct RawSystem {
     path: String,
     tag: Option<String>,
     tests: Option<Vec<String>>,
+    backlog: Option<String>,
+    specs: Option<String>,
+    adr: Option<String>,
+    design: Option<String>,
 }
 
 impl Config {
@@ -137,11 +169,30 @@ impl Config {
                 .map(|t| normalise(t).map(|p| p.to_string_lossy().replace('\\', "/")))
                 .collect::<Option<Vec<_>>>()
                 .ok_or_else(|| ConfigError::BadTests(s.name.clone()))?;
+            let at = |key: &'static str, value: Option<&str>, default: &str| {
+                let rel = value.unwrap_or(default);
+                within(&path, rel).ok_or_else(|| ConfigError::BadLocation(s.name.clone(), key))
+            };
+            let locations = Locations {
+                backlog: at("backlog", s.backlog.as_deref(), "backlog")?,
+                specs: at("specs", s.specs.as_deref(), "docs/specs")?,
+                adr: at("adr", s.adr.as_deref(), "docs/adr")?,
+                design: at("design", s.design.as_deref(), "docs/design")?,
+            };
+            for o in &systems {
+                for ((key, mine), (_, theirs)) in locations.all().into_iter().zip(o.locations.all())
+                {
+                    if mine == theirs {
+                        return Err(ConfigError::SharedLocation(o.name.clone(), s.name, key));
+                    }
+                }
+            }
             systems.push(SystemDecl {
                 name: s.name,
                 path,
                 tag: s.tag,
                 tests,
+                locations,
             });
         }
         Ok(Config {
@@ -219,6 +270,32 @@ pub(crate) fn normalise(p: &str) -> Option<PathBuf> {
     })
 }
 
+/// `rel` taken from `base` (both relative to the root), normalised; `None`
+/// if absolute or leaving the repository. `..` may climb out of `base`.
+fn within(base: &Path, rel: &str) -> Option<PathBuf> {
+    if Path::new(rel).has_root() {
+        return None;
+    }
+    let mut out = PathBuf::new();
+    for c in base.join(rel).components() {
+        match c {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some(if out.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        out
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,6 +311,73 @@ mod tests {
         assert_eq!(c.systems[1].path, PathBuf::from("worker"));
         assert_eq!(c.systems[1].tag.as_deref(), Some("worker/v{version}"));
         assert_eq!(c.systems[0].tests, ["tests"]);
+    }
+
+    // STORE-007, ADR 0013
+    #[test]
+    fn item_locations() {
+        let c = Config::parse(
+            "schema = 1
+[[system]]
+name = \"a\"
+path = \".\"
+[[system]]
+name = \"w\"
+path = \"worker\"
+backlog = \"../planning/worker\"
+specs = \"spec\"
+adr = \"./decisions/\"
+",
+        )
+        .unwrap();
+        let l = &c.systems[0].locations;
+        assert_eq!(
+            (&l.backlog, &l.specs, &l.adr, &l.design),
+            (
+                &PathBuf::from("backlog"),
+                &PathBuf::from("docs/specs"),
+                &PathBuf::from("docs/adr"),
+                &PathBuf::from("docs/design")
+            )
+        );
+        let l = &c.systems[1].locations;
+        assert_eq!(l.backlog, PathBuf::from("planning/worker"));
+        assert_eq!(l.specs, PathBuf::from("worker/spec"));
+        assert_eq!(l.adr, PathBuf::from("worker/decisions"));
+        assert_eq!(l.design, PathBuf::from("worker/docs/design"));
+        let one = |extra: &str| {
+            Config::parse(&format!(
+                "schema = 1
+[[system]]
+name = \"w\"
+path = \"worker\"
+{extra}"
+            ))
+        };
+        assert_eq!(
+            one("design = \"../../x\"
+"),
+            Err(ConfigError::BadLocation("w".into(), "design"))
+        );
+        assert_eq!(
+            one("adr = \"/x\"
+"),
+            Err(ConfigError::BadLocation("w".into(), "adr"))
+        );
+        let shared = "schema = 1
+[[system]]
+name = \"a\"
+path = \".\"
+specs = \"specs\"
+[[system]]
+name = \"b\"
+path = \"b\"
+specs = \"../specs\"
+";
+        assert_eq!(
+            Config::parse(shared),
+            Err(ConfigError::SharedLocation("a".into(), "b".into(), "specs"))
+        );
     }
 
     // LINK-001, LINK-002, LINK-005
