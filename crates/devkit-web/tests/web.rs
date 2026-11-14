@@ -1156,3 +1156,15 @@ fn theme_choice_in_the_page() {
     // Mermaid gives its own nodes the class `default`: the theme must not hide by that name.
     assert!(css.contains(".t-dark") && !css.contains(".graph .default"));
 }
+
+// WEB-016: the last column is folded unless the browser chose otherwise.
+#[test]
+fn done_column_folds_by_default() {
+    let r = repo();
+    let port = start(r.path());
+    let (_, js) = call(port, "GET", "/app.js", None, &[]);
+    assert!(js.contains("remember(\"devkit.doneOpen\") !== \"1\""));
+    assert!(js.contains("folded ? [] : tickets.map"));
+    let (_, css) = call(port, "GET", "/app.css", None, &[]);
+    assert!(css.contains(".column.folded"));
+}

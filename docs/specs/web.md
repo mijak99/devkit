@@ -142,3 +142,18 @@ A keyboard shortcut SHALL open a palette that searches tickets, requirements, AD
 - GIVEN three items were opened before
 - WHEN the palette opens with no text
 - THEN those items are listed, newest first
+
+### WEB-016: Folded Done column
+Status: approved
+The board SHALL show a board's last status column folded by default: its heading with the number of tickets in it and a toggle to unfold it, and no cards. Unfolding shows its cards and the toggle folds it again. The choice SHALL be kept per browser. A ticket dropped on a folded column SHALL change its status as for any column (WEB-002).
+
+#### Scenario: First visit
+- GIVEN a board whose Done column holds 12 tickets and no choice has been made
+- WHEN the board is shown
+- THEN the Done column shows "12" and an unfold toggle, and no cards
+
+#### Scenario: Unfolded
+- GIVEN the Done column is folded
+- WHEN its toggle is used and the board is shown again later
+- THEN its cards are shown and its toggle folds it
+

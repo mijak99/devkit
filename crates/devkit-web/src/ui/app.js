@@ -238,8 +238,14 @@ function column(board, status) {
 
 function columnEl(board, status) {
   const tickets = column(board, status);
-  const col = el("section", { class: "column", "data-status": status, "data-tone": tone(board.statuses, status) },
-    el("h2", {}, status, " ", el("span", { class: "count" }, tickets.length)), el("ul", { class: "cards" }, tickets.map((t) => card(t))));
+  // WEB-016: the last column is folded unless the browser chose to unfold it.
+  const foldable = status === board.statuses[board.statuses.length - 1];
+  const folded = foldable && remember("devkit.doneOpen") !== "1";
+  const toggle = foldable ? el("button", { class: "fold", type: "button", "aria-expanded": String(!folded),
+    onclick: () => { remember("devkit.doneOpen", folded ? "1" : "0"); refresh(); } }, folded ? "Unfold" : "Fold") : null;
+  const col = el("section", { class: `column${folded ? " folded" : ""}`, "data-status": status, "data-tone": tone(board.statuses, status) },
+    el("h2", {}, status, " ", el("span", { class: "count" }, tickets.length), toggle),
+    el("ul", { class: "cards" }, folded ? [] : tickets.map((t) => card(t))));
   col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("drop"); });
   col.addEventListener("dragleave", () => col.classList.remove("drop"));
   col.addEventListener("drop", (e) => drop(e, col, board.system, status));
