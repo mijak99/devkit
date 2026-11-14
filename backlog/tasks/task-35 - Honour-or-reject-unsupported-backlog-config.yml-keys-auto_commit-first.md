@@ -1,0 +1,34 @@
+---
+id: TASK-35
+title: Honour or reject unsupported backlog/config.yml keys (auto_commit first)
+status: To Do
+assignee: []
+created_date: '2026-11-14T20:56:00Z'
+updated_date: '2026-11-14T20:56:00Z'
+labels:
+  - feat
+milestone: m-1
+dependencies: []
+priority: medium
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+backlog/config.yml sets auto_commit: true, but devkit never reads it. BacklogConfig (crates/devkit-core/src/backlog.rs) parses only task_prefix, statuses, default_status, labels, definition_of_done, default_port and auto_open_browser. devkit task create/edit only write files and never commit; only devkit migrate commits, unconditionally. Ignored keys: auto_commit, bypass_git_hooks, remote_operations, check_active_branches, active_branch_days, date_format, max_column_width, project_name. auto_commit (and bypass_git_hooks with it) changes behaviour for Backlog.md users; the rest are Backlog.md features devkit lacks. Decide per key: implement, or document as unsupported and record the deviation in an ADR (CLAUDE.md: do not silently work around it).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 task create/edit/archive commit their change when auto_commit is true and leave the tree alone when false; bypass_git_hooks is honoured (--no-verify)
+- [ ] #2 Every other ignored key is implemented, or listed as unsupported in a doc or ADR
+- [ ] #3 A config key devkit does not support is reported, e.g. by devkit check, instead of silently ignored
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 cargo test passes
+- [ ] #2 cargo clippy -- -D warnings passes
+- [ ] #3 cargo fmt --check passes
+- [ ] #4 devkit check passes
+<!-- DOD:END -->
