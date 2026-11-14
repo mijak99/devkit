@@ -5,6 +5,7 @@
 use devkit_core::Workspace;
 use devkit_core::relations::{End, Link};
 use serde_json::{Value as Json, json};
+use std::collections::HashMap;
 use std::fmt::Write;
 
 /// Related ends drawn at most; the rest are counted.
@@ -18,6 +19,7 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
         return Json::Null;
     }
     let qualified = ws.config.systems.len() > 1;
+    let status = |i: usize| ws.items[i].ticket.as_ref()?.status.as_deref();
     let label = |i: usize| {
         let it = &ws.items[i];
         let id = if qualified && !it.system.is_empty() {
@@ -29,7 +31,23 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
         if it.title.chars().count() > TITLE {
             title.push('…');
         }
-        format!("{id}: {title}")
+        let mut s = text(&format!("{id}: {title}"));
+        if let Some(st) = status(i) {
+            s += "<br>"; // ours, not file text: the one markup a label holds
+            s += &text(&format!("[{st}]"));
+        }
+        s
+    };
+    // A ticket is done in its system's last configured status, as planning counts it.
+    let mut last: HashMap<&str, Option<String>> = HashMap::new();
+    let mut done = |i: usize| {
+        let it = &ws.items[i];
+        let Some(st) = status(i) else { return false };
+        let last = last.entry(&it.system).or_insert_with(|| {
+            let sys = ws.config.systems.iter().find(|s| s.name == it.system)?;
+            ws.backlog_config(sys).ok()?.statuses.last().cloned()
+        });
+        last.as_deref().is_some_and(|l| l.eq_ignore_ascii_case(st))
     };
     let mut ends: Vec<&End> = Vec::new();
     let mut edges: Vec<(usize, &str)> = Vec::new();
@@ -51,19 +69,31 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
             edges.push((k, l.name));
         }
     }
-    let mut s = format!("flowchart LR\n  n0[\"{}\"]\n", text(&label(n)));
+    let mut s = format!("flowchart LR\n  n0[\"{}\"]\n", label(n));
+    let mut done_nodes: Vec<usize> = Vec::new();
+    if done(n) {
+        done_nodes.push(0);
+    }
     for (k, e) in ends.iter().take(LIMIT).enumerate() {
         let k = k + 1;
         match e {
             End::Item(i) => {
-                let _ = writeln!(s, "  n{k}[\"{}\"]", text(&label(*i)));
+                let _ = writeln!(s, "  n{k}[\"{}\"]", label(*i));
                 let _ = writeln!(s, "  click n{k} href \"{}\"", crate::href(&ws.items[*i]));
+                if done(*i) {
+                    done_nodes.push(k);
+                }
             }
             End::Missing(r) => _ = writeln!(s, "  n{k}[\"{}\"]", text(&format!("{r} (not found)"))),
         }
     }
     for (k, name) in edges {
         let _ = writeln!(s, "  n0 -->|\"{}\"| n{}", text(name), k + 1);
+    }
+    if !done_nodes.is_empty() {
+        let ids: Vec<String> = done_nodes.iter().map(|k| format!("n{k}")).collect();
+        let _ = writeln!(s, "  class {} done", ids.join(","));
+        s += "  classDef done stroke:#2e7d32,stroke-width:3px\n";
     }
     json!({"source": s, "omitted": omitted})
 }

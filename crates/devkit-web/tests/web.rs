@@ -744,6 +744,7 @@ flowchart LR
 }
 
 // WEB-014: the relations as mermaid source: one node per related end, one
+// ticket status per ticket node, done ones marked, one
 // edge per relation named as the list names it, links only on found items,
 // file text only as entity codes, at most 25 ends (ADR 0020).
 #[test]
@@ -770,21 +771,34 @@ fn relationship_graph() {
             &format!("---\nid: TASK-{n}\ntitle: T{n}\nstatus: To Do\n---\n"),
         );
     }
+    // Done is the last status: TASK-1's blocker no longer blocks it.
+    write(
+        r,
+        "backlog/config.yml",
+        "statuses: [\"To Do\", \"In Progress\", \"Done\"]\n",
+    );
+    write(
+        r,
+        "backlog/tasks/task-2 - Sessions.md",
+        "---\nid: TASK-2\ntitle: Sessions\nstatus: Done\nrelations:\n  - relates TASK-3\n---\n",
+    );
     let port = start(r);
     let g = get(port, "/api/items/app/ticket/TASK-1")["graph"].clone();
     assert_eq!(g["omitted"], 0);
     assert_eq!(
         g["source"],
         "flowchart LR
-  n0[\"app#58;TASK#45;1#58; Lockout screen\"]
+  n0[\"app#58;TASK#45;1#58; Lockout screen<br>#91;To Do#93;\"]
   n1[\"app#58;AUTH#45;001#58; Lockout\"]
   click n1 href \"#/item/app/requirement/AUTH-001\"
   n2[\"NOPE#45;9 #40;not found#41;\"]
-  n3[\"app#58;TASK#45;2#58; Sessions\"]
+  n3[\"app#58;TASK#45;2#58; Sessions<br>#91;Done#93;\"]
   click n3 href \"#/item/app/ticket/TASK-2\"
   n0 -->|\"changes\"| n1
   n0 -->|\"relates\"| n2
   n0 -->|\"blocked by\"| n3
+  class n3 done
+  classDef done stroke:#2e7d32,stroke-width:3px
 "
     );
     // A hostile title adds no node, edge or markup.
@@ -792,9 +806,9 @@ fn relationship_graph() {
         .as_str()
         .unwrap()
         .to_string();
-    assert!(src.contains("  n1[\"app#58;TASK#45;4#58; x#34;#93; #45;#45;#62; evil#91;#34;#60;img src#61;x onerror#61;alert#40;1#8230;\"]\n"), "{src}");
+    assert!(src.contains("  n1[\"app#58;TASK#45;4#58; x#34;#93; #45;#45;#62; evil#91;#34;#60;img src#61;x onerror#61;alert#40;1#8230;<br>#91;To Do#93;\"]\n"), "{src}");
     assert_eq!(src.lines().filter(|l| l.contains("-->")).count(), 2);
-    assert!(!src.contains('<'));
+    assert!(!src.replace("<br>", "").contains('<'));
     let hub = get(port, "/api/items/app/ticket/TASK-5")["graph"].clone();
     assert_eq!(hub["omitted"], 5);
     let src = hub["source"].as_str().unwrap();

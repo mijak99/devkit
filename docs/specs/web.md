@@ -112,12 +112,17 @@ An item page SHALL draw a `mermaid` code block in rendered content as a diagram 
 
 ### WEB-014: Relationship graph
 Status: approved
-An item page with relations SHALL show them as a diagram generated from the same relations the Relations list shows: the item and each directly related item once, and one edge per relation, labelled with its name as the list shows it. The diagram SHALL follow the page's light or dark theme. Each related item's node SHALL lead to its page; the item's own node and a reference that names no item SHALL NOT link. At most 25 related items SHALL be drawn, the others counted beneath the diagram. An item without relations SHALL show no diagram. Titles and references from files SHALL appear in it only as text: they SHALL NOT change the diagram's nodes or edges, and SHALL NOT run script.
+An item page with relations SHALL show them as a diagram generated from the same relations the Relations list shows: the item and each directly related item once, and one edge per relation, labelled with its name as the list shows it. The diagram SHALL follow the page's light or dark theme. Each related item's node SHALL lead to its page; the item's own node and a reference that names no item SHALL NOT link. At most 25 related items SHALL be drawn, the others counted beneath the diagram. An item without relations SHALL show no diagram. A ticket's node SHALL show the ticket's status, and a ticket with its system's last configured status SHALL be marked as done. Titles, statuses and references from files SHALL appear in it only as text: they SHALL NOT change the diagram's nodes or edges, and SHALL NOT run script.
 
 #### Scenario: Ticket with a blocker
 - GIVEN `TASK-2` with `dependencies: [TASK-1]`
 - WHEN `TASK-2`'s page is shown
 - THEN its graph has a `blocked by` edge to `TASK-1`, whose node leads to `TASK-1`'s page
+
+#### Scenario: Blocker already done
+- GIVEN statuses `To Do`, `In Progress`, `Done`, and `TASK-2` blocked by `TASK-1` with status `Done`
+- WHEN `TASK-2`'s page is shown
+- THEN `TASK-1`'s node shows `Done` and is marked as done
 
 #### Scenario: Title that looks like diagram syntax
 - GIVEN a related ticket titled `x"] --> evil["<img src=x onerror=alert(1)>`
