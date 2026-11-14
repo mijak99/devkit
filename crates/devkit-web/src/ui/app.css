@@ -111,7 +111,9 @@ body[data-reader=full] #view { display: none; }
 .column[data-tone=done] h2::before { background: var(--s-done); }
 .column h2 .count { font-size: var(--t-xs); background: var(--bg); border-radius: 10px; padding: 0 7px; }
 .column h2 .fold { margin-left: auto; font-size: var(--t-xs); }
-.column.folded { flex-basis: 160px; }
+.column.folded { flex-basis: 200px; }
+.column .unfold { width: 100%; padding: var(--sp-3) var(--sp-2); border: 1px dashed var(--line); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font-size: var(--t-sm); }
+.column .unfold:hover { background: var(--bg); }
 .column > a { font-size: var(--t-sm); margin: 0 var(--sp-1) var(--sp-2); display: inline-block; }
 .cards { list-style: none; margin: 0; padding: 0; min-height: 40px; display: flex; flex-direction: column; gap: 6px; }
 .card { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: var(--radius); padding: 7px 9px; background: var(--bg); cursor: grab; }

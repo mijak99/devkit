@@ -27,7 +27,7 @@ A rail on the left holds **Board**, **Planning**, **Releases**, **Search** and *
 
 - With one system selected there is one board. With several, each system gets its own lane, a row of its columns headed by the system name, since each system has its own statuses and order. Cards move only within their own lane.
 - One column per configured status, in `config.yml` order, headed by the status and its ticket count. Tickets whose status is not configured get a trailing column of their own, so nothing disappears.
-- The last status column (Done) is folded by default: its heading, its ticket count and a **Unfold** toggle, no cards. **Fold** puts it back. The choice is kept per browser. A card can still be dropped on the folded column.
+- The last status column (Done) is folded by default: its heading, its ticket count, a **Unfold** toggle and, when it holds tickets, a dashed "N hidden tickets – show" button in place of the cards. **Fold** puts it back. The choice is kept per browser. A card can still be dropped on the folded column.
 - Cards show the ID, title, priority, labels, assignee and acceptance-criteria progress (`2/5`). Within a column, cards are ordered by `ordinal`, then priority, then ID, as Backlog.md orders them.
 - By default the board shows the active tickets (`backlog/tasks`). **Show completed** and **Show archived** add the tickets in `backlog/completed` and the archive to their status columns, dimmed and marked `completed` or `archived`; they open and edit like any other ticket. The choice is kept per browser. Done is a status, not a place: a Done ticket stays in the Done column until `backlog cleanup` moves it to `backlog/completed`; the toggles explain this, and say so when they find nothing.
 

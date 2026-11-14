@@ -1164,7 +1164,7 @@ fn done_column_folds_by_default() {
     let port = start(r.path());
     let (_, js) = call(port, "GET", "/app.js", None, &[]);
     assert!(js.contains("remember(\"devkit.doneOpen\") !== \"1\""));
-    assert!(js.contains("folded ? [] : tickets.map"));
+    assert!(js.contains("hidden ticket"));
     let (_, css) = call(port, "GET", "/app.css", None, &[]);
     assert!(css.contains(".column.folded"));
 }
