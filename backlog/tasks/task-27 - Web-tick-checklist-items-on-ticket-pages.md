@@ -1,0 +1,34 @@
+---
+id: TASK-27
+title: 'Web: tick checklist items on ticket pages'
+status: To Do
+assignee: []
+created_date: '2026-11-14T17:27:00Z'
+updated_date: '2026-11-14T17:27:00Z'
+labels:
+  - feat
+dependencies:
+  - TASK-26
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+A ticket's page shows its Acceptance Criteria and Definition of Done checklists as read-only boxes (WEB-010). Let the user tick and untick them there. A click writes through the core, like the task edit --check-ac/--uncheck-ac and --check-dod/--uncheck-dod flags (WEB-004), and only touches that one box. Depends on TASK-26 for the DoD operations in core.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 On a ticket's page, clicking an Acceptance Criteria or Definition of Done box ticks or unticks it
+- [ ] #2 The file gets the same content as task edit --check-ac/--uncheck-ac or --check-dod/--uncheck-dod would write for that index
+- [ ] #3 A click on a ticket changed on disk since the page loaded is refused without writing, and the page refreshes
+- [ ] #4 Checkboxes elsewhere in the text, and on non-ticket items, stay read-only
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 cargo test passes
+- [ ] #2 cargo clippy -- -D warnings passes
+- [ ] #3 cargo fmt --check passes
+- [ ] #4 devkit check passes
+<!-- DOD:END -->
