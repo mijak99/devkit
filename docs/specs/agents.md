@@ -31,7 +31,7 @@ Status: approved
 
 ### AGENT-005: Init writes a default config
 Status: approved
-`init` SHALL write a `devkit.toml` in the repository root when none exists, declaring the binary's schema, the `flow@1` profile and one system named after the folder with path `.`. An existing `devkit.toml` SHALL be left unchanged.
+`init` SHALL write a `devkit.toml` in the repository root when none exists, declaring the binary's schema, the `flow@1` profile and one system named after the folder with path `.` and tag pattern `v{version}`. An existing `devkit.toml` SHALL be left unchanged.
 
 #### Scenario: Existing Backlog.md project
 - GIVEN a folder with `backlog/` and no `devkit.toml`

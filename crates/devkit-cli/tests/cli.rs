@@ -901,7 +901,8 @@ fn init_writes_a_config_devkit_opens_and_keeps_an_existing_one() {
     assert!(
         toml.contains(
             "name = \"my-project\"
-path = \".\""
+path = \".\"
+tag = \"v{version}\""
         ),
         "{toml}"
     );

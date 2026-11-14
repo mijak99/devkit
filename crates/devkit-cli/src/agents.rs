@@ -86,6 +86,7 @@ profile = \"flow@1\"
 [[system]]
 name = \"{name}\"
 path = \".\"
+tag = \"v{{version}}\"
 ",
         devkit_core::migrate::SCHEMA
     )
