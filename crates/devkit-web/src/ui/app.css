@@ -10,14 +10,22 @@
   --radius: 6px; --rail: 188px; --rail-narrow: 52px;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px;
 }
+/* The theme follows the system unless data-theme on <html> says light or dark. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #14171d; --surface: #1d2129; --raised: #232833; --text: #e6e9ef; --muted: #9aa3b2;
     --line: #333a47; --accent: #7aa2ff; --accent-ink: #10131a; --warn-bg: #3a2e10; --warn: #f1c96b;
     --error: #ff8b80; --drop: #263457; --shadow: 0 4px 16px rgba(0,0,0,.5);
     --s-todo: #7c8596; --s-doing: #7aa2ff; --s-review: #f1c96b; --s-done: #5fd08a;
     --p-high: #ff7a6e; --p-medium: #f1c96b; --p-low: #8aa6e6;
   }
+}
+:root[data-theme="dark"] {
+    --bg: #14171d; --surface: #1d2129; --raised: #232833; --text: #e6e9ef; --muted: #9aa3b2;
+    --line: #333a47; --accent: #7aa2ff; --accent-ink: #10131a; --warn-bg: #3a2e10; --warn: #f1c96b;
+    --error: #ff8b80; --drop: #263457; --shadow: 0 4px 16px rgba(0,0,0,.5);
+    --s-todo: #7c8596; --s-doing: #7aa2ff; --s-review: #f1c96b; --s-done: #5fd08a;
+    --p-high: #ff7a6e; --p-medium: #f1c96b; --p-low: #8aa6e6;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
@@ -47,12 +55,14 @@ mark { background: var(--warn-bg); color: inherit; border-radius: 2px; }
 .rail a:hover { background: var(--bg); }
 .rail a.current { background: var(--drop); font-weight: 600; }
 .rail .ico { width: 18px; text-align: center; color: var(--muted); }
-.rail .systems { position: relative; margin-top: auto; }
+.rail #theme { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 6px var(--sp-2); text-align: left; color: var(--text); }
+body.collapsed .rail #theme { justify-content: center; padding: 6px 0; }
+.rail .systems { position: relative; margin-top: var(--sp-2); }
 .rail .systems summary { cursor: pointer; border: 1px solid var(--line); border-radius: var(--radius); padding: 4px var(--sp-2); list-style: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sm); }
 .rail .systems .menu { left: 100%; bottom: 0; margin-left: var(--sp-1); }
 .rail #collapse { align-self: flex-start; margin-top: var(--sp-2); }
 body.collapsed .rail { flex-basis: var(--rail-narrow); }
-body.collapsed .rail .lbl, body.collapsed .rail .brand, body.collapsed .rail .systems { display: none; }
+body.collapsed .rail #theme .lbl, body.collapsed .rail .lbl, body.collapsed .rail .brand, body.collapsed .rail .systems { display: none; }
 body.collapsed .rail a { justify-content: center; padding: 6px 0; }
 
 /* Header, chips, toast */
@@ -132,8 +142,11 @@ body[data-reader=full] #view { display: none; }
 @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
 .split h2 { font-size: var(--t-md); color: var(--muted); margin: 0 0 6px; }
 .graph svg { display: block; max-width: 100%; height: auto; }
-.graph .dark { display: none; }
-@media (prefers-color-scheme: dark) { .graph .default { display: none; } .graph .dark { display: block; } }
+/* A light and a dark rendering of a diagram; the theme shows one. */
+.t-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .t-light { display: none; } :root:not([data-theme="light"]) .t-dark { display: block; } }
+:root[data-theme="dark"] .t-light { display: none; }
+:root[data-theme="dark"] .t-dark { display: block; }
 .relations h3 { font-size: 13px; margin: 10px 0 4px; }
 .relations ul { list-style: none; margin: 0; padding: 0; }
 .relations li { padding: 2px 0; }
@@ -225,7 +238,7 @@ body[data-reader=full] #view { display: none; }
 @media (max-width: 760px) {
   body { flex-direction: column-reverse; }
   .rail { flex: none; flex-direction: row; justify-content: space-around; border-right: 0; border-top: 1px solid var(--line); padding: var(--sp-1); }
-  .rail .brand, .rail .systems, .rail #collapse { display: none; }
+  .rail .brand, .rail .systems, .rail #collapse, .rail #theme { display: none; }
   .rail a { flex-direction: column; gap: 0; font-size: var(--t-xs); padding: var(--sp-1) 6px; }
   .reader { position: fixed; inset: 0 0 52px 0; z-index: 4; flex: none; border-left: 0; }
   .column { flex-basis: 240px; }

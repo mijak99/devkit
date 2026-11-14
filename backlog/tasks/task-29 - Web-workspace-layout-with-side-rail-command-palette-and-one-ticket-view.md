@@ -4,7 +4,7 @@ title: 'Web: workspace layout with side rail, command palette and one ticket vie
 status: Review
 assignee: []
 created_date: '2026-11-14T19:13:00Z'
-updated_date: '2026-11-14T19:33:00Z'
+updated_date: '2026-11-14T19:52:00Z'
 labels:
   - feat
 milestone: m-1
@@ -26,6 +26,7 @@ Rework the web UI chrome and ticket flow (direction B of the UX review). Replace
 - [x] #5 Ticket fields edit inline with the existing save, conflict and dirty-state behaviour kept (WEB-005); no confirm() dialogs for discard
 - [x] #6 Live refresh keeps scroll position and focus
 - [x] #7 web-ux.md, planning-ux.md and the web specs describe the end state, and the cargo fmt, clippy and test checks pass
+- [x] #8 A Theme button cycles System, Light and Dark, kept per browser and applied before paint; diagrams and the relation graph follow it
 <!-- AC:END -->
 
 ## Definition of Done
@@ -46,6 +47,8 @@ Rework the web UI chrome and ticket flow (direction B of the UX review). Replace
 
 <!-- SECTION:NOTES:BEGIN -->
 Built as one change because the token layer, rail and reader share the stylesheet and script. Design: docs/design/web-workspace-ux.md. Deviations from that design: priority is read-only (task edit has no priority flag); the settings sub-navigation jumps to a section instead of showing one at a time; a stale field shows its conflict in a notice above the form. Settings keeps its own Save/Revert and its discard prompt. The ticket API now returns each text section rendered (html), so the reader renders Markdown on the server as ADR 0018 does; no new ADR. Verified in headless Chrome against a copy of this repo: per-field save of status, milestone, description and acceptance criteria; stale save with Keep mine; in-place update after an external edit; new ticket; Esc; full page; 420px width; scroll and focus kept across a live refresh. Not verified: light theme; the relation graph's nodes did not show in a dark-theme screenshot of a requirement page, and I did not check whether that predates this change.
+
+Theme toggle added to this ticket. Light, Dark and System checked in headless Chrome. Diagrams are now two images (t-light, t-dark) shown by the theme, not a picture element, so they follow the toggle. This also fixed TASK-31's invisible nodes: Mermaid gives flowchart nodes the class default, and the old .graph .default rule hid them all in dark mode.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

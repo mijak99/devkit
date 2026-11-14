@@ -735,8 +735,8 @@ flowchart LR
     for want in [
         "el(\"script\", { src: \"/mermaid.js\"",
         "securityLevel: \"strict\"",
-        "el(\"source\", { media: \"(prefers-color-scheme: dark)\", srcset: dark })",
-        "el(\"img\", { src: light, alt: text })",
+        "el(\"img\", { class: \"t-light\", src: light, alt: text })",
+        "el(\"img\", { class: \"t-dark\", src: dark, alt: text })",
         "el(\"p\", { class: \"diagram-error\" }",
     ] {
         assert!(js.contains(want), "{want}");
@@ -1137,4 +1137,18 @@ fn palette_in_the_page() {
     let (_, js) = call(port, "GET", "/app.js", None, &[]);
     assert!(js.contains(r"/^kind:(\w+)\s*/i"));
     assert!(js.contains("devkit.recent"));
+}
+
+// A theme choice (System, Light, Dark) is kept per browser and applied before the page paints;
+// the stylesheet follows the system unless the page says otherwise.
+#[test]
+fn theme_choice_in_the_page() {
+    let r = repo();
+    let port = start(r.path());
+    let (_, html) = call(port, "GET", "/", None, &[]);
+    assert!(html.contains("id=\"theme\""));
+    assert!(html.contains("localStorage.getItem(\"devkit.theme\")"));
+    let (_, css) = call(port, "GET", "/app.css", None, &[]);
+    assert!(css.contains(":root:not([data-theme=\"light\"])"));
+    assert!(css.contains(":root[data-theme=\"dark\"] {"));
 }

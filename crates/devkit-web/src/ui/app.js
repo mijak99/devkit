@@ -592,7 +592,7 @@ function relationGraph(g) {
   withMermaid(async () => {
     try {
       for (const theme of ["default", "dark"]) {
-        const d = el("div", { class: theme });
+        const d = el("div", { class: theme === "dark" ? "t-dark" : "t-light" });
         d.innerHTML = await svgOf(g.source, theme); // sanitized by mermaid's strict level
         box.append(d);
       }
@@ -608,9 +608,8 @@ async function drawAll(blocks) {
     const text = code.textContent;
     try {
       const light = await diagram(text, "default"), dark = await diagram(text, "dark");
-      code.parentElement.replaceWith(el("picture", { class: "diagram" },
-        el("source", { media: "(prefers-color-scheme: dark)", srcset: dark }),
-        el("img", { src: light, alt: text })));
+      code.parentElement.replaceWith(el("div", { class: "diagram" },
+        el("img", { class: "t-light", src: light, alt: text }), el("img", { class: "t-dark", src: dark, alt: text })));
     } catch (e) {
       code.parentElement.after(el("p", { class: "diagram-error" }, String((e && e.message) || e)));
     }
@@ -1135,6 +1134,20 @@ for (const [id, key] of [["show-completed", "devkit.completed"], ["show-archived
   $(id).checked = remember(key) === "1";
   $(id).addEventListener("change", () => { remember(key, $(id).checked ? "1" : "0"); refresh(); });
 }
+// Theme: System, Light or Dark, kept per browser (the page head applies it before painting).
+const THEMES = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
+function showTheme() {
+  const t = remember("devkit.theme") || "system";
+  document.documentElement.dataset.theme = t === "system" ? "" : t;
+  if (t === "system") document.documentElement.removeAttribute("data-theme");
+  $("theme").querySelector(".lbl").textContent = "Theme: " + THEMES.find(([k]) => k === t)[1];
+}
+$("theme").addEventListener("click", () => {
+  const t = remember("devkit.theme") || "system";
+  remember("devkit.theme", THEMES[(THEMES.findIndex(([k]) => k === t) + 1) % THEMES.length][0]);
+  showTheme();
+});
+showTheme();
 $("new").addEventListener("click", newTicket);
 $("clear").addEventListener("click", clearFilters);
 Q.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(searchNow, 200); });

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>devkit</title>
   <link rel="stylesheet" href="/app.css">
+  <script>try { const t = localStorage.getItem("devkit.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
   <nav class="rail" aria-label="Main">
@@ -14,6 +15,7 @@
     <a href="#/release" id="nav-release"><span class="ico" aria-hidden="true">⚑</span><span class="lbl">Releases</span></a>
     <a href="#/search" id="nav-search"><span class="ico" aria-hidden="true">⌕</span><span class="lbl">Search</span></a>
     <a href="#/settings" id="nav-settings"><span class="ico" aria-hidden="true">⚙</span><span class="lbl">Settings</span></a>
+    <button id="theme" type="button" class="plain" title="Change the theme"><span class="ico" aria-hidden="true">◐</span><span class="lbl">Theme: System</span></button>
     <details id="systems" class="systems" hidden><summary id="systems-label" title="Systems">Systems</summary><div id="systems-list" class="menu"></div></details>
     <button id="collapse" type="button" class="plain" aria-label="Collapse the sidebar" title="Collapse the sidebar">«</button>
   </nav>
