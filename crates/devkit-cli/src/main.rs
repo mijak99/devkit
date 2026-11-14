@@ -53,6 +53,12 @@ enum Cmd {
     /// Release notes, planned versus shipped, and composite releases.
     #[command(subcommand)]
     Release(release::ReleaseCmd),
+    /// Bring files and devkit.toml up to this devkit's schema, and commit.
+    Migrate {
+        /// Print the changes as a diff and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// The web board on 127.0.0.1; prints its address.
     Serve {
         /// Port to try first (default: default_port from backlog/config.yml);
@@ -288,6 +294,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Check(a) => return check(&ws, scope, &a),
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
+        Cmd::Migrate { dry_run } => return migrate(&ws, dry_run),
     };
     match t.cmd {
         None => {
@@ -310,6 +317,7 @@ fn run(cli: Cli) -> Result<(), String> {
 fn check(ws: &Workspace, scope: Option<&SystemDecl>, a: &CheckArgs) -> Result<(), String> {
     let opts = devkit_core::check::Options {
         since: a.since.clone(),
+        ..Default::default()
     };
     let mut findings = devkit_core::check::check(ws, &opts);
     if let Some(sys) = scope {
@@ -465,6 +473,26 @@ fn next(ws: &Workspace, sys: &SystemDecl, a: &NextArgs) -> Result<(), String> {
 }
 
 /// IDS-003, IDS-004
+/// MIGR-004: applies every migration of this binary, or prints the diff.
+fn migrate(ws: &Workspace, dry_run: bool) -> Result<(), String> {
+    use devkit_core::migrate;
+    let plan = migrate::plan(ws, migrate::MIGRATIONS)?;
+    if plan.changes.is_empty() {
+        println!("Nothing to migrate; schema {} is current", ws.config.schema);
+    } else if dry_run {
+        print!("{}", plan.diff());
+    } else {
+        let committed = migrate::apply(ws, &plan)?;
+        println!(
+            "Migrated {} file(s): {}{}",
+            plan.changes.len(),
+            plan.applied.join(", "),
+            if committed { "; committed" } else { "" }
+        );
+    }
+    Ok(())
+}
+
 fn renumber(ws: &Workspace, scope: Option<&SystemDecl>, a: &RenumberArgs) -> Result<(), String> {
     let item = find(ws, scope, &a.reference, None)?;
     let n = ws

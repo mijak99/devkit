@@ -35,10 +35,21 @@ pub struct Finding {
     pub message: String,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Options {
     /// Check the commits after this revision (CHECK-008).
     pub since: Option<String>,
+    /// The migrations whose old shapes are errors (CHECK-010).
+    pub migrations: &'static [crate::migrate::Migration],
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            since: None,
+            migrations: crate::migrate::MIGRATIONS,
+        }
+    }
 }
 
 /// Every finding in the workspace, sorted by path, line and rule.
@@ -66,6 +77,7 @@ pub fn check(ws: &Workspace, opts: &Options) -> Vec<Finding> {
     }
     handover(ws, &mut f);
     requirement_status(ws, &mut f);
+    outdated(ws, opts.migrations, &mut f);
     f.sort_by(|a, b| (&a.path, a.line, a.rule).cmp(&(&b.path, b.line, b.rule)));
     f
 }
@@ -507,6 +519,19 @@ fn requirement_status(ws: &Workspace, f: &mut Vec<Finding>) {
             _ => continue,
         };
         f.push(at("CHECK-011", Severity::Error, item, message));
+    }
+}
+
+/// CHECK-010: files in a shape some migration rewrites.
+fn outdated(ws: &Workspace, migrations: &[crate::migrate::Migration], f: &mut Vec<Finding>) {
+    for (path, id) in crate::migrate::outdated(ws, migrations) {
+        f.push(finding(
+            "CHECK-010",
+            Severity::Error,
+            &slash(&path),
+            0,
+            format!("in the shape before migration {id}; run `devkit migrate`"),
+        ));
     }
 }
 

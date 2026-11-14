@@ -1,5 +1,5 @@
 # Check
-Specs: CHECK-001, CHECK-002, CHECK-003, CHECK-004, CHECK-005, CHECK-006, CHECK-007, CHECK-008, CHECK-009, CHECK-011, GIT-002
+Specs: CHECK-001, CHECK-002, CHECK-003, CHECK-004, CHECK-005, CHECK-006, CHECK-007, CHECK-008, CHECK-009, CHECK-010, CHECK-011, GIT-002
 
 How `devkit check` turns flow's rules and the relation graph into findings.
 
@@ -18,6 +18,7 @@ How `devkit check` turns flow's rules and the relation graph into findings.
 | CHECK-007 | warning | approved requirements with no incoming `verifies` |
 | CHECK-008 | error | commits after `--since` |
 | CHECK-009 | error | tickets in `Review` or `Done`, archived ones excepted |
+| CHECK-010 | error | every item file against each migration's recogniser ([migrations.md](migrations.md)) |
 | CHECK-011 | error | requirements with another status or none |
 
 `devkit check` prints `path:line: severity rule: message` lines and a count, or the `check` kind of `docs/schema/v1.json` with `--json`, and exits 1 when any error was found. Scoped to a system (SYS-005), it keeps the findings in that system's files and about commits.

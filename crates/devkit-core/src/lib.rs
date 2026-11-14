@@ -8,6 +8,7 @@ pub mod config;
 pub mod frontmatter;
 pub mod git;
 pub mod item;
+pub mod migrate;
 pub mod relations;
 pub mod releases;
 pub mod renumber;
@@ -46,6 +47,8 @@ pub enum Error {
     Changed(std::path::PathBuf),
     #[error("{} already exists", .0.display())]
     Exists(std::path::PathBuf),
+    #[error("{}", crate::migrate::newer(*.0, crate::migrate::SCHEMA))]
+    NewerSchema(u32),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

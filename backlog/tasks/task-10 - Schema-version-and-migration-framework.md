@@ -1,9 +1,10 @@
 ---
 id: TASK-10
 title: Schema version and migration framework
-status: To Do
+status: Review
 assignee: []
 created_date: '2026-11-12 15:40'
+updated_date: '2026-11-14T17:47:00Z'
 labels:
   - feat
 milestone: m-1
@@ -20,10 +21,10 @@ Schema integer in devkit.toml, write refusal for newer repositories, ordered mig
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An older binary refuses writes on a newer-schema repository and still lists tickets (MIGR-002)
-- [ ] #2 Running the test migration twice changes nothing the second time (MIGR-003)
-- [ ] #3 migrate commits with a Migration: trailer; --dry-run prints the diff and writes nothing (MIGR-004)
-- [ ] #4 A file in the old shape merged into a current repository is flagged by check and fixed by migrate (MIGR-005, CHECK-010)
+- [x] #1 An older binary refuses writes on a newer-schema repository and still lists tickets (MIGR-002)
+- [x] #2 Running the test migration twice changes nothing the second time (MIGR-003)
+- [x] #3 migrate commits with a Migration: trailer; --dry-run prints the diff and writes nothing (MIGR-004)
+- [x] #4 A file in the old shape merged into a current repository is flagged by check and fixed by migrate (MIGR-005, CHECK-010)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -31,4 +32,12 @@ Schema integer in devkit.toml, write refusal for newer repositories, ordered mig
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat; spec written. Spec: MIGR-001..005, CHECK-010
 Risk: ambiguity low, impact low, reversibility easy, UI none
+
+Design: docs/design/migrations.md. A migration is one rewrite fn (recogniser and rewrite together; None = not the old shape). The binary ships no real migration yet (MIGRATIONS is empty, SCHEMA = 1); the test migration 0002-ticket-labels (tags: -> labels:) lives in crates/devkit-core/tests/migrate.rs and is passed in, since plan/apply/check take the migration list. Write refusal sits in Workspace::write/write_all, so CLI and web writes are all covered; migrate itself bypasses it after checking against its own list. Dry-run diff is one hunk per file (ponytail note in migrate.rs).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+devkit migrate [--dry-run] applies every migration to every item file, raises schema in devkit.toml (comments kept) and commits exactly the changed files with a Migration: trailer; --dry-run prints a unified diff. Writes are refused on repositories declaring a newer schema, while reads keep working. check reports files in an old shape as CHECK-010 naming the migration.
+<!-- SECTION:FINAL_SUMMARY:END -->

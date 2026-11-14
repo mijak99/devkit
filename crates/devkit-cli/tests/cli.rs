@@ -827,3 +827,23 @@ fn archive_and_unarchive() {
     assert_eq!(fs::read(ticket(d)).unwrap(), before);
     assert!(!d.join("backlog/archive/tasks/task-1 - First.md").exists());
 }
+
+// MIGR-002, MIGR-004
+#[test]
+fn newer_schema_reads_but_refuses_writes() {
+    let r = repo(&[("a", ".")]);
+    let d = r.path();
+    assert!(ok(d, &["migrate", "--dry-run"]).starts_with("Nothing to migrate"));
+    let toml = fs::read_to_string(d.join("devkit.toml")).unwrap();
+    fs::write(
+        d.join("devkit.toml"),
+        toml.replace("schema = 1", "schema = 99"),
+    )
+    .unwrap();
+    assert!(ok(d, &["task", "list", "--plain"]).contains("a one"));
+    let out = devkit(d, &["task", "create", "New"]);
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("declares schema 99"), "{err}");
+    assert!(!devkit(d, &["migrate"]).status.success());
+}

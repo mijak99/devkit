@@ -23,7 +23,7 @@ flowchart LR
 
 One binary built from four crates, plus the agent plugin:
 
-- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md); relation types and collection: [relations.md](relations.md); check rules: [check.md](check.md); ID allocation and renumbering: [ids.md](ids.md); commit references, history and the hook: [commits.md](commits.md); releases: [releases.md](releases.md).
+- **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md); relation types and collection: [relations.md](relations.md); check rules: [check.md](check.md); ID allocation and renumbering: [ids.md](ids.md); commit references, history and the hook: [commits.md](commits.md); releases: [releases.md](releases.md); schema and migrations: [migrations.md](migrations.md).
 - **index**: SQLite cache of per-file parse results, and text for search; trace and matrix queries over the relations. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)): [index.md](index.md).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core: [cli.md](cli.md).
 - **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).

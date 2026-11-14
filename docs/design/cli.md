@@ -17,6 +17,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `check [--since <rev>]` | findings for flow's rules; exit 1 on errors ([check.md](check.md)) |
 | `next task\|adr\|req <CODE>` | the next free ID in the current system ([ids.md](ids.md)) |
 | `renumber <ref> [--rewrite <file>]` | give an item the next ID and rewrite references to it |
+| `migrate [--dry-run]` | apply migrations and commit, or print their diff ([migrations.md](migrations.md)) |
 | `hook install`, `hook commit-msg <file>` | install and run the commit-msg hook ([commits.md](commits.md)) |
 | `release notes\|diff <system> <version>`, `release show <system> <name>` | release content, planned versus shipped, composite releases ([releases.md](releases.md)) |
 | `serve [--port <n>] [--no-open]` | the web board on 127.0.0.1, printing its address ([web.md](web.md)) |

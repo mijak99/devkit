@@ -508,6 +508,7 @@ impl Workspace {
     /// edit; if the file now differs, nothing is written. `None` creates the
     /// file and refuses to replace an existing one.
     pub fn write(&self, path: &Path, expected: Option<&str>, text: &str) -> crate::Result<()> {
+        self.writable()?;
         let abs = self.root.join(path);
         let io = |source| crate::Error::Io {
             path: path.to_path_buf(),
@@ -539,11 +540,21 @@ impl Workspace {
     /// asked, or every file is left as it was. Each change's `expected` is
     /// the content read before planning (`None`: the file must not exist).
     pub fn write_all(&self, changes: &[Change]) -> crate::Result<()> {
+        self.writable()?;
         self.write_all_failing_at(changes, None)
     }
 
-    /// `write_all`, failing just before change `fail_at` is swapped in; for
-    /// tests of the undo path.
+    /// Refuses writes to a repository of a newer schema than this binary
+    /// knows (MIGR-002); reading it still works.
+    pub fn writable(&self) -> crate::Result<()> {
+        if self.config.schema > crate::migrate::SCHEMA {
+            return Err(crate::Error::NewerSchema(self.config.schema));
+        }
+        Ok(())
+    }
+
+    /// `write_all` without the schema check, failing just before change
+    /// `fail_at` is swapped in; for migrations and tests of the undo path.
     #[doc(hidden)]
     pub fn write_all_failing_at(
         &self,

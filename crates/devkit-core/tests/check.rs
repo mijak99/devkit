@@ -295,6 +295,7 @@ fn commit_references() {
     let base = head(d);
     let since = Options {
         since: Some(base.clone()),
+        ..Options::default()
     };
     commit(d, "feat: trailer\n\nTask: TASK-1\nReq: AUTH-001");
     commit(d, "feat: subject [TASK-2] [AUTH-001]");
@@ -325,7 +326,8 @@ fn commit_references() {
             d,
             "CHECK-008",
             &Options {
-                since: Some("nope".into())
+                since: Some("nope".into()),
+                ..Options::default()
             }
         )[0]
         .contains("cannot list commits")
