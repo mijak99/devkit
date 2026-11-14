@@ -1,10 +1,10 @@
 ---
 id: TASK-31
 title: 'Web: relation graph nodes invisible in the dark theme'
-status: To Do
+status: Review
 assignee: []
 created_date: '2026-11-14T19:48:00Z'
-updated_date: '2026-11-14T19:52:00Z'
+updated_date: '2026-11-14T19:54:00Z'
 labels:
   - fix
 milestone: m-1
@@ -19,9 +19,9 @@ On a requirement's item page (e.g. #/item/devkit/requirement/WEB-015) in the dar
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Nodes and their text are visible in the dark theme on every item kind that has relations
-- [ ] #2 The light theme still shows them
-- [ ] #3 A test or documented check covers the cause
+- [x] #1 Nodes and their text are visible in the dark theme on every item kind that has relations
+- [x] #2 The light theme still shows them
+- [x] #3 A test or documented check covers the cause
 <!-- AC:END -->
 
 ## Definition of Done
@@ -36,4 +36,12 @@ On a requirement's item page (e.g. #/item/devkit/requirement/WEB-015) in the dar
 
 <!-- SECTION:NOTES:BEGIN -->
 Cause found while adding the theme toggle in TASK-29: Mermaid's flowchart nodes carry the class 'default', so '.graph .default { display: none }' under prefers-color-scheme: dark hid every node. TASK-29 renames the theme classes to t-light and t-dark, and nodes show in both themes. Still open here: node labels show raw entity codes such as WEB&#45;015&#58; (the server's escaping is shown literally); the ACs for visibility and the light theme can be checked once that is looked at.
+
+Fixed. Nodes: the theme classes were renamed to t-light and t-dark in TASK-29 (commit 38e8e6b). Labels: the page decodes the server's entity codes in the graph's text nodes (decodeEntities, set as text so nothing becomes markup). Checked in headless Chrome in dark and light. Tests: the CSS must not hide by the class name default, and the page must decode the labels.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Relation graph nodes were hidden in the dark theme because Mermaid's own 'default' node class matched the theme rule; the theme classes are renamed. Node labels showed raw entity codes; they are now decoded as text. Checks pass.
+<!-- SECTION:FINAL_SUMMARY:END -->

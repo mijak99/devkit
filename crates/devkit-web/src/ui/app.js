@@ -594,6 +594,7 @@ function relationGraph(g) {
       for (const theme of ["default", "dark"]) {
         const d = el("div", { class: theme === "dark" ? "t-dark" : "t-light" });
         d.innerHTML = await svgOf(g.source, theme); // sanitized by mermaid's strict level
+        decodeEntities(d);
         box.append(d);
       }
     } catch (e) {
@@ -601,6 +602,15 @@ function relationGraph(g) {
     }
   });
   return [box, g.omitted ? el("p", { class: "muted" }, `${g.omitted} more in Relations`) : null];
+}
+
+// The graph's labels reach the SVG as the entity codes the server wrote (#45;); show them as the
+// characters they stand for. Set as text, so nothing here can become markup.
+function decodeEntities(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    n.nodeValue = n.nodeValue.replace(/&#([0-9]+);/g, (m, c) => (Number(c) <= 0x10ffff ? String.fromCodePoint(Number(c)) : m));
+  }
 }
 
 async function drawAll(blocks) {

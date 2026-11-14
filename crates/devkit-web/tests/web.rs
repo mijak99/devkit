@@ -804,6 +804,8 @@ fn relationship_graph() {
     assert!(get(port, "/api/items/worker/ticket/TASK-1")["graph"].is_null());
     let (_, js) = call(port, "GET", "/app.js", None, &[]);
     assert!(js.contains("relationGraph(it.graph)"));
+    // The labels' entity codes are shown as characters, as text.
+    assert!(js.contains("decodeEntities(d);"));
 }
 
 // WEB-009: settings are shown with versions; invalid and stale saves are
@@ -1151,4 +1153,6 @@ fn theme_choice_in_the_page() {
     let (_, css) = call(port, "GET", "/app.css", None, &[]);
     assert!(css.contains(":root:not([data-theme=\"light\"])"));
     assert!(css.contains(":root[data-theme=\"dark\"] {"));
+    // Mermaid gives its own nodes the class `default`: the theme must not hide by that name.
+    assert!(css.contains(".t-dark") && !css.contains(".graph .default"));
 }
