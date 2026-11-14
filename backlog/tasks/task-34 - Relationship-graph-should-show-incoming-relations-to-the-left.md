@@ -1,10 +1,10 @@
 ---
 id: TASK-34
 title: Relationship graph should show incoming relations to the left
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T20:13:00Z'
-updated_date: '2026-11-14T20:17:00Z'
+updated_date: '2026-11-14T20:27:00Z'
 labels:
   - feat
 dependencies: []

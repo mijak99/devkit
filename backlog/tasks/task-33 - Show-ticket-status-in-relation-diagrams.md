@@ -1,10 +1,10 @@
 ---
 id: TASK-33
 title: Show ticket status in relation diagrams
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T20:05:00Z'
-updated_date: '2026-11-14T20:15:00Z'
+updated_date: '2026-11-14T20:27:00Z'
 labels:
   - feat
 dependencies: []

@@ -4,7 +4,7 @@ title: 'CLI: priority flag on task create and edit'
 status: Review
 assignee: []
 created_date: '2026-11-14T19:48:00Z'
-updated_date: '2026-11-14T20:29:00Z'
+updated_date: '2026-11-14T20:53:00Z'
 labels:
   - feat
 milestone: m-1
