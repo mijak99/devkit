@@ -37,3 +37,17 @@ Status: approved
 - GIVEN a folder with `backlog/` and no `devkit.toml`
 - WHEN `init` runs
 - THEN a `devkit.toml` exists that devkit opens, and a second `init` leaves it unchanged
+
+### AGENT-006: Init ignores the index folder
+Status: approved
+`init` SHALL add `.devkit/` to an existing `.gitignore` unless a line already ignores it, and SHALL NOT create a `.gitignore`. Other lines SHALL be left unchanged.
+
+#### Scenario: Existing .gitignore
+- GIVEN a `.gitignore` holding `/target`
+- WHEN `init` runs twice
+- THEN the file holds `/target` and exactly one `.devkit/` line
+
+#### Scenario: No .gitignore
+- GIVEN a folder without `.gitignore`
+- WHEN `init` runs
+- THEN no `.gitignore` exists

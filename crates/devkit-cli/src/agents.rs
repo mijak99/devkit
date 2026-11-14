@@ -92,6 +92,18 @@ tag = \"v{{version}}\"
     )
 }
 
+/// `text` with `.devkit/` added unless a line already ignores the folder.
+fn with_ignore(text: &str) -> String {
+    let covered = text
+        .lines()
+        .any(|l| matches!(l.trim(), ".devkit" | ".devkit/" | "/.devkit" | "/.devkit/"));
+    match (covered, text.is_empty() || text.ends_with('\n')) {
+        (true, _) => text.to_string(),
+        (false, true) => format!("{text}.devkit/\n"),
+        (false, false) => format!("{text}\n.devkit/\n"),
+    }
+}
+
 /// Writes a default `devkit.toml` when `root` has none, then the block into
 /// `AGENTS.md` and `CLAUDE.md`, creating them when missing; returns a line
 /// per file.
@@ -108,6 +120,15 @@ pub fn init(root: &Path) -> Result<String, String> {
 "
         .to_string()
     };
+    let ignore = root.join(".gitignore");
+    if let Ok(old) = std::fs::read_to_string(&ignore) {
+        let new = with_ignore(&old);
+        let what = if new == old { "unchanged" } else { "updated" };
+        if new != old {
+            std::fs::write(&ignore, &new).map_err(|e| format!(".gitignore: {e}"))?;
+        }
+        out += &format!(".gitignore: {what}\n");
+    }
     for name in ["AGENTS.md", "CLAUDE.md"] {
         let path = root.join(name);
         let old = match std::fs::read_to_string(&path) {
@@ -143,6 +164,17 @@ mod tests {
         let stale = once.replace("Run `devkit", "Old text. Run `devkit") + "Tail.\n";
         assert_eq!(with_block(&stale), once.clone() + "Tail.\n");
         assert_eq!(with_block("").matches(BEGIN).count(), 1);
+    }
+
+    // AGENT-006
+    #[test]
+    fn ignore_line_is_added_once() {
+        assert_eq!(with_ignore("/target\n"), "/target\n.devkit/\n");
+        assert_eq!(with_ignore("/target"), "/target\n.devkit/\n");
+        assert_eq!(with_ignore(""), ".devkit/\n");
+        for covered in [".devkit\n", "a\n/.devkit/\n", "  .devkit/  \n"] {
+            assert_eq!(with_ignore(covered), covered);
+        }
     }
 
     // AGENT-003

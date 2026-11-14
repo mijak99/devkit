@@ -921,6 +921,20 @@ tag = \"v{version}\""
     );
 }
 
+// AGENT-006
+#[test]
+fn init_adds_the_index_folder_to_an_existing_gitignore_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    ok(d, &["init"]);
+    assert!(!d.join(".gitignore").exists());
+    fs::write(d.join(".gitignore"), "/target\n").unwrap();
+    assert!(ok(d, &["init"]).contains(".gitignore: updated\n"));
+    assert!(ok(d, &["init"]).contains(".gitignore: unchanged\n"));
+    let text = fs::read_to_string(d.join(".gitignore")).unwrap();
+    assert_eq!(text, "/target\n.devkit/\n");
+}
+
 // AGENT-003, AGENT-004
 #[test]
 fn init_twice_keeps_rules_and_one_block() {
