@@ -1,0 +1,115 @@
+//! Agent guidance: the `instructions` command and `init`'s marked blocks
+//! (AGENT-003, AGENT-004). The guide is the plugin's skill, so both say
+//! the same thing.
+
+use std::path::Path;
+
+/// The `devkit:use` skill, frontmatter included.
+pub const SKILL: &str = include_str!("../../../plugin/skills/use/SKILL.md");
+
+const BEGIN: &str = "<!-- devkit:begin -->";
+const END: &str = "<!-- devkit:end -->";
+
+/// The guide without the skill's frontmatter, or the `## ` section whose
+/// heading is `topic`, ignoring case.
+pub fn instructions(topic: Option<&str>) -> Result<String, String> {
+    let body = SKILL
+        .strip_prefix("---\n")
+        .and_then(|s| s.split_once("\n---\n"))
+        .map_or(SKILL, |(_, b)| b)
+        .trim_start();
+    let Some(topic) = topic else {
+        return Ok(body.to_string());
+    };
+    let sections: Vec<&str> = body.split("\n## ").skip(1).collect();
+    sections
+        .iter()
+        .find(|s| {
+            s.lines()
+                .next()
+                .is_some_and(|h| h.trim().eq_ignore_ascii_case(topic))
+        })
+        .map(|s| format!("## {}", s.trim_end()) + "\n")
+        .ok_or_else(|| {
+            let names: Vec<&str> = sections.iter().filter_map(|s| s.lines().next()).collect();
+            format!(
+                "no topic `{topic}`; topics: {}",
+                names.join(", ").to_lowercase()
+            )
+        })
+}
+
+/// `text` with devkit's block replaced, or appended when it has none.
+pub fn with_block(text: &str) -> String {
+    let block = format!(
+        "{BEGIN}\n## devkit\n\nThis repository keeps tickets, specs and ADRs with devkit. Run `devkit instructions` for how to use it before running devkit or writing commit messages.\n{END}\n"
+    );
+    if let Some(start) = text.find(BEGIN)
+        && let Some(len) = text[start..].find(END)
+    {
+        let mut end = start + len + END.len();
+        if text[end..].starts_with('\n') {
+            end += 1;
+        }
+        return format!("{}{block}{}", &text[..start], &text[end..]);
+    }
+    let sep = match text {
+        "" => "",
+        t if t.ends_with("\n\n") => "",
+        t if t.ends_with('\n') => "\n",
+        _ => "\n\n",
+    };
+    format!("{text}{sep}{block}")
+}
+
+/// Writes the block into `AGENTS.md` and `CLAUDE.md` in `root`, creating
+/// them when missing; returns a line per file.
+pub fn init(root: &Path) -> Result<String, String> {
+    let mut out = String::new();
+    for name in ["AGENTS.md", "CLAUDE.md"] {
+        let path = root.join(name);
+        let old = match std::fs::read_to_string(&path) {
+            Ok(t) => Some(t),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(format!("{name}: {e}")),
+        };
+        let new = with_block(old.as_deref().unwrap_or(""));
+        let what = match &old {
+            None => "created",
+            Some(o) if *o == new => "unchanged",
+            Some(_) => "updated",
+        };
+        if old.as_deref() != Some(new.as_str()) {
+            std::fs::write(&path, &new).map_err(|e| format!("{name}: {e}"))?;
+        }
+        out += &format!("{name}: {what}\n");
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // AGENT-004
+    #[test]
+    fn block_is_added_once_and_replaced() {
+        let rules = "# Project\n\nRule one.\n";
+        let once = with_block(rules);
+        assert!(once.starts_with("# Project\n\nRule one.\n\n<!-- devkit:begin -->\n"));
+        assert_eq!(with_block(&once), once);
+        let stale = once.replace("Run `devkit", "Old text. Run `devkit") + "Tail.\n";
+        assert_eq!(with_block(&stale), once.clone() + "Tail.\n");
+        assert_eq!(with_block("").matches(BEGIN).count(), 1);
+    }
+
+    // AGENT-003
+    #[test]
+    fn instructions_come_from_the_skill() {
+        let all = instructions(None).unwrap();
+        assert!(all.starts_with("# devkit\n") && SKILL.ends_with(&all));
+        let c = instructions(Some("Commits")).unwrap();
+        assert!(c.starts_with("## Commits\n") && !c.contains("## Check"));
+        assert!(instructions(Some("nope")).unwrap_err().contains("commits"));
+    }
+}

@@ -11,6 +11,7 @@ use serde_json::{Value as Json, json};
 use std::path::Path;
 use std::process::ExitCode;
 
+mod agents;
 mod graph;
 mod release;
 
@@ -53,6 +54,13 @@ enum Cmd {
     /// Release notes, planned versus shipped, and composite releases.
     #[command(subcommand)]
     Release(release::ReleaseCmd),
+    /// How to use devkit, for agents: the whole guide or one topic.
+    Instructions {
+        /// A section such as `commands`, `references` or `commits`.
+        topic: Option<String>,
+    },
+    /// Point AGENTS.md and CLAUDE.md to `devkit instructions`.
+    Init,
     /// Bring files and devkit.toml up to this devkit's schema, and commit.
     Migrate {
         /// Print the changes as a diff and write nothing.
@@ -264,6 +272,19 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), String> {
     let cwd = std::env::current_dir().map_err(|e| format!("working directory: {e}"))?;
+    // These need no devkit.toml.
+    match &cli.cmd {
+        Cmd::Instructions { topic } => {
+            print!("{}", agents::instructions(topic.as_deref())?);
+            return Ok(());
+        }
+        Cmd::Init => {
+            let root = Workspace::find_root(&cwd).unwrap_or_else(|| cwd.clone());
+            print!("{}", agents::init(&root)?);
+            return Ok(());
+        }
+        _ => {}
+    }
     let root = Workspace::find_root(&cwd)
         .ok_or("no devkit.toml in this folder or any above it; run devkit inside a repository that has one")?;
     let mut ws = devkit_index::open(&root).map_err(|e| e.to_string())?;
@@ -295,6 +316,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
         Cmd::Migrate { dry_run } => return migrate(&ws, dry_run),
+        Cmd::Instructions { .. } | Cmd::Init => unreachable!("handled before opening"),
     };
     match t.cmd {
         None => {

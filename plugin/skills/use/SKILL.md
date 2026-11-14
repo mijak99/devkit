@@ -1,0 +1,65 @@
+---
+name: use
+description: How to call the devkit CLI in a repository with a devkit.toml - ticket commands, output formats, references between items, commit trailers and check. Use before running devkit, writing a commit message in such a repository, or reading devkit's output. Workflow rules (triage, spec, design, ADR, deliver) come from the flow plugin, not from here.
+---
+
+# devkit
+
+devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the repository and checks the references between them. A repository using it has a `devkit.toml` at its root. Run `devkit` anywhere inside it; this guide matches the binary that prints it (`devkit instructions`).
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `devkit task <id>` | show one ticket |
+| `devkit task list [-s <status>] [-l <label>] [-m <milestone>] [-a <who>]` | active tickets grouped by status |
+| `devkit task create <title> [flags]` | new ticket with the next ID |
+| `devkit task edit <id> [flags]` | change a ticket; nothing is written if any flag fails |
+| `devkit task archive <id>`, `task unarchive <id>` | move a ticket to or from the archive |
+| `devkit trace <ref> [--depth n]` | an item's incoming and outgoing relations |
+| `devkit matrix <from-kind> <to-kind>` | items of one kind against the items of another they reach |
+| `devkit check [--since <rev>]` | flow's rules and broken references; exit 1 on errors |
+| `devkit next task`, `next adr`, `next req <CODE>` | the next free ID |
+| `devkit renumber <ref>` | give an item the next ID and rewrite references to it |
+| `devkit release notes\|diff <system> <version>` | shipped tickets, and planned versus shipped |
+| `devkit migrate [--dry-run]` | bring files up to this devkit's schema, and commit |
+| `devkit hook install` | install the commit-msg hook that checks trailers |
+| `devkit serve` | the web board on 127.0.0.1 |
+| `devkit init` | add the devkit pointer to `AGENTS.md` and `CLAUDE.md` |
+| `devkit instructions [topic]` | this guide, or one section of it |
+
+`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`. Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags from Backlog.md's other commands.
+
+In a repository with several systems, a command acts on `--system <name>`, else the system containing the working directory. Reads with neither cover every system; writes fail and list the systems.
+
+## Output
+
+Plain text by default (`--plain` is accepted). `--json` prints an envelope `{"schema": 1, "kind": ..., ...}` holding a `task`, `tasks`, `trace` or `matrix`; prefer it when parsing. `trace` and `matrix` also take `--markdown`. Errors go to stderr with exit code 1; usage errors exit 2.
+
+## References
+
+An item is named by its ID: a ticket `TASK-12` (or just `12` in ticket commands), a requirement `AUTH-003`, an ADR `0007`. A design document or test file is named by its path. An ID resolves in the referring item's system; write `system:ID` for another system's item.
+
+Relations are written in the files:
+
+- ticket frontmatter: `dependencies` (blocked by), and `relations:` entries `<type> <ref>`, such as `relates TASK-4`;
+- `Key: value` lines directly under a spec requirement heading or a document's `# Title`: the key names the type (`Specs: AUTH-001, AUTH-002` means covers), values are comma-separated;
+- test files: any `CODE-123` they mention verifies that requirement.
+
+## Commits
+
+Put references in trailers at the end of the message:
+
+```
+feat(auth): lock accounts after failed logins
+
+Task: TASK-12
+Req: AUTH-003, AUTH-004
+ADR: 0009
+```
+
+`Task:` names the ticket, `Req:` the requirements covered, `ADR:` an ADR written or superseded. A `[TASK-12]` in the subject also counts. In a commit touching several systems, qualify IDs as `system:ID`. The commit-msg hook (`devkit hook install`) rejects references that name nothing; a `Migration:` trailer marks a migration commit.
+
+## Check
+
+`devkit check` prints `path:line: severity RULE: message` per finding and a count; exit 1 means errors. Fix errors before handing over; warnings are advisory. Rules cover dangling references, duplicate IDs, edited accepted ADRs, supersession, change wording in specs and design documents, requirements no test names, tickets in Review or Done without a final summary or with unchecked acceptance criteria, requirement statuses, and files in an outdated shape (run `devkit migrate`). `--since <rev>` also checks that each commit after `rev` names a ticket.

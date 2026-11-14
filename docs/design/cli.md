@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003
+Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -21,6 +21,8 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `hook install`, `hook commit-msg <file>` | install and run the commit-msg hook ([commits.md](commits.md)) |
 | `release notes\|diff <system> <version>`, `release show <system> <name>` | release content, planned versus shipped, composite releases ([releases.md](releases.md)) |
 | `serve [--port <n>] [--no-open]` | the web board on 127.0.0.1, printing its address ([web.md](web.md)) |
+| `instructions [topic]` | the agent usage guide, or one of its `##` sections |
+| `init` | write devkit's block into `AGENTS.md` and `CLAUDE.md` |
 
 `<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
 
@@ -40,8 +42,14 @@ Create allocates the highest ticket number in the system plus one, completed and
 
 `--append-notes` inserts after the last non-blank line of the notes, so the earlier text keeps every byte.
 
+## Agent guidance
+
+The `devkit` Claude Code plugin lives in `plugin/`: `.claude-plugin/plugin.json` and the skill `skills/use/SKILL.md` (`devkit:use`), which covers tool usage only; workflow stays in flow ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)). The binary embeds that file with `include_str!`, so `instructions` prints the skill's body (frontmatter dropped) and `instructions <topic>` the `## ` section of that name, ignoring case. The plugin's version equals the crate version; a CLI test fails when they differ. Install it with `claude --plugin-dir plugin`.
+
+`init` and `instructions` run without a `devkit.toml`. `init` works in the repository root (the folder of `devkit.toml`, else the working directory) and, in `AGENTS.md` and `CLAUDE.md`, writes the current block over the text from `<!-- devkit:begin -->` to `<!-- devkit:end -->`, or appends the block when there is none, creating a missing file. Text outside the markers is not touched, so running it again changes nothing.
+
 ## Where to look
 
-- `crates/devkit-cli/src/main.rs`, `graph.rs`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`write`, `next_ticket_id`)
+- `crates/devkit-cli/src/main.rs`, `graph.rs`, `agents.rs`; `plugin/`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`write`, `next_ticket_id`)
 - `crates/devkit-cli/tests/cli.rs`
 - `docs/schema/v1.json`

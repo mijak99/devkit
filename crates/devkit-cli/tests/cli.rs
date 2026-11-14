@@ -847,3 +847,48 @@ fn newer_schema_reads_but_refuses_writes() {
     assert!(err.contains("declares schema 99"), "{err}");
     assert!(!devkit(d, &["migrate"]).status.success());
 }
+
+// AGENT-001, AGENT-002: the plugin is `devkit` with skill `use`, versioned
+// with this binary, so a release with mismatched versions fails here.
+#[test]
+fn plugin_matches_the_binary() {
+    let plugin = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin");
+    let manifest: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(plugin.join(".claude-plugin/plugin.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(manifest["name"], "devkit");
+    assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
+    let skill = fs::read_to_string(plugin.join("skills/use/SKILL.md")).unwrap();
+    assert!(
+        skill.starts_with("---\nname: use\ndescription: "),
+        "{skill}"
+    );
+}
+
+// AGENT-003, AGENT-004
+#[test]
+fn init_twice_keeps_rules_and_one_block() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let rules = "# Rules\n\nAlways run the tests.\n";
+    fs::write(d.join("CLAUDE.md"), rules).unwrap();
+    assert_eq!(ok(d, &["init"]), "AGENTS.md: created\nCLAUDE.md: updated\n");
+    assert_eq!(
+        ok(d, &["init"]),
+        "AGENTS.md: unchanged\nCLAUDE.md: unchanged\n"
+    );
+    for name in ["AGENTS.md", "CLAUDE.md"] {
+        let text = fs::read_to_string(d.join(name)).unwrap();
+        assert_eq!(text.matches("<!-- devkit:begin -->").count(), 1, "{name}");
+        assert!(text.contains("`devkit instructions`"), "{name}");
+    }
+    assert!(
+        fs::read_to_string(d.join("CLAUDE.md"))
+            .unwrap()
+            .starts_with(rules)
+    );
+    let guide = ok(d, &["instructions"]);
+    assert!(guide.starts_with("# devkit\n") && guide.contains("\n## Commits\n"));
+    assert!(ok(d, &["instructions", "references"]).starts_with("## References\n"));
+}
