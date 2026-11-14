@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006
+Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -14,6 +14,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `task archive <id>`, `task unarchive <id>` | move the file to or from `backlog/archive/tasks`, content unchanged |
 | `trace <ref>` | an item's relations to `--depth` ([index.md](index.md)) |
 | `matrix <from> <to>` | items of one kind against the items of another they reach |
+| `search <words> [--kind <k>] [-s\|-l\|-m\|-a <v>] [--priority <p>] [--limit <n>]` | tickets, requirements, ADRs and design documents holding every word; `devkit_core::search` ([web.md](web.md#search)) |
 | `check [--since <rev>]` | findings for flow's rules; exit 1 on errors ([check.md](check.md)) |
 | `next task\|adr\|req <CODE>` | the next free ID in the current system ([ids.md](ids.md)) |
 | `renumber <ref> [--rewrite <file>]` | give an item the next ID and rewrite references to it |
@@ -25,6 +26,10 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `init` | write devkit's block into `AGENTS.md` and `CLAUDE.md` |
 
 `<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
+
+## Search
+
+`search` joins its arguments into one query and calls `devkit_core::search`, the function behind the web UI's search. Without `--kind` and filters it covers every searched kind; a filter limits it to tickets. `--status`, `--label`, `--milestone`, `--assignee` and `--priority` each take one value and match ignoring case, as in the web UI. A query with neither words nor filters finds nothing. Plain text prints `ID - title (kind)` per result, `system:ID` when more than one system is covered, the matching line indented beneath it, and `showing n of total` when `--limit` cut the list; `--json` is the `search` envelope in `docs/schema/v1.json`, with the same fields as the web API's results.
 
 ## Scope
 

@@ -287,6 +287,37 @@ fn json_output_validates_against_schema() {
     );
 }
 
+// CLI-009, CLI-003
+#[test]
+fn search_lists_matches_and_validates_json() {
+    let r = repo(&[("app", "."), ("worker", "worker")]);
+    let d = r.path();
+    assert_eq!(
+        ok(d, &["search", "earlier"]),
+        "TASK-1 - app one (ticket)\n    Earlier note\n"
+    );
+    assert_eq!(ok(d, &["search", "nothing", "matches"]), "");
+    assert_eq!(ok(d, &["search", "-s", "In Progress"]), "");
+    assert!(ok(d, &["search", "-s", "to do"]).starts_with("TASK-1 - app one (ticket)\n"));
+    assert!(ok(d, &["--system", "worker", "search", "one"]).starts_with("TASK-1 - worker one"));
+    assert_eq!(
+        ok(d, &["search", "one", "--limit", "0"]),
+        "showing 0 of 1\n"
+    );
+    let bad = devkit(d, &["search", "one", "--kind", "commit"]);
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("cannot search kind `commit`"));
+    let out: serde_json::Value =
+        serde_json::from_str(&ok(d, &["search", "one", "--json"])).unwrap();
+    let errors: Vec<_> = validator()
+        .iter_errors(&out)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(out["total"], 1);
+    assert_eq!(out["results"][0]["location"], "active");
+}
+
 // CLI-004
 #[test]
 fn failing_edit_changes_nothing() {

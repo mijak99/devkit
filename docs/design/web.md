@@ -73,7 +73,7 @@ Moving a card between columns is an ordinary ticket edit: the page reads the tic
 
 ## Search
 
-Search scans the items of the selected systems: tickets in every location, requirements, ADRs and design documents, or one kind when `kind` is given, and only tickets when a filter is set. An item matches when every word of `q`, lowercased, occurs in its ID and title or its text. Results sort by whether the title holds every word, then by kind in that order, then by ID number, ID and system; each carries the first line of its text holding a word, cut to 160 characters around it. An empty `q` with a filter lists the matching tickets without reading their files.
+`devkit_core::search` does the work for both this API and `devkit search` ([cli.md](cli.md#search)). Search scans the items of the selected systems: tickets in every location, requirements, ADRs and design documents, or one kind when `kind` is given, and only tickets when a filter is set. An item matches when every word of `q`, lowercased, occurs in its ID and title or its text. Results sort by whether the title holds every word, then by kind in that order, then by ID number, ID and system; each carries the first line of its text holding a word, cut to 160 characters around it. An empty `q` with a filter lists the matching tickets without reading their files.
 
 There is no text index: each query reads the files it searches, each once. That is fast enough at this repository's size; text can move into the index when it is not.
 

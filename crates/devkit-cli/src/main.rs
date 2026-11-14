@@ -14,6 +14,7 @@ use std::process::ExitCode;
 mod agents;
 mod graph;
 mod release;
+mod search;
 
 /// Version of the `--json` output; see docs/schema/v1.json.
 const SCHEMA: u32 = 1;
@@ -38,6 +39,8 @@ struct Cli {
 enum Cmd {
     /// View a ticket (`task 3`), or create, list and edit tickets.
     Task(Box<TaskArgs>),
+    /// Find tickets, requirements, ADRs and design documents by their text.
+    Search(search::SearchArgs),
     /// An item's incoming and outgoing relations, followed to --depth.
     Trace(graph::TraceArgs),
     /// Items of one kind against the items of another kind they reach.
@@ -311,6 +314,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Task(t) => *t,
         Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
+        Cmd::Search(a) => return search::run(&ws, scope, &a),
         Cmd::Hook(HookCmd::CommitMsg { file }) => return commit_msg(&ws, &file),
         Cmd::Hook(HookCmd::Install) => return install_hook(&ws),
         Cmd::Release(c) => return release::run(&ws, &c),

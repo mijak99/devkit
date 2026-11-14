@@ -3,8 +3,9 @@
 //! `core::tickets`, the code the CLI uses, and settings through
 //! `core::settings` (ADR 0017).
 
-use devkit_core::item::{Item, Kind, Location, ReqStatus, TicketFields};
+use devkit_core::item::{Item, Kind, Location, ReqStatus};
 use devkit_core::relations::{self, RelationType};
+use devkit_core::search::{self, Filter};
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
 use devkit_core::{
@@ -308,7 +309,7 @@ fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let cfg = ws.backlog_config(sys).map_err(|e| (500, e.to_string()))?;
     let flag = |k: &str| param(query, k).is_some_and(|v| v == "1" || v == "true");
     let (completed, archived) = (flag("completed"), flag("archived"));
-    let filter = Filter::from_query(query);
+    let filter = filter_from(query);
     let mut items: Vec<&Item> = ws
         .items_of(&sys.name)
         .filter(|i| i.kind == Kind::Ticket)
@@ -370,7 +371,7 @@ fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let done = cfg.statuses.last().cloned().unwrap_or_default();
     let flag = |k: &str| param(query, k).is_some_and(|v| v == "1" || v == "true");
     let (completed, archived) = (flag("completed"), flag("archived"));
-    let filter = Filter::from_query(query);
+    let filter = filter_from(query);
     let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
     let mut columns = vec![Column {
         key: String::new(),
@@ -511,57 +512,15 @@ fn release(
     }))
 }
 
-/// WEB-006: the ticket filters; a ticket matches when it matches every one
-/// set, ignoring case.
-#[derive(Default)]
-struct Filter {
-    status: Option<String>,
-    label: Option<String>,
-    milestone: Option<String>,
-    assignee: Option<String>,
-    priority: Option<String>,
-}
-
-impl Filter {
-    fn from_query(query: &str) -> Filter {
-        let p = |k| param(query, k).filter(|v| !v.trim().is_empty());
-        Filter {
-            status: p("status"),
-            label: p("label"),
-            milestone: p("milestone"),
-            assignee: p("assignee"),
-            priority: p("priority"),
-        }
-    }
-
-    fn is_set(&self) -> bool {
-        [
-            &self.status,
-            &self.label,
-            &self.milestone,
-            &self.assignee,
-            &self.priority,
-        ]
-        .iter()
-        .any(|f| f.is_some())
-    }
-
-    fn matches(&self, t: Option<&TicketFields>) -> bool {
-        let t = t.cloned().unwrap_or_default();
-        let same = |w: &String, h: &String| h.trim().eq_ignore_ascii_case(w.trim());
-        let one = |want: &Option<String>, have: &Option<String>| {
-            want.as_ref()
-                .is_none_or(|w| have.as_ref().is_some_and(|h| same(w, h)))
-        };
-        let any = |want: &Option<String>, have: &[String]| {
-            want.as_ref()
-                .is_none_or(|w| have.iter().any(|h| same(w, h)))
-        };
-        one(&self.status, &t.status)
-            && one(&self.milestone, &t.milestone)
-            && one(&self.priority, &t.priority)
-            && any(&self.label, &t.labels)
-            && any(&self.assignee, &t.assignee)
+/// WEB-006: the ticket filters named in a query string.
+fn filter_from(query: &str) -> Filter {
+    let p = |k| param(query, k).filter(|v| !v.trim().is_empty());
+    Filter {
+        status: p("status"),
+        label: p("label"),
+        milestone: p("milestone"),
+        assignee: p("assignee"),
+        priority: p("priority"),
     }
 }
 
@@ -582,135 +541,25 @@ fn selected(ws: &Workspace, query: &str) -> Result<Vec<String>, (u16, String)> {
     Ok(named)
 }
 
-/// The kinds search covers, in result order (WEB-006).
-const SEARCHED: [Kind; 4] = [Kind::Ticket, Kind::Requirement, Kind::Adr, Kind::Design];
-
-/// An item's text as written: a requirement's section, a commit's message,
-/// any other item's file. Files are read once per `cache`.
-fn content(
-    ws: &Workspace,
-    item: &Item,
-    cache: &mut HashMap<PathBuf, String>,
-) -> Result<String, String> {
-    if item.kind == Kind::Commit {
-        return devkit_core::git::git(&ws.root, &["show", "-s", "--format=%B", &item.id]);
-    }
-    if !cache.contains_key(&item.path) {
-        let text = std::fs::read_to_string(ws.root.join(&item.path))
-            .map_err(|e| format!("{}: {e}", item.path.display()))?;
-        cache.insert(item.path.clone(), text);
-    }
-    let text = &cache[&item.path];
-    Ok(if item.kind == Kind::Requirement {
-        section(text, item.line)
-    } else {
-        text.clone()
-    })
-}
-
-/// The heading on 1-based `line` and what follows it up to the next heading
-/// of the same or a higher level.
-// ponytail: ignores code fences; a `#` line inside one ends the section early.
-fn section(text: &str, line: usize) -> String {
-    let level = |l: &str| {
-        let n = l.chars().take_while(|c| *c == '#').count();
-        (n > 0 && l[n..].starts_with(' ')).then_some(n)
-    };
-    let mut lines = text.lines().skip(line.saturating_sub(1));
-    let Some(head) = lines.next() else {
-        return String::new();
-    };
-    let top = level(head).unwrap_or(1);
-    let mut out = vec![head];
-    out.extend(lines.take_while(|l| level(l).is_none_or(|n| n > top)));
-    out.join("\n").trim_end().to_string()
-}
-
-/// The line holding the first of `words` found in `text`, cut to 160
-/// characters around the match.
-fn snippet(text: &str, words: &[String]) -> String {
-    let Some((line, at)) = text.lines().find_map(|l| {
-        let low = l.to_lowercase();
-        words
-            .iter()
-            .find_map(|w| low.find(w.as_str()))
-            .map(|at| (l.trim(), low[..at].chars().count()))
-    }) else {
-        return String::new();
-    };
-    let chars: Vec<char> = line.chars().collect();
-    if chars.len() <= 160 {
-        return line.to_string();
-    }
-    let start = at.saturating_sub(60).min(chars.len() - 160);
-    let cut: String = chars[start..start + 160].iter().collect();
-    let more = |b: bool| if b { "…" } else { "" };
-    format!(
-        "{}{cut}{}",
-        more(start > 0),
-        more(start + 160 < chars.len())
-    )
-}
-
-/// WEB-006, WEB-007: every word of `q`, in any order and ignoring case, in
-/// an item's ID, title or text. Title matches first, then kind, then ID.
-// ponytail: reads every searched file per query; keep text in the index when repositories outgrow it.
+/// WEB-006, WEB-007: `devkit_core::search` over the selected systems.
 fn search(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
-    let systems = selected(&ws, query)?;
-    let filter = Filter::from_query(query);
-    let kinds: Vec<Kind> = match param(query, "kind").filter(|k| !k.is_empty()) {
-        _ if filter.is_set() => vec![Kind::Ticket],
-        Some(k) => vec![
-            Kind::from_name(&k)
-                .filter(|k| SEARCHED.contains(k))
-                .ok_or_else(|| (400, format!("cannot search kind `{k}`")))?,
-        ],
-        None => SEARCHED.to_vec(),
-    };
-    let words: Vec<String> = param(query, "q")
-        .unwrap_or_default()
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
-    if words.is_empty() && !filter.is_set() {
-        return Ok(json!({"total": 0, "results": []}));
-    }
-    let mut cache = HashMap::new();
-    let mut hits = Vec::new();
-    for item in &ws.items {
-        if !kinds.contains(&item.kind)
-            || !systems.contains(&item.system)
-            || (item.kind == Kind::Ticket && !filter.matches(item.ticket.as_ref()))
-        {
-            continue;
-        }
-        let title = format!("{} {}", item.id, item.title).to_lowercase();
-        // An unreadable file is searched by its ID and title only.
-        let text = if words.is_empty() {
-            String::new()
-        } else {
-            content(&ws, item, &mut cache).unwrap_or_default()
-        };
-        let low = text.to_lowercase();
-        if !words.iter().all(|w| title.contains(w) || low.contains(w)) {
-            continue;
-        }
-        let title_hit = !words.is_empty() && words.iter().all(|w| title.contains(w));
-        let rank = SEARCHED.iter().position(|k| *k == item.kind);
-        let (_, _, n, id) = order(item);
-        let key = (!title_hit, rank, n, id, item.system.clone());
-        hits.push((key, item, snippet(&text, &words)));
-    }
-    hits.sort_by(|a, b| a.0.cmp(&b.0));
+    let q = search::Query::new(
+        &param(query, "q").unwrap_or_default(),
+        param(query, "kind").filter(|k| !k.is_empty()).as_deref(),
+        selected(&ws, query)?,
+        filter_from(query),
+    )
+    .map_err(|e| (400, e))?;
+    let hits = search::search(&ws, &q);
     let results: Vec<Json> = hits
         .iter()
         .take(200)
-        .map(|(_, i, snip)| {
+        .map(|h| {
+            let i = h.item;
             json!({
                 "system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
-                "location": location(i.location), "snippet": snip,
+                "location": location(i.location), "snippet": h.snippet,
             })
         })
         .collect();
@@ -788,7 +637,7 @@ fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16
         })
         .ok_or_else(|| (404, format!("no {} {system_name}:{id}", kind.name())))?;
     let item = &ws.items[n];
-    let text = content(&ws, item, &mut HashMap::new()).map_err(|e| (500, e))?;
+    let text = search::content(&ws, item, &mut HashMap::new()).map_err(|e| (500, e))?;
     let html = (item.kind != Kind::Commit && item.path.extension().is_some_and(|e| e == "md"))
         .then(|| rendered(&ws, item, &text));
     let links = ws.links(n);

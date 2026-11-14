@@ -12,6 +12,7 @@ pub mod migrate;
 pub mod relations;
 pub mod releases;
 pub mod renumber;
+pub mod search;
 pub mod settings;
 pub mod ticket;
 pub mod tickets;

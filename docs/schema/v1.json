@@ -29,6 +29,33 @@
     },
     {
       "type": "object",
+      "description": "`search`: the items whose text holds every word, `total` before `--limit` cut the list.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "search" },
+        "total": { "$ref": "#/$defs/count" },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "system": { "type": "string" },
+              "kind": { "$ref": "#/$defs/kind" },
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "location": { "enum": ["active", "completed", "archived"] },
+              "snippet": { "type": "string", "description": "The first line holding a word; empty when only the ID or title matched." }
+            },
+            "required": ["system", "kind", "id", "title", "location", "snippet"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "total", "results"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
       "description": "`trace <ref>`: the item's relations followed to `depth`, depth-first.",
       "properties": {
         "schema": { "const": 1 },

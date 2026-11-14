@@ -36,6 +36,20 @@ Status: approved
 Status: approved
 Changing a ticket's status with `task edit -s` SHALL remove its ordinal, as moving it to another column on the board does (WEB-002). Setting the status it already has SHALL leave the ordinal.
 
+### CLI-009: Search
+Status: approved
+`search <words>` SHALL list the tickets, requirements, ADRs and design documents whose ID, title or text holds every word, ignoring case, with the first line holding a word. `--kind` SHALL narrow it to one kind; a status, label, milestone, assignee or priority filter SHALL narrow it to the tickets matching all filters given. It SHALL cover the system given by `--system` or containing the working directory, else every system, and `--limit` SHALL cut the list while `--json` still reports the total. The web UI's search (WEB-006) SHALL return the same results.
+
+#### Scenario: Words in any order
+- GIVEN a requirement whose text holds `lock` and `accounts`
+- WHEN `search accounts lock` runs
+- THEN the requirement is listed with the line holding the first word found
+
+#### Scenario: Filter only
+- GIVEN tickets in several statuses
+- WHEN `search -s "In Progress"` runs
+- THEN only the tickets in progress are listed
+
 ### CLI-006: MCP adapter
 Status: future
 The CLI's operations SHALL be available as an MCP server for agents without a shell.
