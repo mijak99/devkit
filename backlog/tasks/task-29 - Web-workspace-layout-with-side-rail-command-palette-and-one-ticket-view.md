@@ -1,10 +1,10 @@
 ---
 id: TASK-29
 title: 'Web: workspace layout with side rail, command palette and one ticket view'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T19:13:00Z'
-updated_date: '2026-11-14T19:52:00Z'
+updated_date: '2026-11-14T19:55:00Z'
 labels:
   - feat
 milestone: m-1
