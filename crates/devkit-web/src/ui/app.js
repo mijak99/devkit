@@ -399,6 +399,7 @@ async function loadItem() {
   const groups = new Map();
   for (const rel of it.relations) (groups.get(rel.name) || groups.set(rel.name, []).get(rel.name)).push(rel.other);
   const relations = el("section", { class: "relations", "aria-label": "Relations" }, el("h2", {}, "Relations"),
+    relationGraph(it.graph),
     groups.size ? [...groups].map(([name, others]) => el("div", { class: "group" }, el("h3", {}, name),
       el("ul", {}, others.map((o) => el("li", {}, o.missing
         ? el("span", { class: "missing" }, `${o.missing} (not found)`)
@@ -432,12 +433,34 @@ function content(it) {
 
 // WEB-013: mermaid blocks drawn as images, so a diagram can run no script and
 // fetch nothing; a light and a dark rendering follow the theme (ADR 0019).
-let mermaidQueue; // loads /mermaid.js once, then draws one page at a time (initialize is global)
+let mermaidQueue; // loads /mermaid.js once, then draws one task at a time (initialize is global)
+function withMermaid(task) {
+  mermaidQueue ||= new Promise((ok, fail) => document.head.append(el("script", { src: "/mermaid.js", onload: ok, onerror: fail })));
+  mermaidQueue = mermaidQueue.then(task, () => say("cannot load the diagram renderer"));
+}
+
 function diagrams(md) {
   const blocks = [...md.querySelectorAll("pre > code.language-mermaid")];
-  if (!blocks.length) return;
-  mermaidQueue ||= new Promise((ok, fail) => document.head.append(el("script", { src: "/mermaid.js", onload: ok, onerror: fail })));
-  mermaidQueue = mermaidQueue.then(() => drawAll(blocks), () => say("cannot load the diagram renderer"));
+  if (blocks.length) withMermaid(() => drawAll(blocks));
+}
+
+// WEB-014: the relations as a graph the server generated, its file text all
+// entity codes. Inserted as SVG, not an image, so its nodes link (ADR 0020).
+function relationGraph(g) {
+  if (!g) return null;
+  const box = el("div", { class: "graph" });
+  withMermaid(async () => {
+    try {
+      for (const theme of ["default", "dark"]) {
+        const d = el("div", { class: theme });
+        d.innerHTML = await svgOf(g.source, theme); // sanitized by mermaid's strict level
+        box.append(d);
+      }
+    } catch (e) {
+      box.replaceChildren(el("p", { class: "diagram-error" }, String((e && e.message) || e)));
+    }
+  });
+  return [box, g.omitted ? el("p", { class: "muted" }, `${g.omitted} more in Relations`) : null];
 }
 
 async function drawAll(blocks) {
@@ -455,9 +478,13 @@ async function drawAll(blocks) {
 }
 
 let drawn = 0;
-async function diagram(text, theme) {
+async function svgOf(text, theme) {
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme, htmlLabels: false, flowchart: { htmlLabels: false }, suppressErrorRendering: true });
-  const { svg } = await mermaid.render(`diagram-${++drawn}`, text);
+  return (await mermaid.render(`diagram-${++drawn}`, text)).svg;
+}
+
+async function diagram(text, theme) {
+  const svg = await svgOf(text, theme);
   // Mermaid sizes the SVG to its container; as an image it needs its own size.
   const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
   const box = (root.getAttribute("viewBox") || "").split(/[\s,]+/);

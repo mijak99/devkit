@@ -18,6 +18,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod graph;
 mod markdown;
 
 const INDEX: &str = include_str!("ui/index.html");
@@ -790,11 +791,12 @@ fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16
     let text = content(&ws, item, &mut HashMap::new()).map_err(|e| (500, e))?;
     let html = (item.kind != Kind::Commit && item.path.extension().is_some_and(|e| e == "md"))
         .then(|| rendered(&ws, item, &text));
-    let relations: Vec<Json> = ws
-        .links(n)
+    let links = ws.links(n);
+    let relations: Vec<Json> = links
         .iter()
         .map(|l| json!({"name": l.name, "other": end(&ws, l.other)}))
         .collect();
+    let graph = graph::graph(&ws, n, &links);
     let req_status = item.req_status.as_ref().map(|s| match s {
         ReqStatus::Approved => "approved".to_string(),
         ReqStatus::Future => "future".to_string(),
@@ -806,7 +808,7 @@ fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16
         "path": item.path.to_string_lossy().replace('\\', "/"), "line": item.line,
         "location": location(item.location), "req_status": req_status,
         "status": item.ticket.as_ref().and_then(|t| t.status.clone()),
-        "content": text, "html": html, "relations": relations,
+        "content": text, "html": html, "relations": relations, "graph": graph,
     }))
 }
 
@@ -814,10 +816,6 @@ fn page(ctx: &Ctx, system_name: &str, kind: &str, id: &str) -> Result<Json, (u16
 /// would resolve them and relative links to item files leading to those
 /// items' pages.
 fn rendered(ws: &Workspace, item: &Item, text: &str) -> String {
-    let href = |i: &Item| {
-        let sys = if i.system.is_empty() { "-" } else { &i.system };
-        format!("#/item/{}/{}/{}", encode(sys), i.kind.name(), encode(&i.id))
-    };
     let dir = item.path.parent().unwrap_or(Path::new(""));
     markdown::render(
         text,
@@ -840,6 +838,12 @@ fn rendered(ws: &Workspace, item: &Item, text: &str) -> String {
                 .map(href)
         },
     )
+}
+
+/// The page address of `i`.
+fn href(i: &Item) -> String {
+    let sys = if i.system.is_empty() { "-" } else { &i.system };
+    format!("#/item/{}/{}/{}", encode(sys), i.kind.name(), encode(&i.id))
 }
 
 /// `s` percent-encoded as one URL path segment, as the page's `encodeURIComponent`.

@@ -743,6 +743,69 @@ flowchart LR
     }
 }
 
+// WEB-014: the relations as mermaid source: one node per related end, one
+// edge per relation named as the list names it, links only on found items,
+// file text only as entity codes, at most 25 ends (ADR 0020).
+#[test]
+fn relationship_graph() {
+    let dir = linked();
+    let r = dir.path();
+    write(
+        r,
+        "backlog/tasks/task-4 - Evil.md",
+        "---\nid: TASK-4\ntitle: 'x\"] --> evil[\"<img src=x onerror=alert(1)>'\nstatus: To Do\ndependencies: [TASK-3]\n---\n",
+    );
+    let many: String = (10..40)
+        .map(|n| format!("  - relates TASK-{n}\n"))
+        .collect();
+    write(
+        r,
+        "backlog/tasks/task-5 - Hub.md",
+        &format!("---\nid: TASK-5\ntitle: Hub\nstatus: To Do\nrelations:\n{many}---\n"),
+    );
+    for n in 10..40 {
+        write(
+            r,
+            &format!("backlog/tasks/task-{n} - T.md"),
+            &format!("---\nid: TASK-{n}\ntitle: T{n}\nstatus: To Do\n---\n"),
+        );
+    }
+    let port = start(r);
+    let g = get(port, "/api/items/app/ticket/TASK-1")["graph"].clone();
+    assert_eq!(g["omitted"], 0);
+    assert_eq!(
+        g["source"],
+        "flowchart LR
+  n0[\"app#58;TASK#45;1#58; Lockout screen\"]
+  n1[\"app#58;AUTH#45;001#58; Lockout\"]
+  click n1 href \"#/item/app/requirement/AUTH-001\"
+  n2[\"NOPE#45;9 #40;not found#41;\"]
+  n3[\"app#58;TASK#45;2#58; Sessions\"]
+  click n3 href \"#/item/app/ticket/TASK-2\"
+  n0 -->|\"changes\"| n1
+  n0 -->|\"relates\"| n2
+  n0 -->|\"blocked by\"| n3
+"
+    );
+    // A hostile title adds no node, edge or markup.
+    let src = get(port, "/api/items/app/ticket/TASK-3")["graph"]["source"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(src.contains("  n1[\"app#58;TASK#45;4#58; x#34;#93; #45;#45;#62; evil#91;#34;#60;img src#61;x onerror#61;alert#40;1#8230;\"]\n"), "{src}");
+    assert_eq!(src.lines().filter(|l| l.contains("-->")).count(), 2);
+    assert!(!src.contains('<'));
+    let hub = get(port, "/api/items/app/ticket/TASK-5")["graph"].clone();
+    assert_eq!(hub["omitted"], 5);
+    let src = hub["source"].as_str().unwrap();
+    assert!(src.contains("n25[") && !src.contains("n26["));
+    assert_eq!(src.matches("-->").count(), 25);
+    // No relations, no graph.
+    assert!(get(port, "/api/items/worker/ticket/TASK-1")["graph"].is_null());
+    let (_, js) = call(port, "GET", "/app.js", None, &[]);
+    assert!(js.contains("relationGraph(it.graph)"));
+}
+
 // WEB-009: settings are shown with versions; invalid and stale saves are
 // refused without writing.
 #[test]

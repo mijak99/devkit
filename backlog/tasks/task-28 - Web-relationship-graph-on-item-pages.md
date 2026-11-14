@@ -4,7 +4,7 @@ title: 'Web: relationship graph on item pages'
 status: In Progress
 assignee: []
 created_date: '2026-11-14T17:31:00Z'
-updated_date: '2026-11-14T19:01:00Z'
+updated_date: '2026-11-14T19:04:00Z'
 labels:
   - feat
 dependencies:
@@ -36,3 +36,12 @@ Item pages list an item's relations (WEB-008). Now that pages draw Mermaid (WEB-
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Spec WEB-014 in docs/specs/web.md; ADR 0020 (generated graph shown inline, beside 0019); design in docs/design/web.md (Relationship graph) and web-ux.md (Item pages).
+2. devkit-web: new graph.rs builds the mermaid source from ws.links(n): flowchart LR, n0 the item, one node per distinct related end (max 25), one edge per relation labelled with its name, labels quoted with every non-alphanumeric char as a #code; entity, click href for related items only. page() returns graph {source, omitted} or null.
+3. app.js: render the graph source through the diagram queue in both themes, insert both SVGs inline above Relations, CSS picks by prefers-color-scheme; N more in Relations beneath.
+4. Tests in tests/web.rs naming WEB-014: edges and labels, escaping of hostile titles, limit and omitted, no graph without relations, no link on own node or missing refs. Check by hand in the browser: clicks, themes, hostile title.
+<!-- SECTION:PLAN:END -->

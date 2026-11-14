@@ -1,5 +1,5 @@
 # Web UI: UX
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-014
 
 What a person sees and does in the UI that `devkit serve` opens: the board, search, item pages and settings. The server side is in [web.md](web.md).
 
@@ -67,6 +67,7 @@ Tickets are archived, not deleted. **Archive** in the edit panel moves the ticke
 - The heading shows the kind, `ID` (or `system:ID`), title, and the file and line it comes from. For a ticket: its status, location and an **Edit** button opening the edit panel; for a requirement: its status.
 - **Relations** list every relation of the item, outgoing first then incoming, grouped by the name as seen from the item: `blocked by`, `covered by`, `verified by`, `implemented by`… Each related item shows its kind, ID and title and links to its own page. A reference that names no item is shown as written, marked "not found". Commits from the git history are included, as `trace` includes them; a commit's page shows its message.
 - **Content** shows the item's text: a ticket's file, a requirement's section from its heading to the next requirement, an ADR's, design document's or test file's whole text. Markdown is rendered: headings, lists, checklists (read-only boxes), tables, code and links, with a ticket's frontmatter as a code block. HTML in the file shows as text and HTML comments are hidden. Other items' IDs and relative links to item files lead to their pages. A `mermaid` code block is drawn as a diagram in the page's light or dark theme; one that does not parse shows its text with the error beneath. A **Source** button beside the heading shows the text as written, wrapped, and **Rendered** goes back; the choice is kept per browser. Test files and commit messages are always shown as written.
+- An item with relations shows a **graph** of them at the top of the Relations column: the item and each related item as a node, with one arrow per relation from the item, labelled with the name the list uses. Clicking a related item's node opens its page. At most 25 related items are drawn; "N more in Relations" beneath the graph counts the rest. It follows the light or dark theme. An item without relations has no graph.
 - On wide screens relations sit beside the content; on narrow ones above it.
 - The page refreshes when its file changes on disk.
 

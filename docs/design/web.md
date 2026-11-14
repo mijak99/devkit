@@ -1,5 +1,5 @@
 # Web server
-Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012, WEB-013
+Specs: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012, WEB-013, WEB-014
 
 How `devkit serve` serves the board, planning, releases, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md) and [planning-ux.md](planning-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
@@ -98,6 +98,17 @@ A ```` ```mermaid ```` block reaches the page as `pulldown-cmark` renders any fe
 - `app.js` adds the script to the page the first time a page holds a diagram; other pages never load it.
 - Each block is rendered twice, with mermaid's `default` and `dark` themes, `securityLevel: "strict"` and SVG text labels instead of HTML ones. The two SVGs become `data:` URLs in a `<picture>` whose dark source has `media="(prefers-color-scheme: dark)"`, replacing the `<pre>`. As an image, the SVG runs no script and fetches nothing, so the sanitizer is not the only guard. While measuring labels mermaid parses their text as HTML in the page; an event handler in it is stopped by the CSP and fetches nothing.
 - A block mermaid cannot parse keeps its `<pre>`, with the error message in a `<p class="diagram-error">` after it.
+
+### Relationship graph
+
+`/api/items/...` also returns `graph`: `null` for an item without relations, else `{source, omitted}`, built by `graph.rs` from the same links as `relations` (WEB-014, [ADR 0020](../adr/0020-relationship-graph-inline-svg.md)):
+
+- `source` is a `flowchart LR`. Node `n0` is the item; each distinct related end, in the order of the relations, gets the next `nK`, up to 25. Each relation to a drawn end is an edge `n0 -->|"name"| nK`, duplicates dropped. A node's label is `ID: title` (`system:ID` across systems), the title cut to 40 characters, or `ref (not found)` for a reference naming no item.
+- Every label and edge name is quoted, and every character in it other than an ASCII letter, digit or space is written as mermaid's entity code `#<code point>;`. File text therefore cannot close the quote, add a node or edge, start a markdown string or carry markup.
+- A related item's node gets `click nK href "<url>"`, the URL being `#/item/<system>/<kind>/<id>` percent-encoded as in rendered content. The item's own node and a missing reference get none.
+- `omitted` counts the related ends beyond 25.
+
+The page renders `source` with the settings other diagrams use, in the `default` and `dark` themes, and inserts both SVGs into a `<div class="graph">` above the Relations list; CSS shows the light one or the dark one by `prefers-color-scheme`. Beneath it, `omitted` reads "N more in Relations". The graph is drawn through the same queue as other diagrams, so mermaid's global settings never change mid-render.
 
 ## Safety
 
