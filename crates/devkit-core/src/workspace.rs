@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
@@ -1155,6 +1157,39 @@ fn looks_like_requirement(token: &str) -> bool {
 /// segment, `**` across segments; a matched folder gives every file below
 /// it. Paths are relative to `root`.
 fn glob(root: &Path, base: &Path, pattern: &str) -> Vec<PathBuf> {
+    let ttl = Duration::from_millis(WALK_TTL_MS.load(Ordering::Relaxed));
+    if ttl.is_zero() {
+        return walk(root, base, pattern);
+    }
+    let key = (root.to_path_buf(), base.to_path_buf(), pattern.to_string());
+    if let Some((at, found)) = WALKS.lock().unwrap().get(&key)
+        && at.elapsed() < ttl
+    {
+        return found.clone();
+    }
+    let found = walk(root, base, pattern);
+    WALKS
+        .lock()
+        .unwrap()
+        .insert(key, (Instant::now(), found.clone()));
+    found
+}
+
+static WALK_TTL_MS: AtomicU64 = AtomicU64::new(0);
+type Walks = Mutex<HashMap<(PathBuf, PathBuf, String), (Instant, Vec<PathBuf>)>>;
+static WALKS: LazyLock<Walks> = LazyLock::new(Mutex::default);
+
+/// A long-running process (`devkit serve`) calls this so that every read
+/// within `ttl` of a walk reuses its result. A `**` pattern visits every
+/// folder under its base, `node_modules` included, and that walk costs far
+/// more than reading the tickets; the files found are still stat'ed on each
+/// read, so only a file added or removed shows up up to `ttl` late.
+// ponytail: fixed TTL; check directory modification times instead if a late listing ever matters.
+pub fn remember_walks(ttl: Duration) {
+    WALK_TTL_MS.store(ttl.as_millis() as u64, Ordering::Relaxed);
+}
+
+fn walk(root: &Path, base: &Path, pattern: &str) -> Vec<PathBuf> {
     fn dirs_below(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
         out.push(dir.to_path_buf());
         for e in fs::read_dir(root.join(dir)).into_iter().flatten().flatten() {

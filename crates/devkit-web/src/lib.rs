@@ -45,6 +45,7 @@ struct Ctx {
 /// Binds 127.0.0.1 on `port`, or the next free port above it, or any free
 /// port: `serve` never stops for a busy port.
 pub fn bind(root: &Path, port: u16, home: Option<String>) -> Result<Server, String> {
+    devkit_core::workspace::remember_walks(Duration::from_secs(3));
     let http = (port..=port.saturating_add(100))
         .find_map(|p| tiny_http::Server::http(("127.0.0.1", p)).ok())
         .map_or_else(|| tiny_http::Server::http(("127.0.0.1", 0)), Ok)

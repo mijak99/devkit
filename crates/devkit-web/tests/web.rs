@@ -5,6 +5,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
+use std::time::Duration;
 
 fn write(root: &Path, rel: &str, text: &str) {
     let p = root.join(rel);
@@ -125,6 +126,51 @@ fn serves_the_page() {
     assert_eq!(call(port, "GET", "/app.js", None, &[]).0, 200);
     assert_eq!(call(port, "GET", "/app.css", None, &[]).0, 200);
     assert_eq!(call(port, "GET", "/nope", None, &[]).0, 404);
+}
+
+// WEB-002: a move and the board reload after it stay quick on a repository of
+// 400 tickets and 300 test files; a generous bound that only a reading of
+// every file, or a walk per request, would break.
+#[test]
+fn a_move_on_a_large_repository_is_quick() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(
+        r,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\ntests = [\"**/*.test.ts\"]\n",
+    );
+    for n in 1..=400 {
+        let status = ["To Do", "In Progress", "Done"][n % 3];
+        write(
+            r,
+            &format!("backlog/tasks/task-{n} - T.md"),
+            &ticket(&format!("TASK-{n}"), status, None),
+        );
+    }
+    for n in 0..300 {
+        write(r, &format!("src/m{n}/a.test.ts"), "// AUTH-001\n");
+    }
+    let port = start(r);
+    // The board is too large for this helper's reader (chunked); only its status counts.
+    let board = |port| call(port, "GET", "/api/board", None, &[]).0;
+    assert_eq!(board(port), 200);
+    let began = std::time::Instant::now();
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-4/move",
+        Some(&json!({"status": "Done"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(board(port), 200);
+    assert!(
+        began.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        began.elapsed()
+    );
+    assert_eq!(get(port, "/api/tickets/app/TASK-4")["status"], "Done");
 }
 
 // A busy port moves on to a free one.
