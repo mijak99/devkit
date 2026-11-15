@@ -247,3 +247,8 @@ body[data-reader=full] #view { display: none; }
   .reader { position: fixed; inset: 0 0 52px 0; z-index: 4; flex: none; border-left: 0; }
   .column { flex-basis: 240px; }
 }
+/* A thin bar along the top while a request is slow. */
+#busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; overflow: hidden; background: var(--drop); }
+#busy::after { content: ""; position: absolute; top: 0; bottom: 0; left: -30%; width: 30%; background: var(--accent); animation: busy 1s linear infinite; }
+@keyframes busy { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { #busy::after { left: 0; width: 100%; animation: none; } }

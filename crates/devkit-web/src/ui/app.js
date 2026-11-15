@@ -51,13 +51,24 @@ function remember(key, value) {
   try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; }
 }
 
-async function api(method, path, body) {
+// WEB-017: the busy bar shows once a request has been outstanding for 300 ms; waiting for changes does not count.
+let inflight = 0, busyTimer = null;
+function busy(delta) {
+  inflight += delta;
+  if (inflight > 0) busyTimer ??= setTimeout(() => { $("busy").hidden = false; }, 300);
+  else { clearTimeout(busyTimer); busyTimer = null; $("busy").hidden = true; }
+}
+
+async function api(method, path, body, quiet) {
   const opts = { method, headers: {} };
   if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
-  const res = await fetch(path, opts);
-  let data = null;
-  try { data = await res.json(); } catch { data = null; }
-  return { ok: res.ok, status: res.status, data };
+  if (!quiet) busy(1);
+  try {
+    const res = await fetch(path, opts);
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    return { ok: res.ok, status: res.status, data };
+  } finally { if (!quiet) busy(-1); }
 }
 
 // Messages are toasts: an info one fades after a few seconds, an error stays until dismissed.
@@ -284,13 +295,30 @@ async function drop(e, col, system, status) {
   const below = cards.find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
   const before = below ? below.dataset.id : null;
   const after = !below && cards.length ? cards[cards.length - 1].dataset.id : null;
-  await move(system, id, status, after, before);
+  const card = col.parentElement.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+  await move(system, id, status, after, before, card && place(card, col, before));
 }
 
-async function move(system, id, status, after, before) {
+// WEB-017: shows the dropped card in its new place at once; the function returned puts it back.
+function place(card, col, before) {
+  const srcUl = card.parentElement, srcCol = srcUl.closest(".column"), next = card.nextElementSibling;
+  const shift = (c, d) => {
+    const n = c.querySelector(".count"), k = +n.textContent + d;
+    n.textContent = k;
+    const b = c.querySelector(".unfold");
+    if (b) b.textContent = `${k} hidden ticket${k === 1 ? "" : "s"} – show`;
+  };
+  const put = (ul, anchor, c) => { if (c.classList.contains("folded")) card.remove(); else ul.insertBefore(card, anchor); };
+  const dstUl = col.querySelector(".cards");
+  put(dstUl, before ? [...dstUl.children].find((c) => c.dataset.id === before) || null : null, col);
+  if (col !== srcCol) { shift(srcCol, -1); shift(col, 1); }
+  return () => { put(srcUl, next, srcCol); if (col !== srcCol) { shift(col, -1); shift(srcCol, 1); } };
+}
+
+async function move(system, id, status, after, before, undo) {
   const r = await api("POST", `/api/tickets/${enc(system)}/${enc(id)}/move`, { status, after, before });
+  if (!r.ok) { if (undo) undo(); say(r.data ? r.data.error : "the move failed"); }
   await refresh();
-  if (!r.ok) say(r.data ? r.data.error : "the move failed");
 }
 
 // ---- planning (WEB-011, docs/design/planning-ux.md) ----
@@ -1134,7 +1162,7 @@ function listSection(title, noun, items, makeRow, blank, collect, file) {
 async function watch() {
   for (;;) {
     try {
-      const r = await api("GET", "/api/changes?since=" + enc(state.stamp));
+      const r = await api("GET", "/api/changes?since=" + enc(state.stamp), undefined, true);
       if (r.ok && r.data.stamp !== state.stamp) {
         const first = !state.stamp;
         state.stamp = r.data.stamp;

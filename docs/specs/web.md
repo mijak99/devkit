@@ -162,3 +162,21 @@ The board SHALL show a board's last status column folded by default: its heading
 - WHEN its toggle is used and the board is shown again later
 - THEN its cards are shown and its toggle folds it
 
+### WEB-017: Immediate feedback on the board
+Status: approved
+A card dropped on the board SHALL appear in its new column and place at once, before the server has answered. If the move is refused or fails, the card SHALL return to the column and place it came from and the reason SHALL be shown. While a request of the page is outstanding for longer than about 300 ms, the page SHALL show a busy indicator, and SHALL remove it when the request ends, whether it succeeded or failed. Waiting for changes on disk (WEB-005) SHALL NOT count as a request.
+
+#### Scenario: Slow server
+- GIVEN a board and a server that answers a move after two seconds
+- WHEN a card is dropped on another column
+- THEN the card is in that column straight away and the busy indicator shows until the answer arrives
+
+#### Scenario: Refused move
+- GIVEN a card dropped on another column that the server then refuses
+- WHEN the answer arrives
+- THEN the card is back in its original column and place, and the reason is shown
+
+#### Scenario: Quick request
+- GIVEN a request that completes within 300 ms
+- WHEN it is made
+- THEN no busy indicator is shown

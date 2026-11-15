@@ -36,7 +36,8 @@ A rail on the left holds **Board**, **Planning**, **Releases**, **Search** and *
 - Dragging a card to another column changes its status only. It lands where the column's order puts it: after the cards placed by hand, by priority and ID. Changing the status in the ticket reader does the same.
 - Dragging a card within its column changes its order only. Only that card, and cards above it never placed by hand, are written.
 - Keyboard and touch: the ticket reader has a status field and **Move up** / **Move down** in its menu that do the same.
-- A move is saved at once. If it is refused (the file changed, or a write failed) the card returns to where it was and the message is shown.
+- A dropped card is shown in its new column and place at once, before the server answers; a cross-column drop is placed where it was dropped, and settles into its natural place when the answer arrives. If the move is refused (the file changed, or a write failed) the card returns to where it was and the message is shown.
+- A thin bar along the top of the page is the busy indicator: it appears when a request has been outstanding for about 300 ms and disappears when the last one ends or fails. Waiting for changes on disk does not count. Quick requests show nothing.
 
 ## Creating and editing
 

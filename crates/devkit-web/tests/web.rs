@@ -173,6 +173,44 @@ fn a_move_on_a_large_repository_is_quick() {
     assert_eq!(get(port, "/api/tickets/app/TASK-4")["status"], "Done");
 }
 
+// WEB-017: in a real browser, so it is ignored by default. Run it with
+// `cargo test -p devkit-web -- --ignored`; it needs Node 22 or newer and Chrome
+// or Edge (DEVKIT_CHROME names the program when it is not in a usual place).
+#[test]
+#[ignore = "needs node and a browser"]
+fn the_board_answers_a_drop_at_once() {
+    let usual = [
+        "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    ];
+    let chrome = std::env::var("DEVKIT_CHROME")
+        .ok()
+        .or_else(|| {
+            usual
+                .iter()
+                .find(|p| Path::new(p).exists())
+                .map(|p| p.to_string())
+        })
+        .expect("no browser found: set DEVKIT_CHROME");
+    let r = repo();
+    let port = start(r.path());
+    let out = std::process::Command::new("node")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/ui/board.mjs"))
+        .args([port.to_string(), chrome])
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.status.success(), "{text}");
+    println!("{text}");
+}
+
 // A busy port moves on to a free one.
 #[test]
 fn busy_port_moves_on() {
