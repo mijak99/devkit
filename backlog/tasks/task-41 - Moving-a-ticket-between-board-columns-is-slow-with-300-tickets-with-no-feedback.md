@@ -1,10 +1,10 @@
 ---
 id: TASK-41
 title: Moving a ticket between board columns is slow with 300+ tickets
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-15T18:23:00Z'
-updated_date: '2026-11-15T18:30:00Z'
+updated_date: '2026-11-15T18:49:00Z'
 labels:
   - perf
 dependencies: []
