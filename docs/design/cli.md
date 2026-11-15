@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
+Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -46,6 +46,8 @@ An edit applies every flag to the parsed ticket in memory, in a fixed order: sha
 Create allocates the highest ticket number in the system plus one, completed and archived tickets included, writes Backlog.md's default keys (`created_date` and `updated_date` as `YYYY-MM-DDTHH:MM:00Z`), adds the configured Definition of Done items, and names the file as Backlog.md does: `task-12 - Title-in-words.md`. It refuses to replace an existing file.
 
 `--append-notes` inserts after the last non-blank line of the notes, so the earlier text keeps every byte.
+
+After a successful `create`, `edit`, `archive` or `unarchive`, the CLI reads the system's `auto_commit` and `bypass_git_hooks` from `backlog/config.yml` (`BacklogConfig`). When `auto_commit` is true it calls `devkit_core::git::commit_paths` with the paths the command wrote (both paths for an archive move): `git add -A -- <paths>` then `git commit -- <paths>`, with `--no-verify` when `bypass_git_hooks` is true. Naming the paths keeps other staged or modified files out of the commit. The message is `chore(backlog): <create|update|archive|unarchive> <ID>` with a `Task: <ID>` trailer, so the commit-msg hook and `check --since` see the ticket. The write has already happened, so a git failure prints a warning and the command still exits 0; outside a repository nothing is committed. Web writes do not commit.
 
 ## Agent guidance
 

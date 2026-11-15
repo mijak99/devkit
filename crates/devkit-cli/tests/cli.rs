@@ -995,3 +995,79 @@ fn init_twice_keeps_rules_and_one_block() {
     assert!(guide.starts_with("# devkit\n") && guide.contains("\n## Commits\n"));
     assert!(ok(d, &["instructions", "references"]).starts_with("## References\n"));
 }
+
+fn git(d: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(d)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// A git repository holding `repo(&[("a", ".")])` with `config_extra` added
+/// to its config.yml, committed once.
+fn git_repo(config_extra: &str) -> tempfile::TempDir {
+    let dir = repo(&[("a", ".")]);
+    let d = dir.path();
+    fs::write(
+        d.join("backlog/config.yml"),
+        format!("{CONFIG}{config_extra}"),
+    )
+    .unwrap();
+    git(d, &["init", "-q"]);
+    git(d, &["config", "user.email", "t@example.com"]);
+    git(d, &["config", "user.name", "T"]);
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "init"]);
+    dir
+}
+
+// CLI-010
+#[test]
+fn auto_commit_commits_only_the_ticket() {
+    let dir = git_repo("auto_commit: true\n");
+    let d = dir.path();
+    fs::write(d.join("other.txt"), "x").unwrap();
+    git(d, &["add", "other.txt"]);
+    ok(d, &["task", "edit", "1", "-s", "Done"]);
+    assert_eq!(
+        git(d, &["show", "--name-only", "--format=%B", "HEAD"]).trim(),
+        "chore(backlog): update TASK-1\n\nTask: TASK-1\n\n\nbacklog/tasks/task-1 - First.md"
+    );
+    assert_eq!(
+        git(d, &["diff", "--cached", "--name-only"]).trim(),
+        "other.txt"
+    );
+    ok(d, &["task", "create", "New"]);
+    assert!(git(d, &["log", "-1", "--format=%s"]).contains("create TASK-2"));
+    ok(d, &["task", "archive", "2"]);
+    assert!(git(d, &["log", "-1", "--format=%s"]).contains("archive TASK-2"));
+    assert!(
+        git(d, &["status", "--short", "--untracked-files=no"])
+            .lines()
+            .all(|l| l.contains("other.txt"))
+    );
+}
+
+// CLI-010
+#[test]
+fn auto_commit_is_off_by_default_and_can_bypass_hooks() {
+    let dir = git_repo("");
+    let d = dir.path();
+    ok(d, &["task", "edit", "1", "-s", "Done"]);
+    assert_eq!(git(d, &["log", "--oneline"]).lines().count(), 1);
+
+    let dir = git_repo("auto_commit: true\nbypass_git_hooks: true\n");
+    let d = dir.path();
+    let hook = d.join(".git/hooks/pre-commit");
+    fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    ok(d, &["task", "edit", "1", "-s", "Done"]);
+    assert_eq!(git(d, &["log", "--oneline"]).lines().count(), 2);
+}

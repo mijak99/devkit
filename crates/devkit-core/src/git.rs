@@ -31,6 +31,31 @@ pub fn is_repository(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|s| s.trim() == "true")
 }
 
+/// Commits `paths` (relative to `dir`, created, changed or deleted) with
+/// `message`, leaving anything else staged or modified alone. `Ok(false)`
+/// when `dir` is not in a repository.
+pub fn commit_paths(
+    dir: &Path,
+    paths: &[String],
+    message: &str,
+    no_verify: bool,
+) -> Result<bool, String> {
+    if !is_repository(dir) {
+        return Ok(false);
+    }
+    let mut add = vec!["add", "-A", "--"];
+    add.extend(paths.iter().map(String::as_str));
+    git(dir, &add)?;
+    let mut commit = vec!["commit", "-q", "-m", message];
+    if no_verify {
+        commit.push("--no-verify");
+    }
+    commit.push("--");
+    commit.extend(paths.iter().map(String::as_str));
+    git(dir, &commit)?;
+    Ok(true)
+}
+
 /// Non-merge commits after `rev` up to `HEAD`, oldest first.
 pub fn commits_since(dir: &Path, rev: &str) -> Result<Vec<Commit>, String> {
     log(dir, &format!("{rev}..HEAD"))

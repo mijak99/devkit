@@ -1,10 +1,10 @@
 ---
 id: TASK-35
 title: Honour or reject unsupported backlog/config.yml keys (auto_commit first)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-14T20:56:00Z'
-updated_date: '2026-11-14T20:56:00Z'
+updated_date: '2026-11-15T15:11:00Z'
 labels:
   - feat
 milestone: m-1

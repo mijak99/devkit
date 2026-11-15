@@ -16,6 +16,10 @@ pub struct BacklogConfig {
     /// The web UI's port and whether `serve` opens a browser.
     pub default_port: u16,
     pub auto_open_browser: bool,
+    /// Whether ticket commands commit what they change, and whether that
+    /// commit skips git hooks (CLI-010).
+    pub auto_commit: bool,
+    pub bypass_git_hooks: bool,
 }
 
 impl Default for BacklogConfig {
@@ -28,6 +32,8 @@ impl Default for BacklogConfig {
             definition_of_done: Vec::new(),
             default_port: 6420,
             auto_open_browser: true,
+            auto_commit: false,
+            bypass_git_hooks: false,
         }
     }
 }
@@ -87,6 +93,10 @@ impl BacklogConfig {
             auto_open_browser: y["auto_open_browser"]
                 .as_bool()
                 .unwrap_or(d.auto_open_browser),
+            auto_commit: y["auto_commit"].as_bool().unwrap_or(d.auto_commit),
+            bypass_git_hooks: y["bypass_git_hooks"]
+                .as_bool()
+                .unwrap_or(d.bypass_git_hooks),
         })
     }
 

@@ -904,7 +904,24 @@ fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String
     ws.write(&path, None, &text)
         .map_err(|e| format!("creating {id}: {e}; nothing written"))?;
     println!("Created {id} ({})", slash(&path));
+    auto_commit(ws, sys, &[&path], &format!("create {id}"), &id);
     Ok(())
+}
+
+/// CLI-010: commits `paths` when the system's `auto_commit` is on. The files
+/// are already written, so a failure is a warning, not an error.
+fn auto_commit(ws: &Workspace, sys: &SystemDecl, paths: &[&Path], what: &str, id: &str) {
+    let Ok(cfg) = config(ws, sys) else { return };
+    if !cfg.auto_commit {
+        return;
+    }
+    let paths: Vec<String> = paths.iter().map(|p| slash(p)).collect();
+    let message = format!("chore(backlog): {what}\n\nTask: {id}");
+    match devkit_core::git::commit_paths(&ws.root, &paths, &message, cfg.bypass_git_hooks) {
+        Ok(true) => println!("Committed: chore(backlog): {what}"),
+        Ok(false) => {}
+        Err(e) => eprintln!("warning: written but not committed: {e}"),
+    }
 }
 
 /// CLI-007
@@ -926,6 +943,12 @@ fn archive(
     ws.write_all(&changes).map_err(|e| ctx(e.to_string()))?;
     let verb = if archived { "Archived" } else { "Unarchived" };
     println!("{verb} {} ({})", item.id, slash(&to));
+    let what = format!(
+        "{} {}",
+        if archived { "archive" } else { "unarchive" },
+        item.id
+    );
+    auto_commit(ws, sys, &[&item.path, &to], &what, &item.id);
     Ok(())
 }
 
@@ -952,5 +975,7 @@ fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), 
     ws.write(&item.path, Some(&src), &text)
         .map_err(|e| ctx(e.to_string()))?;
     println!("Updated {} ({})", item.id, slash(&item.path));
+    let what = format!("update {}", item.id);
+    auto_commit(ws, sys, &[&item.path], &what, &item.id);
     Ok(())
 }
