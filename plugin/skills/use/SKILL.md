@@ -45,7 +45,7 @@ Relations are written in the files:
 
 - ticket frontmatter: `dependencies` (blocked by), and `relations:` entries `<type> <ref>`, such as `relates TASK-4`;
 - `Key: value` lines directly under a spec requirement heading or a document's `# Title`: the key names the type (`Specs: AUTH-001, AUTH-002` means covers), values are comma-separated;
-- test files: any `CODE-123` they mention verifies that requirement.
+- test files: any `CODE-123` they mention verifies that requirement. Only files matched by the system's `tests` in `devkit.toml` are read, and the ID must stand alone as a word (`CODE-123_name` does not count); see `devkit instructions check`.
 
 ## Commits
 
@@ -64,3 +64,5 @@ ADR: 0009
 ## Check
 
 `devkit check` prints `path:line: severity RULE: message` per finding and a count; exit 1 means errors. Fix errors before handing over; warnings are advisory. Rules cover dangling references, duplicate IDs, edited accepted ADRs, supersession, change wording in specs and design documents, requirements no test names, tickets in Review or Done without a final summary or with unchecked acceptance criteria, requirement statuses, and files in an outdated shape (run `devkit migrate`). `--since <rev>` also checks that each commit after `rev` names a ticket.
+
+"CHECK-007: X has no test naming it" for a requirement that does have tests means the tests are not found, not that they are missing. In `devkit.toml`, a system's `tests` is a list of paths relative to the system's `path`, default `["tests"]`: a name is that exact folder (not a `tests` folder deeper down), `*` matches within one path segment, `**` across segments, and a folder includes every file below it. Tests beside the source need a pattern such as `src/**/*.test.ts`. Also check that the ID is written as a separate word and that the test file belongs to the requirement's system (otherwise write `system:ID`). Do not edit tests or specs to silence it; fix `tests`. The full key list is in the README's Configuration section.

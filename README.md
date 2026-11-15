@@ -9,6 +9,42 @@ In-repo tickets, specs, ADRs, design docs and releases as markdown, with a trace
 
 Workflow: the `flow` plugin in `mijak99/ai-skills`.
 
+## Configuration
+
+`devkit.toml` at the repository root; `devkit init` creates a minimal one. Unknown keys are errors.
+
+```toml
+schema = 1                    # required
+profile = "flow@1"            # optional: the workflow profile
+
+[[system]]                    # at least one; one per independently released thing
+name = "app"                  # letters, digits, - and _
+path = "."                    # relative to the repository root
+tag = "v{version}"            # release tag pattern; omit for an unreleased system
+tests = ["tests", "src/**/*.test.ts"]
+# backlog = "backlog"         # item locations, relative to `path`; `..` allowed,
+# specs   = "docs/specs"      # but never outside the repository. Two systems
+# adr     = "docs/adr"        # cannot keep the same kind of item in one folder.
+# design  = "docs/design"
+
+[check]
+adr_baseline = "44f5081"      # ADR edits up to this git revision are not checked
+# end_state_words = ["now", "previously"]   # replaces the default list
+
+# [[relation]]                # adds a relation type, or replaces a default one of that name
+# name = "tests"
+# reverse = "tested by"
+# from = ["ticket"]
+# to = ["requirement"]        # kinds: ticket, draft, milestone, requirement, adr, design, commit, test, any
+```
+
+**`tests`** lists the test files `devkit check` searches for requirement IDs. A requirement with no test naming it gets `CHECK-007`.
+
+- Patterns are relative to the system's `path`, use `/`, and are not searched for: `tests` means the folder `<path>/tests` and nothing else, and does not match a `tests` folder deeper down.
+- `*` matches within one path segment, `**` across segments (`**/*.test.ts` is every such file under `path`, `node_modules` included). A pattern that names a folder includes every file below it.
+- The default is `["tests"]`. Tests that sit next to the source, or in `__tests__`, need a pattern of their own, such as `src/**/*.test.ts`.
+- A test names a requirement by writing its ID as a separate word: `TEAM-010`, `TEAM-010:` or `// TEAM-010` count, but `TEAM-010_frame_box` and `test_TEAM-010` do not. A test file only resolves IDs of its own system; write `other-system:TEAM-010` to name another's.
+
 ## Build
 
 Needs Rust 1.88 or newer (`rustup update stable`), a C compiler for the bundled SQLite (Visual Studio Build Tools on Windows, `build-essential` on Linux, Xcode tools on macOS), and git.
