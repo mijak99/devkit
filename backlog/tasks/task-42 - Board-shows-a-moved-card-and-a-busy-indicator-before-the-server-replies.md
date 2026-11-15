@@ -1,10 +1,10 @@
 ---
 id: TASK-42
 title: Board shows a moved card and a busy indicator before the server replies
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-15T18:25:00Z'
-updated_date: '2026-11-15T18:25:00Z'
+updated_date: '2026-11-15T19:20:00Z'
 labels:
   - feat
 dependencies:
