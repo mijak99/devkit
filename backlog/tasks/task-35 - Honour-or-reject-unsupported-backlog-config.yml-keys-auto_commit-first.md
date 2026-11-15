@@ -4,7 +4,7 @@ title: Honour or reject unsupported backlog/config.yml keys (auto_commit first)
 status: In Progress
 assignee: []
 created_date: '2026-11-14T20:56:00Z'
-updated_date: '2026-11-15T15:11:00Z'
+updated_date: '2026-11-15T15:13:00Z'
 labels:
   - feat
 milestone: m-1
@@ -20,7 +20,7 @@ backlog/config.yml sets auto_commit: true, but devkit never reads it. BacklogCon
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 task create/edit/archive commit their change when auto_commit is true and leave the tree alone when false; bypass_git_hooks is honoured (--no-verify)
+- [x] #1 task create/edit/archive commit their change when auto_commit is true and leave the tree alone when false; bypass_git_hooks is honoured (--no-verify)
 - [ ] #2 Every other ignored key is implemented, or listed as unsupported in a doc or ADR
 - [ ] #3 A config key devkit does not support is reported, e.g. by devkit check, instead of silently ignored
 <!-- AC:END -->
@@ -32,3 +32,9 @@ backlog/config.yml sets auto_commit: true, but devkit never reads it. BacklogCon
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+auto_commit and bypass_git_hooks implemented for the CLI ticket commands (CLI-010, design/cli.md Writing). Defaults are false, so existing repositories behave as before. Web writes do not commit. The other ignored keys (remote_operations, check_active_branches, active_branch_days, date_format, max_column_width, project_name) are still open: ACs 2 and 3.
+<!-- SECTION:NOTES:END -->
