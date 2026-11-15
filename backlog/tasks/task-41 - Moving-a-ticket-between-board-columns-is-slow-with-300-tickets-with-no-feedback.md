@@ -27,12 +27,9 @@ Scope: find the cause with measurements on a repo of 300+ tickets (generate a fi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Timings for a move (POST, the following board load, and total time to repaint) are measured on a 300+ ticket repo and recorded in the ticket's notes, with the dominant cost named
-- [ ] #2 A move in a 300+ ticket repo repaints in well under a second on the author's machine; the budget is set from the measurements and written in the ticket
-- [ ] #3 The card moves on screen at drop time, before the server replies, and returns to its column with the error shown if the move fails
-- [ ] #4 A busy indicator shows while any board request is in flight that takes noticeable time
-- [ ] #5 A test or benchmark with 300+ generated tickets guards the move path against regressing
-- [ ] #6 Spec (WEB-002) states the responsiveness requirement; `devkit check` passes
+- [ ] #1 Baseline recorded in the ticket's notes before any change: timings for a move (POST, the following board load, and total time to repaint) on a 300+ ticket repo, with the dominant cost named
+- [ ] #2 After the change the same measurement is repeated and recorded; a move repaints in well under a second on the author's machine, and the budget is set from the baseline and written in the ticket
+- [ ] #3 A test or benchmark with 300+ generated tickets guards the move path against regressing
 <!-- AC:END -->
 
 ## Definition of Done
@@ -42,3 +39,9 @@ Scope: find the cause with measurements on a repo of 300+ tickets (generate a fi
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: class perf. No spec needed (feedback behaviour is specced under TASK-42). Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
+<!-- SECTION:NOTES:END -->
