@@ -223,9 +223,9 @@ struct EditArgs {
     /// Add to the implementation notes, keeping what is there (repeatable).
     #[arg(long)]
     append_notes: Vec<String>,
-    #[arg(long)]
+    #[arg(long, value_delimiter = ',')]
     check_ac: Vec<u32>,
-    #[arg(long)]
+    #[arg(long, value_delimiter = ',')]
     uncheck_ac: Vec<u32>,
 }
 

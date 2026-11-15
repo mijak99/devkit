@@ -71,10 +71,7 @@ fn flow_commands_run_unchanged() {
     ok(d, &["task", "edit", "1", "-s", "In Progress"]);
     ok(d, &["task", "edit", "1", "--plan", "1. Build it"]);
     ok(d, &["task", "edit", "1", "--final-summary", "Built it."]);
-    ok(
-        d,
-        &["task", "edit", "1", "--check-ac", "1", "--check-ac", "2"],
-    );
+    ok(d, &["task", "edit", "1", "--check-ac", "1,2"]);
     ok(d, &["task", "edit", "1", "-s", "review"]);
 
     let t = doc(&ticket(d));
