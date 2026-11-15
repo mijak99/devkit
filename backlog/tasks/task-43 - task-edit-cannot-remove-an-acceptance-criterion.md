@@ -31,3 +31,9 @@ dependencies: []
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: class feat. Spec required (flow:spec). Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
+<!-- SECTION:NOTES:END -->
