@@ -18,7 +18,7 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Comma-separated indexes work for check-ac and uncheck-ac, and repeated flags still work
+- [x] #1 Comma-separated indexes work for check-ac and uncheck-ac, and repeated flags still work
 <!-- AC:END -->
 
 ## Definition of Done
