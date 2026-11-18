@@ -1,7 +1,7 @@
 ---
 id: TASK-49
 title: Relationship graph reads in lifecycle order
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-18T20:26:00Z'
 updated_date: '2026-11-18T20:26:00Z'
