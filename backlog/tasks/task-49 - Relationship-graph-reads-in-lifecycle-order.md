@@ -1,10 +1,10 @@
 ---
 id: TASK-49
 title: Relationship graph reads in lifecycle order
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-11-18T20:26:00Z'
-updated_date: '2026-11-18T20:26:00Z'
+updated_date: '2026-11-18T20:28:00Z'
 labels:
   - feat
 dependencies: []
@@ -18,9 +18,9 @@ In the item page's relationship graph, draw implements, verifies, covers and sup
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 WEB-014 states placement by lifecycle order
-- [ ] #2 graph.rs flips implements, verifies, covers, supersedes and uses the reverse name
-- [ ] #3 relationship_graph test covers a flipped edge
+- [x] #1 WEB-014 states placement by lifecycle order
+- [x] #2 graph.rs flips implements, verifies, covers, supersedes and uses the reverse name
+- [x] #3 relationship_graph test covers a flipped edge
 <!-- AC:END -->
 
 ## Definition of Done
@@ -30,3 +30,15 @@ In the item page's relationship graph, draw implements, verifies, covers and sup
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Flipped by type name (LATER_FIRST in graph.rs) rather than by kind rank, because supersedes is adr-to-adr and kind rank cannot tell old from new. Custom relation types are not flipped; add a field on the type if that is needed. No ADR: 0020 does not decide placement, WEB-014 and the design docs carry it. The Relations list is unchanged and still reads as seen from the item.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+WEB-014 now says the graph reads in the order work happens. implements, verifies, covers and supersedes are drawn earlier-to-later with the reverse name; all other relations keep their direction. graph.rs, WEB-014 (plus two scenarios), web.md, web-ux.md and the relationship_graph test are updated. fmt, clippy and tests pass; devkit check has one existing warning (SYS-003).
+<!-- SECTION:FINAL_SUMMARY:END -->
