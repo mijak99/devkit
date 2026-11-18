@@ -1,10 +1,10 @@
 ---
 id: TASK-30
 title: 'CLI: priority flag on task create and edit'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T19:48:00Z'
-updated_date: '2026-11-14T20:53:00Z'
+updated_date: '2026-11-16T08:00:00Z'
 labels:
   - feat
 milestone: m-1

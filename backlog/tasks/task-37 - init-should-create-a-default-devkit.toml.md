@@ -1,10 +1,10 @@
 ---
 id: TASK-37
 title: init should create a default devkit.toml
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T22:30:00Z'
-updated_date: '2026-11-14T22:33:00Z'
+updated_date: '2026-11-16T08:00:00Z'
 labels:
   - feat
 milestone: m-1

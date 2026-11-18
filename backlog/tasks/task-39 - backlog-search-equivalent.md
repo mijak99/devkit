@@ -1,10 +1,10 @@
 ---
 id: TASK-39
 title: backlog search equivalent
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T23:17:00Z'
-updated_date: '2026-11-14T23:24:00Z'
+updated_date: '2026-11-16T08:00:00Z'
 labels:
   - feat
 dependencies: []

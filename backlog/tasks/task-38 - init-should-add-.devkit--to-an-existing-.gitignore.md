@@ -1,10 +1,10 @@
 ---
 id: TASK-38
 title: init should add .devkit/ to an existing .gitignore
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T22:59:00Z'
-updated_date: '2026-11-14T23:01:00Z'
+updated_date: '2026-11-16T08:00:00Z'
 labels:
   - feat
 milestone: m-1
