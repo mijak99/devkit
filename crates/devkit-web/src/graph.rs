@@ -10,6 +10,11 @@ use std::fmt::Write;
 
 /// Related ends drawn at most; the rest are counted.
 const LIMIT: usize = 25;
+/// Types whose source is the later artifact (a commit implements a ticket,
+/// a test verifies a requirement), drawn reversed so the graph reads in the
+/// order the work happens.
+// ponytail: names, not a field on the type; add one if custom types need it.
+const LATER_FIRST: &[&str] = &["implements", "verifies", "covers", "supersedes"];
 /// Characters of a title kept in a node's label.
 const TITLE: usize = 40;
 
@@ -56,9 +61,12 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
     let mut omitted = 0;
     for l in links {
         let incoming = !std::ptr::eq(l.other, &l.relation.to);
-        let name = match ws.config.relation(&l.relation.name) {
-            Some((t, _)) if incoming => t.name.as_str(),
-            _ => l.name,
+        let (name, incoming) = match ws.config.relation(&l.relation.name) {
+            Some((t, _)) if LATER_FIRST.contains(&t.name.as_str()) => {
+                (t.reverse.as_str(), !incoming)
+            }
+            Some((t, _)) if incoming => (t.name.as_str(), incoming),
+            _ => (l.name, incoming),
         };
         let k = match ends.iter().position(|e| *e == l.other) {
             Some(k) => k,

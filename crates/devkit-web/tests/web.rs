@@ -829,8 +829,8 @@ flowchart LR
 
 // WEB-014: the relations as mermaid source: one node per related end, one
 // ticket status per ticket node, done ones marked, one
-// arrow per relation in its direction, named by its type (incoming ones point at
-// the item from the left), links only on found items,
+// arrow per relation, named by its type and drawn from the earlier artifact to the
+// later (incoming ones point at the item from the left), links only on found items,
 // file text only as entity codes, at most 25 ends (ADR 0020).
 #[test]
 fn relationship_graph() {
@@ -867,6 +867,11 @@ fn relationship_graph() {
         "backlog/tasks/task-2 - Sessions.md",
         "---\nid: TASK-2\ntitle: Sessions\nstatus: Done\nrelations:\n  - relates TASK-3\n---\n",
     );
+    write(
+        r,
+        "docs/adr/0002-newer.md",
+        "# 0002. Newer\nStatus: Accepted\nSupersedes: 0001\n\nInstead.\n",
+    );
     let port = start(r);
     let g = get(port, "/api/items/app/ticket/TASK-1")["graph"].clone();
     assert_eq!(g["omitted"], 0);
@@ -885,6 +890,42 @@ fn relationship_graph() {
   class n3 done
   classDef done stroke:#2e7d32,stroke-width:3px
 "
+    );
+    // The later artifact sits right of the earlier one, named by the reverse:
+    // a requirement is covered by an ADR and a design and verified by a test.
+    let edges = |path: &str| -> Vec<String> {
+        let s = get(port, path)["graph"]["source"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        s.lines()
+            .filter(|l| l.contains("-->"))
+            .map(|l| l.trim().to_string())
+            .collect()
+    };
+    let req = edges("/api/items/app/requirement/AUTH-001");
+    for name in ["covered by", "verified by"] {
+        let n = req
+            .iter()
+            .filter(|e| e.starts_with(&format!("n0 -->|\"{name}\"|")))
+            .count();
+        assert_eq!(n, if name == "covered by" { 2 } else { 1 }, "{req:?}");
+    }
+    assert!(
+        req.iter().any(|e| e.ends_with("|\"changes\"| n0")),
+        "{req:?}"
+    );
+    // An ADR's own page: its requirement is on its left, its successor on its right.
+    let adr = edges("/api/items/app/adr/0001");
+    assert_eq!(adr.len(), 2, "{adr:?}");
+    assert!(
+        adr.iter().any(|e| e.contains("|\"covered by\"| n0")),
+        "{adr:?}"
+    );
+    assert!(
+        adr.iter()
+            .any(|e| e.starts_with("n0 -->|\"superseded by\"|")),
+        "{adr:?}"
     );
     // A hostile title adds no node, edge or markup.
     let src = get(port, "/api/items/app/ticket/TASK-3")["graph"]["source"]

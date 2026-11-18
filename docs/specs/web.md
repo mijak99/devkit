@@ -112,12 +112,22 @@ An item page SHALL draw a `mermaid` code block in rendered content as a diagram 
 
 ### WEB-014: Relationship graph
 Status: approved
-An item page with relations SHALL show them as a diagram generated from the same relations the Relations list shows: the item and each directly related item once, and one arrow per relation in its direction, labelled with the relation type's name, so it reads from the arrow's source to its target. Items with relations to the item SHALL be placed to its left, and items it has relations to, to its right. The diagram SHALL follow the page's light or dark theme. Each related item's node SHALL lead to its page; the item's own node and a reference that names no item SHALL NOT link. At most 25 related items SHALL be drawn, the others counted beneath the diagram. An item without relations SHALL show no diagram. A ticket's node SHALL show the ticket's status, and a ticket with its system's last configured status SHALL be marked as done. Titles, statuses and references from files SHALL appear in it only as text: they SHALL NOT change the diagram's nodes or edges, and SHALL NOT run script.
+An item page with relations SHALL show them as a diagram generated from the same relations the Relations list shows: the item and each directly related item once, and one arrow per relation in its direction, labelled with the relation type's name, so it reads from the arrow's source to its target. The graph SHALL read left to right in the order work happens: a relation whose source is the later artifact (`implements`, `verifies`, `covers`, `supersedes`) SHALL be drawn from the earlier artifact to the later, labelled with the reverse name (`implemented by`, `verified by`, `covered by`, `superseded by`); any other relation SHALL be drawn from its source to its target. The diagram SHALL follow the page's light or dark theme. Each related item's node SHALL lead to its page; the item's own node and a reference that names no item SHALL NOT link. At most 25 related items SHALL be drawn, the others counted beneath the diagram. An item without relations SHALL show no diagram. A ticket's node SHALL show the ticket's status, and a ticket with its system's last configured status SHALL be marked as done. Titles, statuses and references from files SHALL appear in it only as text: they SHALL NOT change the diagram's nodes or edges, and SHALL NOT run script.
 
 #### Scenario: Ticket with a blocker
 - GIVEN `TASK-2` with `dependencies: [TASK-1]`
 - WHEN `TASK-2`'s page is shown
 - THEN its graph has a `blocks` arrow from `TASK-1`, to the left of `TASK-2`, and `TASK-1`'s node leads to `TASK-1`'s page
+
+#### Scenario: Requirement with a commit and a test
+- GIVEN requirement `AUTH-001`, a commit that implements it and a test that verifies it
+- WHEN `AUTH-001`'s page is shown
+- THEN its graph has an `implemented by` arrow to the commit and a `verified by` arrow to the test, both to the right of `AUTH-001`
+
+#### Scenario: Superseded ADR
+- GIVEN ADR `0002` supersedes ADR `0001`
+- WHEN `0001`'s page is shown
+- THEN its graph has a `superseded by` arrow from `0001` to `0002`
 
 #### Scenario: Blocker already done
 - GIVEN statuses `To Do`, `In Progress`, `Done`, and `TASK-2` blocked by `TASK-1` with status `Done`
