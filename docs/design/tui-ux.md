@@ -1,0 +1,75 @@
+# Terminal UI: UX
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007
+
+What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
+
+## Layout
+
+```
+ devkit  [system: devkit]            /lock  label:fix        ? help
+ ┌ To Do (4) ───────┐ ┌ In Progress (1) ─┐ ┌ Review (0) ─────┐ ┌ Done (31) ──┐
+ │ TASK-12 !        │ │ TASK-50          │ │                 │ │ TASK-3      │
+ │ Lock accounts    │ │ Terminal UI      │ │                 │ │ Ticket CLI  │
+ │ fix · 2/5        │ │ feat · 0/7       │ │                 │ │ ...         │
+ │▶TASK-14          │ │                  │ │                 │ │             │
+ └──────────────────┘ └──────────────────┘ └─────────────────┘ └─────────────┘
+ h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  q quit
+```
+
+- The top line names the system (with several), the words and filters in force, and `?` for the key list.
+- Columns are as wide as the terminal allows, equal width, at least 24 characters. When they do not fit, the board scrolls sideways to keep the selected column in view.
+- A card is three lines: ID with a priority mark (`!` high, `·` medium, blank low or none), the title cut to the width, then labels, the assignee and acceptance progress `2/5`. The selected card is marked `▶` and in reverse video.
+- The last line holds the keys that apply in the current mode, and messages: a message shows there for a few seconds, and an error stays until the next key.
+- Every status column is shown, the last as the others; a long column scrolls.
+
+## Keys
+
+| Mode | Key | Does |
+|---|---|---|
+| board | `h` `l` or ← → | previous, next column |
+| board | `j` `k` or ↓ ↑ | next, previous card |
+| board | `g` `G` | first, last card of the column |
+| board | `Enter` | open the ticket |
+| board | `H` `L` | move the ticket to the previous, next column |
+| board | `K` `J` | move the ticket up, down in its column |
+| board | `n` | new ticket in this column's status |
+| board | `/` | type search words |
+| board | `f` | set a filter |
+| board | `Esc` | clear words and filters |
+| board | `Tab` | next system (several systems) |
+| board | `?` | key list |
+| board | `q` or Ctrl+C | quit |
+| ticket | `j` `k` or ↓ ↑, PgDn PgUp | scroll |
+| ticket | `t` `s` `p` `#` `a` `m` | edit title, status, priority, labels, assignees, milestone |
+| ticket | `E` | edit the description in the editor |
+| ticket | `Esc` or `q` | back to the board |
+
+The editing keys and `E` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
+
+## Moving
+
+`L` moves the selected ticket to the next column and `H` to the previous: its status changes, it takes its natural place there (priority, then ID) and the selection goes with it. `K` and `J` place it above or below its neighbour. With words or filters set, the neighbour is the card shown above or below. Pressing a move that cannot happen (first card up, last column right) does nothing and says nothing.
+
+## Editing and creating
+
+- A one-line prompt shows the field name and the current value, editable with the usual keys: characters, Backspace, ← →, Home, End. Enter saves, Esc discards. Lists (labels, assignees) are comma-separated; an empty value clears.
+- **Status** and **priority** show the allowed values as a list: ↑ ↓ and Enter choose, Esc discards. Status lists the configured statuses; priority lists high, medium, low and none.
+- `n` asks for a title and creates the ticket in the selected column's status, with the Definition of Done items `task create` adds, then selects it.
+- `E` hands the terminal to the editor on the description; closing it saves. Unchanged text saves nothing.
+- A refused value shows the core's message ("unknown status `Bogus`; statuses: …") and writes nothing.
+
+## Search and filter
+
+- `/` opens a search line on the last line of the screen, so the board stays in view. Typing narrows the board as the person types; Enter keeps the words and returns to the board, Esc discards the line.
+- `f` asks which filter (label, assignee, milestone, priority) and then offers the values the shown system's tickets use, with Any first. Values match ignoring case. Filters and words combine; a ticket is shown only when it matches all.
+- The top line shows what is in force, for example `/lock  label:fix`. `Esc` on the board clears all. Column counts show the tickets shown.
+- When nothing matches, the columns are empty and the middle of the board says "no ticket matches".
+- The selection stays on its ticket while it is shown; when it is not, it stays at the same place in its column, or on the last card there.
+
+## Changes made elsewhere
+
+Edits from the CLI, an editor, `git pull` or the web board appear within about a second, keeping the selection on the same ticket. A message says "reloaded" only when the shown tickets changed. A write that meets a changed file is refused with "the ticket changed on disk" and the board reloads. A description edit that is refused keeps its text in a temporary file whose path is shown.
+
+## Small terminals and no terminal
+
+Below 40 columns by 10 rows the board shows "terminal too small" and keys still work. Without a terminal on input or output the command prints why to stderr and exits 1.

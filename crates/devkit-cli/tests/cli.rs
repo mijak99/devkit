@@ -1068,3 +1068,48 @@ fn auto_commit_is_off_by_default_and_can_bypass_hooks() {
     ok(d, &["task", "edit", "1", "-s", "Done"]);
     assert_eq!(git(d, &["log", "--oneline"]).lines().count(), 2);
 }
+
+// TUI-001: without a terminal nothing is drawn, the reason is on stderr, exit 1.
+#[test]
+fn tui_needs_a_terminal() {
+    let r = repo(&[("app", ".")]);
+    let out = devkit(r.path(), &["tui"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty(), "nothing is drawn");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("needs a terminal"));
+}
+
+// TUI-003: a move on the terminal board writes what `task edit -s` writes.
+#[test]
+fn tui_move_matches_task_edit() {
+    use devkit_tui::app::App;
+    use devkit_tui::{KeyCode, KeyEvent, KeyModifiers};
+    let (a, b) = (repo(&[("app", ".")]), repo(&[("app", ".")]));
+    for r in [&a, &b] {
+        let t = fs::read_to_string(ticket(r.path())).unwrap();
+        fs::write(
+            ticket(r.path()),
+            t.replace(
+                "dependencies: []\n---",
+                "dependencies: []\nordinal: 1000\n---",
+            ),
+        )
+        .unwrap();
+    }
+    let ws = devkit_index::open(a.path()).unwrap();
+    let mut app = App::new(a.path(), ws, None).unwrap();
+    app.key(KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT));
+    ok(b.path(), &["task", "edit", "1", "-s", "In Progress"]);
+    let bytes = |r: &Path| {
+        fs::read_to_string(ticket(r))
+            .unwrap()
+            .lines()
+            .filter(|l| !l.starts_with("updated_date"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert!(
+        bytes(a.path()).contains("status: In Progress") && !bytes(a.path()).contains("ordinal")
+    );
+    assert_eq!(bytes(a.path()), bytes(b.path()));
+}

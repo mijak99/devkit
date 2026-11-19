@@ -2,7 +2,7 @@
 //! the CLI's `task create`/`task edit` and the web UI (WEB-004).
 
 use crate::backlog::{now_utc, ticket_file_name};
-use crate::item::{Item, Location};
+use crate::item::{Item, Kind, Location};
 use crate::relations::set_blockers;
 use crate::workspace::Change;
 use crate::{BacklogConfig, Checklist, Section, SystemDecl, TicketDoc, Value, Workspace};
@@ -256,6 +256,129 @@ pub fn archive(
         },
     ];
     Ok((to, changes))
+}
+
+/// Board order within a column: ordinal, then priority, then ID number,
+/// as Backlog.md orders its board.
+pub fn order(item: &Item) -> (i64, u8, u64, String) {
+    let t = item.ticket.clone().unwrap_or_default();
+    let prio = match t.priority.as_deref().map(str::to_lowercase).as_deref() {
+        Some("high") => 0,
+        Some("medium") => 1,
+        Some("low") => 2,
+        _ => 3,
+    };
+    let n = item
+        .id
+        .rsplit('-')
+        .next()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(u64::MAX);
+    (t.ordinal.unwrap_or(i64::MAX), prio, n, item.id.clone())
+}
+
+/// WEB-002, TUI-003: moves a ticket of `sys` to the column `status` names.
+/// To another column the status alone changes and core drops the ordinal, so
+/// the ticket takes its natural place there. Within its column it is placed
+/// after the ticket `after` names, else before the one `before` names, else
+/// last, writing only the tickets whose ordinal must change; placed where it
+/// already is, nothing is written. Returns the status as configured and the
+/// changes for `Workspace::write_all`, which refuses a file changed since it
+/// was read here.
+pub fn move_ticket(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    item: &Item,
+    status: &str,
+    after: Option<&str>,
+    before: Option<&str>,
+) -> Result<(String, Vec<Change>), String> {
+    let moved = ws
+        .items
+        .iter()
+        .position(|i| std::ptr::eq(i, item))
+        .expect("an item of the workspace");
+    let cfg = ws.backlog_config(sys).map_err(|e| e.to_string())?;
+    let status = cfg
+        .status(status)
+        .ok_or_else(|| {
+            format!(
+                "unknown status `{status}`; statuses: {}",
+                cfg.statuses.join(", ")
+            )
+        })?
+        .to_string();
+    let fields = |n: usize| ws.items[n].ticket.clone().unwrap_or_default();
+    let same_column = fields(moved)
+        .status
+        .is_some_and(|s| s.eq_ignore_ascii_case(&status));
+    let edits: Vec<(usize, TicketEdit)> = if !same_column {
+        vec![(
+            moved,
+            TicketEdit {
+                status: Some(status.clone()),
+                ..TicketEdit::default()
+            },
+        )]
+    } else {
+        let in_column = |n: usize| {
+            let i = &ws.items[n];
+            n != moved
+                && i.kind == Kind::Ticket
+                && i.system == sys.name
+                && i.location == item.location
+                && fields(n)
+                    .status
+                    .is_some_and(|s| s.eq_ignore_ascii_case(&status))
+        };
+        let mut column: Vec<usize> = (0..ws.items.len()).filter(|n| in_column(*n)).collect();
+        column.sort_by_key(|n| order(&ws.items[*n]));
+        let pos_of = |id: &str| {
+            column
+                .iter()
+                .position(|n| ws.items[*n].id.eq_ignore_ascii_case(id))
+        };
+        let at = match (after, before) {
+            (Some(a), _) => pos_of(a).map(|p| p + 1),
+            (None, Some(b)) => pos_of(b),
+            (None, None) => None,
+        }
+        .unwrap_or(column.len());
+        let mut was = column.clone();
+        was.push(moved);
+        was.sort_by_key(|n| order(&ws.items[*n]));
+        column.insert(at, moved);
+        let with_ordinals: Vec<(usize, Option<i64>)> = if column == was {
+            Vec::new()
+        } else {
+            column.iter().map(|n| (*n, fields(*n).ordinal)).collect()
+        };
+        place(&with_ordinals, moved)
+            .into_iter()
+            .map(|(n, o)| {
+                (
+                    n,
+                    TicketEdit {
+                        ordinal: Some(o),
+                        ..TicketEdit::default()
+                    },
+                )
+            })
+            .collect()
+    };
+    let mut changes = Vec::new();
+    for (n, e) in &edits {
+        let it = &ws.items[*n];
+        let src = std::fs::read_to_string(ws.root.join(&it.path))
+            .map_err(|e| format!("{}: {e}", it.path.display()))?;
+        let text = edit(ws, sys, &src, e).map_err(|e| format!("{}: {e}", it.id))?;
+        changes.push(Change {
+            path: it.path.clone(),
+            expected: Some(src),
+            text: Some(text),
+        });
+    }
+    Ok((status, changes))
 }
 
 /// Ordinals after moving one ticket within its column (WEB-002). `column`

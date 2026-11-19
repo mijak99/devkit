@@ -1,0 +1,50 @@
+# Terminal UI
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007
+
+How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
+
+## Shape
+
+`devkit-tui` depends on core and index, not on the web crate. It draws with `ratatui` over `crossterm` and runs one loop on one thread: wait for a key for up to 300 ms, apply it, then compare the repository stamp and reload when it differs, then redraw.
+
+The code is three layers:
+
+- **model**: `App` holds the opened workspace, the shown system, the selection by ticket ID, the search words and filters, and the current mode (board, ticket view, prompt, choice). It knows nothing of the terminal.
+- **update**: `App::key(key) -> Effect` changes the model, performs the writes through core, and returns what is left to do outside it: nothing, run the editor, or quit.
+- **view**: `draw(&App, &mut Frame)` renders the model and returns nothing.
+
+Tests drive `key` with scripted keys on a temporary repository, assert on the files written, and draw into ratatui's `TestBackend` to assert on the text of the board.
+
+## Reading
+
+The workspace is opened through the index like every command ([index.md](index.md)). The board's tickets, their order, filters and search come from core:
+
+- `tickets::order`, the board order shared with the web board;
+- `search::Filter` and `search::Query`, the matching of `search` ([web.md](web.md#search)); the board keeps the tickets of the shown system among the hits.
+
+## Writing
+
+Every write is a core operation returning file changes for `Workspace::write_all`, which refuses a file that changed since it was read (TUI-007):
+
+- `tickets::edit` and `tickets::create` for fields and new tickets;
+- `tickets::move_ticket(ws, sys, item, status, after, before)` for moves. The web server's move route calls the same function, so the web board and the terminal board write the same bytes (TUI-003, WEB-002). Its input is the target status and, within the column, the ticket it follows or precedes. It reads the files as they are when it runs, so a move lands on top of an edit made elsewhere.
+
+A field edit is made on the file as it was when its prompt opened and written against that text, so a file that changed meanwhile is refused (TUI-007). Like the web board, the terminal board writes files and does not commit; `auto_commit` belongs to the CLI commands (CLI-010).
+
+## Changes on disk
+
+`Workspace::change_stamp(root)`, the hash over `devkit.toml`, the settings files and every source file's path, modification time and size, serves the web server's change notification and the terminal board's poll alike. The terminal board compares it after each wait and reloads the workspace, restoring the selection by ID, when it differs.
+
+## The editor
+
+For a description edit the terminal is restored, the ticket's description is written to a temporary file and the editor named by `VISUAL`, else `EDITOR`, else `notepad` on Windows and `vi` elsewhere, runs with it; the board then takes the terminal back. Text that comes back unchanged writes nothing. Changed text goes through `tickets::edit` with the file as it was when the editor opened; if the ticket changed meanwhile the write is refused and the temporary file stays, its path shown.
+
+## Terminal state
+
+Raw mode and the alternate screen are entered through a guard whose drop and a panic hook restore them, so no exit path leaves the terminal broken (TUI-001). Without a terminal on both input and output the command fails before touching the terminal.
+
+## Where to look
+
+- `crates/devkit-tui/src/`
+- `crates/devkit-core/src/tickets.rs` (`order`, `move_ticket`), `workspace.rs` (`change_stamp`)
+- `crates/devkit-cli/src/main.rs` (`tui`)

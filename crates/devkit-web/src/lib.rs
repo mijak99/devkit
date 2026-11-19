@@ -7,7 +7,6 @@ use devkit_core::item::{Item, Kind, Location, ReqStatus};
 use devkit_core::relations::{self, RelationType};
 use devkit_core::search::{self, Filter};
 use devkit_core::tickets::{self, TicketEdit};
-use devkit_core::workspace::Change;
 use devkit_core::{
     BacklogConfig, Checklist, End, Resolution, Section, SystemDecl, TicketDoc, Workspace,
 };
@@ -281,25 +280,6 @@ fn location(l: Location) -> &'static str {
     }
 }
 
-/// Board order within a column: ordinal, then priority, then ID number,
-/// as Backlog.md orders its board.
-fn order(item: &Item) -> (i64, u8, u64, String) {
-    let t = item.ticket.clone().unwrap_or_default();
-    let prio = match t.priority.as_deref().map(str::to_lowercase).as_deref() {
-        Some("high") => 0,
-        Some("medium") => 1,
-        Some("low") => 2,
-        _ => 3,
-    };
-    let n = item
-        .id
-        .rsplit('-')
-        .next()
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(u64::MAX);
-    (t.ordinal.unwrap_or(i64::MAX), prio, n, item.id.clone())
-}
-
 fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
     let name = param(query, "system")
@@ -321,7 +301,7 @@ fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         })
         .filter(|i| filter.matches(i.ticket.as_ref()))
         .collect();
-    items.sort_by_key(|i| order(i));
+    items.sort_by_key(|i| tickets::order(i));
     let mut statuses = cfg.statuses.clone();
     for i in &items {
         if let Some(s) = i.ticket.as_ref().and_then(|t| t.status.clone())
@@ -445,7 +425,7 @@ fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
             .filter(|i| counted(i) && same(&status(i), &done))
             .count();
         let mut cards: Vec<&Item> = mine.into_iter().filter(|i| shown(i)).collect();
-        cards.sort_by_key(|i| (rank(i), order(i)));
+        cards.sort_by_key(|i| (rank(i), tickets::order(i)));
         out.push(json!({
             "key": c.key, "id": c.id, "title": c.title, "done": finished, "total": total,
             "tickets": cards.iter().map(|i| card(i)).collect::<Vec<_>>(),
@@ -810,105 +790,21 @@ struct Move {
     before: Option<String>,
 }
 
-/// WEB-002: to another column, the status alone; within the column, a new
-/// place, writing only the tickets whose ordinal must change, as one batch.
+/// WEB-002: see `tickets::move_ticket`.
 fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Json, (u16, String)> {
     let m: Move = parse(body)?;
     let ws = open(ctx)?;
     let sys = system(&ws, system_name)?;
     let item = ticket(&ws, system_name, id)?;
-    let moved = ws
-        .items
-        .iter()
-        .position(|i| std::ptr::eq(i, item))
-        .expect("an item of the workspace");
-    let cfg = ws.backlog_config(sys).map_err(|e| (500, e.to_string()))?;
-    let status = cfg
-        .status(&m.status)
-        .ok_or_else(|| {
-            (
-                400,
-                format!(
-                    "unknown status `{}`; statuses: {}",
-                    m.status,
-                    cfg.statuses.join(", ")
-                ),
-            )
-        })?
-        .to_string();
-    let fields = |n: usize| ws.items[n].ticket.clone().unwrap_or_default();
-    let same_column = fields(moved)
-        .status
-        .is_some_and(|s| s.eq_ignore_ascii_case(&status));
-    let edits: Vec<(usize, TicketEdit)> = if !same_column {
-        // Another column: the status alone; core drops the ordinal, so the
-        // ticket takes its natural place there.
-        vec![(
-            moved,
-            TicketEdit {
-                status: Some(status.clone()),
-                ..TicketEdit::default()
-            },
-        )]
-    } else {
-        let in_column = |n: usize| {
-            let i = &ws.items[n];
-            n != moved
-                && i.kind == Kind::Ticket
-                && i.system == sys.name
-                && i.location == item.location
-                && fields(n)
-                    .status
-                    .is_some_and(|s| s.eq_ignore_ascii_case(&status))
-        };
-        let mut column: Vec<usize> = (0..ws.items.len()).filter(|n| in_column(*n)).collect();
-        column.sort_by_key(|n| order(&ws.items[*n]));
-        let pos_of = |id: &str| {
-            column
-                .iter()
-                .position(|n| ws.items[*n].id.eq_ignore_ascii_case(id))
-        };
-        let at = match (&m.after, &m.before) {
-            (Some(a), _) => pos_of(a).map(|p| p + 1),
-            (None, Some(b)) => pos_of(b),
-            (None, None) => None,
-        }
-        .unwrap_or(column.len());
-        let mut before = column.clone();
-        before.push(moved);
-        before.sort_by_key(|n| order(&ws.items[*n]));
-        column.insert(at, moved);
-        // Dropped where it already was: nothing to write.
-        let with_ordinals: Vec<(usize, Option<i64>)> = if column == before {
-            Vec::new()
-        } else {
-            column.iter().map(|n| (*n, fields(*n).ordinal)).collect()
-        };
-        tickets::place(&with_ordinals, moved)
-            .into_iter()
-            .map(|(n, o)| {
-                (
-                    n,
-                    TicketEdit {
-                        ordinal: Some(o),
-                        ..TicketEdit::default()
-                    },
-                )
-            })
-            .collect()
-    };
-    let mut changes = Vec::new();
-    for (n, edit) in &edits {
-        let it = &ws.items[*n];
-        let src = read(&ws, it)?;
-        let text =
-            tickets::edit(&ws, sys, &src, edit).map_err(|e| (400, format!("{}: {e}", it.id)))?;
-        changes.push(Change {
-            path: it.path.clone(),
-            expected: Some(src),
-            text: Some(text),
-        });
-    }
+    let (status, changes) = tickets::move_ticket(
+        &ws,
+        sys,
+        item,
+        &m.status,
+        m.after.as_deref(),
+        m.before.as_deref(),
+    )
+    .map_err(|e| (400, e))?;
     ws.write_all(&changes).map_err(|e| (409, e.to_string()))?;
     Ok(json!({"moved": item.id, "status": status, "written": changes.len()}))
 }
@@ -929,32 +825,12 @@ fn changes(ctx: &Ctx, query: &str) -> Json {
     let since = param(query, "since").unwrap_or_default();
     let deadline = Instant::now() + Duration::from_secs(25);
     loop {
-        let now = stamp(&ctx.root);
+        let now = Workspace::change_stamp(&ctx.root);
         if now != since || Instant::now() >= deadline {
             return json!({"stamp": now});
         }
         std::thread::sleep(Duration::from_millis(300));
     }
-}
-
-/// A hash over `devkit.toml` and every source file's path, modification
-/// time and size: the listing the index uses, read without opening files.
-pub fn stamp(root: &Path) -> String {
-    let mut h = DefaultHasher::new();
-    if let Ok((config, text)) = Workspace::read_config(root) {
-        text.hash(&mut h);
-        // Settings live outside the item files.
-        for s in &config.systems {
-            let yml = root.join(&s.locations.backlog).join("config.yml");
-            std::fs::read_to_string(yml)
-                .unwrap_or_default()
-                .hash(&mut h);
-        }
-        for s in Workspace::sources(root, &config) {
-            (&s.path, s.modified, s.len).hash(&mut h);
-        }
-    }
-    format!("{:016x}", h.finish())
 }
 
 // ---- configuration (WEB-009) ----
@@ -976,7 +852,7 @@ fn active_milestones<'a>(ws: &'a Workspace, sys: &'a str) -> Vec<&'a Item> {
         .items_of(sys)
         .filter(|i| i.kind == Kind::Milestone && i.location == Location::Active)
         .collect();
-    m.sort_by_key(|i| order(i));
+    m.sort_by_key(|i| tickets::order(i));
     m
 }
 

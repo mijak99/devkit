@@ -1,0 +1,17 @@
+[package]
+name = "devkit-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+devkit-core.workspace = true
+devkit-index.workspace = true
+ratatui.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

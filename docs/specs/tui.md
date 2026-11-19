@@ -1,0 +1,87 @@
+---
+capability: Terminal UI
+code: TUI
+---
+# Terminal UI
+
+Purpose: a terminal board for viewing, editing and moving tickets, with the same semantics and the same file writes as the CLI and the web board.
+
+## Requirements
+
+### TUI-001: Start
+Status: approved
+`tui` SHALL open the board in the terminal from the same binary, with no other runtime, and restore the terminal when it ends, whether by quitting, an error or a panic. With several systems it SHALL open on the system given by `--system`, else the one containing the working directory, else the first declared, and a key SHALL switch to the next system. When input or output is not a terminal it SHALL draw nothing, print why to stderr and exit 1.
+
+#### Scenario: Piped output
+- GIVEN standard output is a file
+- WHEN `tui` runs
+- THEN nothing is drawn, the reason is on stderr and the exit code is 1
+
+### TUI-002: Board
+Status: approved
+The board SHALL show the active tickets of the shown system in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. The selection SHALL be kept by ticket ID when the board is redrawn after a change.
+
+### TUI-003: Move and reorder
+Status: approved
+Moving the selected ticket to the next or previous column SHALL change its status only and remove its ordinal, writing the same bytes as `task edit -s` (CLI-008, WEB-002). Moving it up or down within its column SHALL place it before the card shown above it or after the card shown below it, writing the moved ticket and only those other tickets whose ordinal must change for the new order to hold. A move that changes nothing, at the first or last card or past the last column, SHALL write nothing. The selection SHALL follow the ticket. A move the files refuse SHALL leave the board as it was and show the reason.
+
+#### Scenario: First reorder in a column without ordinals
+- GIVEN a column whose tickets have no ordinal and the second card selected
+- WHEN it is moved up
+- THEN only that ticket's file is written and it is first
+
+#### Scenario: Move at the top
+- GIVEN the first card of a column selected
+- WHEN it is moved up
+- THEN no file is written
+
+#### Scenario: Move to a status the configuration does not list
+- GIVEN a ticket in the last configured column and a trailing column of an unlisted status
+- WHEN it is moved into the trailing column
+- THEN no file is written and the message names the unknown status
+
+#### Scenario: Same bytes as the CLI
+- GIVEN a ticket in "To Do"
+- WHEN it is moved to the next column and, in a copy of the repository, `task edit -s` sets that status
+- THEN both files are byte-identical apart from `updated_date`
+
+### TUI-004: Ticket view
+Status: approved
+Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, as written in the file, until it is closed.
+
+### TUI-005: Edit and create
+Status: approved
+From the board or the ticket view a person SHALL be able to edit a ticket's title, status, priority, labels, assignees and milestone, each by a one-line prompt holding the current value, with status and priority chosen from their allowed values, and its description in the editor named by `VISUAL` or `EDITOR`. A person SHALL be able to create a ticket from a title; it takes the status of the selected column. Every write SHALL go through the same core operations as `task edit` and `task create`, so the same change yields the same file content (WEB-004). A value the core refuses SHALL write nothing and show the core's message.
+
+#### Scenario: Empty title
+- GIVEN the title prompt
+- WHEN the text is cleared and saved
+- THEN no file is written and the message says the title is empty
+
+### TUI-006: Search and filter
+Status: approved
+A person SHALL be able to type words that narrow the board to the tickets whose ID, title or text hold every word, ignoring case, and to set a label, assignee, milestone or priority filter that narrows it to the tickets matching all filters set. Words and filters SHALL combine and use the matching of `search` (CLI-009, WEB-006). The columns SHALL keep showing, with the number of tickets shown, and the words and filters in force SHALL be shown on the board until cleared. Moving a ticket within a column while the board is narrowed SHALL place it relative to the cards shown (TUI-003).
+
+#### Scenario: Words and a filter
+- GIVEN tickets where two hold "lock", one of which is labelled `fix`
+- WHEN the words "lock" and the label `fix` are set
+- THEN only the labelled one is shown, and clearing the filter shows both
+
+#### Scenario: Nothing matches
+- GIVEN words that no ticket holds
+- WHEN they are entered
+- THEN every column is empty and a line says no ticket matches
+
+### TUI-007: Changes on disk
+Status: approved
+Changes made to the files while the board is open SHALL appear within about a second, without restarting it. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.
+
+#### Scenario: Edited elsewhere
+- GIVEN the board open and a ticket's file then changed by another program
+- WHEN the board next polls
+- THEN the board shows the change
+
+#### Scenario: Stale description
+- GIVEN a description opened in the editor and the ticket file changed meanwhile
+- WHEN the editor closes
+- THEN nothing is written and the path of a file with the edited text is shown

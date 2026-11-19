@@ -70,6 +70,8 @@ enum Cmd {
         #[arg(long)]
         dry_run: bool,
     },
+    /// The terminal board: view, search, edit and move tickets.
+    Tui,
     /// The web board on 127.0.0.1; prints its address.
     Serve {
         /// Port to try first (default: default_port from backlog/config.yml);
@@ -319,6 +321,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Hook(HookCmd::Install) => return install_hook(&ws),
         Cmd::Release(c) => return release::run(&ws, &c),
         Cmd::Serve { port, no_open } => return serve(&ws, scope, port, no_open),
+        Cmd::Tui => return devkit_tui::run(&ws.root, scope.map(|s| s.name.as_str())),
         Cmd::Check(a) => return check(&ws, scope, &a),
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),

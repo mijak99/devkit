@@ -26,6 +26,7 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit migrate [--dry-run]` | bring files up to this devkit's schema, and commit |
 | `devkit hook install` | install the commit-msg hook that checks trailers |
 | `devkit serve` | the web board on 127.0.0.1 |
+| `devkit tui` | the terminal board: view, search, edit and move tickets |
 | `devkit init` | add the devkit pointer to `AGENTS.md` and `CLAUDE.md` |
 | `devkit instructions [topic]` | this guide, or one section of it |
 

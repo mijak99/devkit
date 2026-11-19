@@ -1,0 +1,577 @@
+//! The terminal board, driven with keys against temporary repositories.
+
+use devkit_core::tickets::{self, TicketEdit};
+use devkit_tui::app::{App, Effect};
+use devkit_tui::view;
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+fn write(root: &Path, rel: &str, text: &str) {
+    let p = root.join(rel);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, text).unwrap();
+}
+
+/// A ticket file; `extra` is more frontmatter lines.
+fn ticket(id: &str, status: &str, ordinal: Option<i64>, extra: &str, desc: &str) -> String {
+    let o = ordinal
+        .map(|o| format!("ordinal: {o}\n"))
+        .unwrap_or_default();
+    format!(
+        "---\nid: {id}\ntitle: T {id}\nstatus: {status}\nlabels: []\n{extra}{o}---\n\n## Description\n\n<!-- SECTION:DESCRIPTION:BEGIN -->\n{desc}\n<!-- SECTION:DESCRIPTION:END -->\n\n## Acceptance Criteria\n<!-- AC:BEGIN -->\n- [ ] #1 Works\n<!-- AC:END -->\n"
+    )
+}
+
+const CONFIG: &str = "task_prefix: \"task\"\ndefault_status: \"To Do\"\nstatuses: [\"To Do\", \"In Progress\", \"Done\"]\ndefinition_of_done: [\"tests pass\"]\n";
+
+fn skeleton(systems: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut toml = String::from("schema = 1\n");
+    for (name, path) in systems {
+        toml += &format!("[[system]]\nname = \"{name}\"\npath = \"{path}\"\n");
+        write(
+            dir.path(),
+            format!("{path}/backlog/config.yml").trim_start_matches("./"),
+            CONFIG,
+        );
+    }
+    write(dir.path(), "devkit.toml", &toml);
+    dir
+}
+
+/// TASK-1 and TASK-2 in To Do (ordinals when `ordinals`), TASK-3 in
+/// In Progress. TASK-1 is high priority and labelled fix, and both of the
+/// first two hold "lock".
+fn repo(ordinals: bool) -> tempfile::TempDir {
+    let dir = skeleton(&[("app", ".")]);
+    let r = dir.path();
+    let o = |n| ordinals.then_some(n);
+    write(
+        r,
+        "backlog/tasks/task-1 - One.md",
+        &ticket(
+            "TASK-1",
+            "To Do",
+            o(1000),
+            "priority: high\n",
+            "Lock accounts",
+        ),
+    );
+    let t1 = fs::read_to_string(r.join("backlog/tasks/task-1 - One.md"))
+        .unwrap()
+        .replace("labels: []", "labels:\n  - fix");
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    write(
+        r,
+        "backlog/tasks/task-2 - Two.md",
+        &ticket("TASK-2", "To Do", o(2000), "", "Lock doors"),
+    );
+    write(
+        r,
+        "backlog/tasks/task-3 - Three.md",
+        &ticket("TASK-3", "In Progress", None, "", "Other"),
+    );
+    dir
+}
+
+fn app(root: &Path) -> App {
+    let ws = devkit_index::open(root).unwrap();
+    App::new(root, ws, None).unwrap()
+}
+
+fn code(app: &mut App, c: KeyCode) -> Effect {
+    app.key(KeyEvent::new(c, KeyModifiers::NONE))
+}
+
+fn press(app: &mut App, keys: &str) {
+    for c in keys.chars() {
+        code(app, KeyCode::Char(c));
+    }
+}
+
+fn screen(app: &mut App, w: u16, h: u16) -> String {
+    app.set_size(w, h);
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    t.draw(|f| view::draw(app, f)).unwrap();
+    let b = t.backend().buffer();
+    (0..h)
+        .map(|y| (0..w).map(|x| b[(x, y)].symbol()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn files(root: &Path) -> BTreeMap<String, String> {
+    fs::read_dir(root.join("backlog/tasks"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .map(|p| {
+            (
+                p.file_name().unwrap().to_string_lossy().into(),
+                fs::read_to_string(p).unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn file(root: &Path, id: &str) -> String {
+    files(root)
+        .into_iter()
+        .find(|(n, _)| n.starts_with(&id.to_lowercase()))
+        .unwrap()
+        .1
+}
+
+fn ids(app: &App, col: usize) -> Vec<String> {
+    app.cols[col]
+        .cards
+        .iter()
+        .map(|n| app.ws.items[*n].id.clone())
+        .collect()
+}
+
+fn changed(a: &BTreeMap<String, String>, b: &BTreeMap<String, String>) -> Vec<String> {
+    b.iter()
+        .filter(|(k, v)| a.get(*k) != Some(*v))
+        .map(|(k, _)| k.clone())
+        .collect()
+}
+
+fn without_dates(s: &str) -> String {
+    s.lines()
+        .filter(|l| !l.starts_with("updated_date"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+// TUI-001
+#[test]
+fn opens_on_the_named_system_and_tab_switches() {
+    let dir = skeleton(&[("a", "a"), ("b", "b")]);
+    write(
+        dir.path(),
+        "a/backlog/tasks/task-1 - A.md",
+        &ticket("TASK-1", "To Do", None, "", "x"),
+    );
+    write(
+        dir.path(),
+        "b/backlog/tasks/task-1 - B.md",
+        &ticket("TASK-1", "Done", None, "", "x"),
+    );
+    let ws = devkit_index::open(dir.path()).unwrap();
+    let mut app = App::new(dir.path(), ws, Some("b")).unwrap();
+    assert_eq!(app.system, "b");
+    assert!(screen(&mut app, 100, 20).contains("[system: b]"));
+    code(&mut app, KeyCode::Tab);
+    assert_eq!(app.system, "a");
+    assert_eq!(ids(&app, 0), ["TASK-1"]);
+    let ws = devkit_index::open(dir.path()).unwrap();
+    let e = App::new(dir.path(), ws, Some("zzz")).err().unwrap();
+    assert!(e.contains("systems: a, b"), "{e}");
+}
+
+// TUI-001
+#[test]
+fn a_small_terminal_says_so() {
+    let dir = repo(true);
+    assert!(screen(&mut app(dir.path()), 30, 8).contains("terminal too small"));
+}
+
+// TUI-002
+#[test]
+fn board_has_a_column_per_status_in_board_order() {
+    let dir = repo(true);
+    write(
+        dir.path(),
+        "backlog/tasks/task-4 - Four.md",
+        &ticket("TASK-4", "Blocked", None, "", "x"),
+    );
+    let mut a = app(dir.path());
+    let s = screen(&mut a, 120, 20);
+    for head in ["To Do (2)", "In Progress (1)", "Done (0)", "Blocked (1)"] {
+        assert!(s.contains(head), "{head}\n{s}");
+    }
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-2"]);
+    assert!(s.find("TASK-1").unwrap() < s.find("TASK-2").unwrap());
+    assert!(s.contains("TASK-1 !"), "priority mark\n{s}");
+    assert!(s.contains("0/1"), "acceptance progress\n{s}");
+}
+
+// TUI-002
+#[test]
+fn a_wide_board_scrolls_to_the_selected_column() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "ll");
+    let s = screen(&mut a, 60, 20);
+    assert!(s.contains("Done (0)") && !s.contains("To Do (2)"), "{s}");
+}
+
+// TUI-003
+#[test]
+fn moving_to_the_next_column_writes_the_status_only() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let before = files(dir.path());
+    press(&mut a, "L");
+    let after = files(dir.path());
+    assert_eq!(changed(&before, &after), ["task-1 - One.md"]);
+    let t = file(dir.path(), "task-1");
+    assert!(
+        t.contains("status: In Progress") && !t.contains("ordinal"),
+        "{t}"
+    );
+    assert_eq!(
+        (a.col, ids(&a, 1)),
+        (1, vec!["TASK-1".to_string(), "TASK-3".into()])
+    );
+    // The selection followed the ticket.
+    assert_eq!(
+        a.current().map(|n| a.ws.items[n].id.clone()).as_deref(),
+        Some("TASK-1")
+    );
+    press(&mut a, "H");
+    assert_eq!(a.col, 0);
+}
+
+// TUI-003
+#[test]
+fn first_reorder_in_a_column_without_ordinals_writes_one_file() {
+    let dir = repo(false);
+    let mut a = app(dir.path());
+    let before = files(dir.path());
+    press(&mut a, "jK");
+    assert_eq!(changed(&before, &files(dir.path())), ["task-2 - Two.md"]);
+    assert_eq!(ids(&a, 0), ["TASK-2", "TASK-1"]);
+}
+
+// TUI-003
+#[test]
+fn a_move_that_changes_nothing_writes_nothing() {
+    let dir = repo(true);
+    let before = files(dir.path());
+    let mut a = app(dir.path());
+    press(&mut a, "KH"); // the first card up, the first column left
+    press(&mut a, "jJ"); // the last card down
+    assert_eq!(files(dir.path()), before);
+    assert!(a.message.is_none());
+}
+
+// TUI-003
+#[test]
+fn a_move_is_applied_to_the_file_as_it_is() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let t1 = file(dir.path(), "task-1").replace("T TASK-1", "Edited elsewhere");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t1);
+    press(&mut a, "L");
+    let t = file(dir.path(), "task-1");
+    assert!(
+        t.contains("title: Edited elsewhere") && t.contains("status: In Progress"),
+        "{t}"
+    );
+}
+
+// TUI-003
+#[test]
+fn a_move_the_core_refuses_changes_nothing() {
+    let dir = repo(true);
+    write(
+        dir.path(),
+        "backlog/tasks/task-5 - Five.md",
+        &ticket("TASK-5", "Done", None, "", "x"),
+    );
+    write(
+        dir.path(),
+        "backlog/tasks/task-4 - Four.md",
+        &ticket("TASK-4", "Blocked", None, "", "x"),
+    );
+    let mut a = app(dir.path());
+    let before = files(dir.path());
+    press(&mut a, "ll");
+    press(&mut a, "L"); // to the column of a status the configuration does not list
+    assert_eq!(files(dir.path()), before);
+    let m = a.message.as_ref().unwrap();
+    assert!(
+        m.error && m.text.contains("unknown status `Blocked`"),
+        "{}",
+        m.text
+    );
+    assert_eq!(ids(&a, 2), ["TASK-5"]);
+}
+
+// TUI-004
+#[test]
+fn the_ticket_view_shows_every_section() {
+    let dir = repo(true);
+    let t = file(dir.path(), "task-1").replace(
+        "\n## Acceptance",
+        "\n## Implementation Plan\n\n<!-- SECTION:PLAN:BEGIN -->\nStep one\n<!-- SECTION:PLAN:END -->\n\n## Acceptance",
+    );
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t);
+    let mut a = app(dir.path());
+    code(&mut a, KeyCode::Enter);
+    let s = screen(&mut a, 80, 30);
+    for want in [
+        "TASK-1  T TASK-1",
+        "Status:     To Do",
+        "Priority:   high",
+        "Labels:     fix",
+        "Lock accounts",
+        "[ ] #1 Works",
+        "Step one",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+    assert!(!s.contains("<!--"));
+    let long = (0..80)
+        .map(|i| format!("- line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    write(
+        dir.path(),
+        "backlog/tasks/task-1 - One.md",
+        &file(dir.path(), "task-1").replace("Lock accounts", &long),
+    );
+    a.tick();
+    press(&mut a, "G");
+    let s = screen(&mut a, 80, 30);
+    assert!(
+        s.contains("[ ] #1 Works") && !s.contains("TASK-1  T TASK-1"),
+        "{s}"
+    );
+    code(&mut a, KeyCode::Esc);
+    assert!(screen(&mut a, 80, 30).contains("To Do (2)"));
+}
+
+// TUI-005
+#[test]
+fn field_edits_write_what_the_core_writes() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let before = file(dir.path(), "task-1");
+    press(&mut a, "t");
+    for _ in 0..8 {
+        code(&mut a, KeyCode::Backspace);
+    }
+    press(&mut a, "New title");
+    code(&mut a, KeyCode::Enter);
+    let ws = devkit_index::open(dir.path()).unwrap();
+    let want = tickets::edit(
+        &ws,
+        ws.system("app").unwrap(),
+        &before,
+        &TicketEdit {
+            title: Some("New title".into()),
+            ..TicketEdit::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        without_dates(&file(dir.path(), "task-1")),
+        without_dates(&want)
+    );
+    // Status and priority are chosen from lists; labels and assignees are typed.
+    press(&mut a, "s");
+    code(&mut a, KeyCode::Down);
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "pjj");
+    code(&mut a, KeyCode::Enter);
+    let t = file(dir.path(), "task-1");
+    assert!(
+        t.contains("status: In Progress") && t.contains("priority: low"),
+        "{t}"
+    );
+    press(&mut a, "#, new");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "ame");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "mv1");
+    code(&mut a, KeyCode::Enter);
+    let t = file(dir.path(), "task-1");
+    assert!(
+        t.contains("- fix")
+            && t.contains("- new")
+            && t.contains("- me")
+            && t.contains("milestone: v1"),
+        "{t}"
+    );
+}
+
+// TUI-005
+#[test]
+fn a_value_the_core_refuses_writes_nothing() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let before = files(dir.path());
+    press(&mut a, "t");
+    for _ in 0..8 {
+        code(&mut a, KeyCode::Backspace);
+    }
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(files(dir.path()), before);
+    assert!(a.message.as_ref().unwrap().text.contains("title is empty"));
+}
+
+// TUI-005
+#[test]
+fn a_new_ticket_takes_the_columns_status() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "lnBrand new");
+    code(&mut a, KeyCode::Enter);
+    let t = file(dir.path(), "task-4");
+    assert!(
+        t.contains("title: Brand new")
+            && t.contains("status: In Progress")
+            && t.contains("tests pass"),
+        "{t}"
+    );
+    assert_eq!(
+        a.current().map(|n| a.ws.items[n].id.clone()).as_deref(),
+        Some("TASK-4")
+    );
+}
+
+// TUI-005
+#[test]
+fn the_description_goes_through_the_editor_and_the_core() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let Effect::Edit(req) = press_e(&mut a) else {
+        panic!("no editor")
+    };
+    assert_eq!(req.text, "Lock accounts");
+    let tmp = dir.path().join("edit.md");
+    assert!(
+        !a.finish_edit(req, "Lock accounts\n", &tmp),
+        "unchanged text saves nothing"
+    );
+    assert!(file(dir.path(), "task-1").contains("Lock accounts"));
+    let Effect::Edit(req) = press_e(&mut a) else {
+        panic!()
+    };
+    assert!(!a.finish_edit(req, "Rewritten\nin two lines\n", &tmp));
+    assert!(
+        file(dir.path(), "task-1")
+            .contains("Rewritten\nin two lines\n<!-- SECTION:DESCRIPTION:END -->")
+    );
+}
+
+fn press_e(a: &mut App) -> Effect {
+    a.key(KeyEvent::new(KeyCode::Char('E'), KeyModifiers::SHIFT))
+}
+
+// TUI-006
+#[test]
+fn words_and_a_filter_narrow_the_board() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "/lock");
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-2"], "narrowed as typed");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "f");
+    code(&mut a, KeyCode::Enter); // label
+    code(&mut a, KeyCode::Down); // Any, fix
+    code(&mut a, KeyCode::Enter);
+    let s = screen(&mut a, 100, 20);
+    assert_eq!(ids(&a, 0), ["TASK-1"]);
+    assert!(
+        s.contains("To Do (1)") && s.contains("In Progress (0)") && s.contains("/lock  label:fix"),
+        "{s}"
+    );
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-2"]);
+    assert_eq!(ids(&a, 1), ["TASK-3"]);
+}
+
+// TUI-006
+#[test]
+fn cancelling_a_search_restores_the_board_and_nothing_matching_says_so() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "/zzz");
+    assert!(screen(&mut a, 100, 20).contains("no ticket matches"));
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-2"]);
+}
+
+// TUI-006
+#[test]
+fn reordering_while_narrowed_uses_the_cards_shown() {
+    let dir = repo(false);
+    let t3 = ticket("TASK-3", "To Do", None, "", "x").replace("labels: []", "labels:\n  - fix");
+    write(dir.path(), "backlog/tasks/task-3 - Three.md", &t3);
+    let mut a = app(dir.path());
+    press(&mut a, "f");
+    code(&mut a, KeyCode::Enter);
+    code(&mut a, KeyCode::Down);
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-3"]);
+    let before = files(dir.path());
+    press(&mut a, "jK");
+    assert_eq!(changed(&before, &files(dir.path())), ["task-3 - Three.md"]);
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(ids(&a, 0), ["TASK-3", "TASK-1", "TASK-2"]);
+}
+
+// TUI-007
+#[test]
+fn changes_on_disk_appear_and_the_selection_stays() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "j");
+    let t1 = file(dir.path(), "task-1").replace("status: To Do", "status: Done");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t1);
+    assert!(a.tick());
+    assert_eq!(ids(&a, 0), ["TASK-2"]);
+    assert_eq!(ids(&a, 2), ["TASK-1"]);
+    assert_eq!(
+        a.current().map(|n| a.ws.items[n].id.clone()).as_deref(),
+        Some("TASK-2")
+    );
+    assert_eq!(a.message.as_ref().unwrap().text, "reloaded");
+    assert!(!a.tick(), "nothing changed");
+}
+
+// TUI-007
+#[test]
+fn a_stale_field_write_is_refused() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "t");
+    let t1 = file(dir.path(), "task-1").replace("status: To Do", "status: Done");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t1);
+    press(&mut a, "x");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(file(dir.path(), "task-1"), t1);
+    assert!(a.message.as_ref().unwrap().text.contains("changed on disk"));
+    assert_eq!(ids(&a, 2), ["TASK-1"], "the board shows the file as it is");
+}
+
+// TUI-007
+#[test]
+fn a_stale_description_keeps_the_editors_text() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let Effect::Edit(req) = press_e(&mut a) else {
+        panic!()
+    };
+    let t1 = file(dir.path(), "task-1").replace("status: To Do", "status: Done");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t1);
+    let tmp = dir.path().join("kept.md");
+    assert!(
+        a.finish_edit(req, "Mine\n", &tmp),
+        "the file with the text must stay"
+    );
+    assert_eq!(file(dir.path(), "task-1"), t1);
+    let m = a.message.as_ref().unwrap();
+    assert!(
+        m.text.contains("changed on disk") && m.text.contains("kept.md"),
+        "{}",
+        m.text
+    );
+}

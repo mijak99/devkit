@@ -1056,6 +1056,29 @@ fn depth(dir: &Path, path: &Path) -> Option<usize> {
 }
 
 /// Modification time (ns since the epoch) and length from `meta`.
+impl Workspace {
+    /// WEB-005, TUI-007: a hash over `devkit.toml`, each system's settings
+    /// and every source file's path, modification time and size: the listing
+    /// the index uses, read without opening the item files. It differs
+    /// whenever the repository's files do.
+    pub fn change_stamp(root: &Path) -> String {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        if let Ok((config, text)) = Workspace::read_config(root) {
+            text.hash(&mut h);
+            // Settings live outside the item files.
+            for s in &config.systems {
+                let yml = root.join(&s.locations.backlog).join("config.yml");
+                fs::read_to_string(yml).unwrap_or_default().hash(&mut h);
+            }
+            for s in Workspace::sources(root, &config) {
+                (&s.path, s.modified, s.len).hash(&mut h);
+            }
+        }
+        format!("{:016x}", h.finish())
+    }
+}
+
 fn stamp(meta: Option<fs::Metadata>) -> (i64, u64) {
     meta.map_or((0, 0), |m| {
         let t = m

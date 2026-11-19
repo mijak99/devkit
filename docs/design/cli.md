@@ -1,5 +1,5 @@
 # Command line
-Specs: CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
+Specs: TUI-001, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -22,6 +22,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `hook install`, `hook commit-msg <file>` | install and run the commit-msg hook ([commits.md](commits.md)) |
 | `release notes\|diff <system> <version>`, `release show <system> <name>` | release content, planned versus shipped, composite releases ([releases.md](releases.md)) |
 | `serve [--port <n>] [--no-open]` | the web board on 127.0.0.1, printing its address ([web.md](web.md)) |
+| `tui` | the terminal board ([tui.md](tui.md)) |
 | `instructions [topic]` | the agent usage guide, or one of its `##` sections |
 | `init` | write devkit's block into `AGENTS.md` and `CLAUDE.md` |
 

@@ -9,6 +9,7 @@ repository.workspace = true
 clap.workspace = true
 devkit-core.workspace = true
 devkit-index.workspace = true
+devkit-tui.workspace = true
 devkit-web.workspace = true
 serde_json.workspace = true
 
