@@ -7,6 +7,7 @@ use devkit_core::item::{Item, Kind, Location, ReqStatus};
 use devkit_core::relations::{self, RelationType};
 use devkit_core::search::{self, Filter};
 use devkit_core::tickets::{self, TicketEdit};
+use devkit_core::workspace::Change;
 use devkit_core::{
     BacklogConfig, Checklist, End, Resolution, Section, SystemDecl, TicketDoc, Workspace,
 };
@@ -735,11 +736,28 @@ fn create(ctx: &Ctx, system_name: &str, body: &str) -> Result<Json, (u16, String
     let ws = open(ctx)?;
     let sys = system(&ws, system_name)?;
     let (id, path, text) = tickets::create(&ws, sys, &edit).map_err(|e| (400, e))?;
-    ws.write(&path, None, &text)
+    let change = Change {
+        path,
+        expected: None,
+        text: Some(text.clone()),
+    };
+    let saved = tickets::save(&ws, sys, &[change], &format!("create {id}"), &id)
         .map_err(|e| (409, e.to_string()))?;
     let ws = open(ctx)?;
     let item = ticket(&ws, system_name, &id)?;
-    Ok(detail(&ws, item, &text))
+    Ok(with_saved(detail(&ws, item, &text), &saved))
+}
+
+/// What the engine did besides writing, for the page: the commit made, or
+/// why there is none although `auto_commit` is on (WEB-018).
+fn with_saved(mut v: Json, saved: &tickets::Saved) -> Json {
+    if let Some(c) = &saved.committed {
+        v["committed"] = json!(c);
+    }
+    if let Some(w) = &saved.warning {
+        v["warning"] = json!(w);
+    }
+    v
 }
 
 #[derive(Deserialize)]
@@ -772,8 +790,19 @@ fn update(
         return Ok(stale(&src));
     }
     let text = tickets::edit(&ws, sys, &src, &u.edit).map_err(|e| (400, e))?;
-    match ws.write(&item.path, Some(&src), &text) {
-        Ok(()) => Ok((200, detail(&ws, item, &text))),
+    let change = Change {
+        path: item.path.clone(),
+        expected: Some(src.clone()),
+        text: Some(text.clone()),
+    };
+    match tickets::save(
+        &ws,
+        sys,
+        &[change],
+        &format!("update {}", item.id),
+        &item.id,
+    ) {
+        Ok(saved) => Ok((200, with_saved(detail(&ws, item, &text), &saved))),
         Err(devkit_core::Error::Changed(_)) => Ok(stale(&read(&ws, item)?)),
         Err(e) => Err((500, e.to_string())),
     }
@@ -808,8 +837,12 @@ fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Jso
         tickets::MoveError::Refused(m) => (400, m),
         tickets::MoveError::Failed(m) => (500, m),
     })?;
-    ws.write_all(&changes).map_err(|e| (409, e.to_string()))?;
-    Ok(json!({"moved": item.id, "status": status, "written": changes.len()}))
+    let saved = tickets::save(&ws, sys, &changes, &format!("update {}", item.id), &item.id)
+        .map_err(|e| (409, e.to_string()))?;
+    Ok(with_saved(
+        json!({"moved": item.id, "status": status, "written": changes.len()}),
+        &saved,
+    ))
 }
 
 /// CLI-007 through the web: the ticket's file moves to or from the archive.
@@ -818,8 +851,17 @@ fn archive(ctx: &Ctx, system_name: &str, id: &str, archived: bool) -> Result<Jso
     let sys = system(&ws, system_name)?;
     let item = ticket(&ws, system_name, id)?;
     let (to, changes) = tickets::archive(&ws, sys, item, archived).map_err(|e| (400, e))?;
-    ws.write_all(&changes).map_err(|e| (409, e.to_string()))?;
-    Ok(json!({"id": item.id, "path": to.to_string_lossy().replace('\\', "/")}))
+    let what = format!(
+        "{} {}",
+        if archived { "archive" } else { "unarchive" },
+        item.id
+    );
+    let saved =
+        tickets::save(&ws, sys, &changes, &what, &item.id).map_err(|e| (409, e.to_string()))?;
+    Ok(with_saved(
+        json!({"id": item.id, "path": to.to_string_lossy().replace('\\', "/")}),
+        &saved,
+    ))
 }
 
 /// WEB-005: waits up to 25 seconds for the repository to differ from

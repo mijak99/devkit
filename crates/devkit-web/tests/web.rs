@@ -1310,3 +1310,189 @@ fn done_column_folds_by_default() {
     let (_, css) = call(port, "GET", "/app.css", None, &[]);
     assert!(css.contains(".column.folded"));
 }
+
+fn gitout(r: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(r)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// repo() under git with one commit and `config` appended to config.yml.
+fn git_repo(config: &str) -> tempfile::TempDir {
+    let dir = repo();
+    let r = dir.path();
+    let cfg = fs::read_to_string(r.join("backlog/config.yml")).unwrap();
+    write(r, "backlog/config.yml", &format!("{cfg}{config}"));
+    write(r, ".gitignore", ".devkit/\n");
+    git(r, &["init", "-q"]);
+    for (k, v) in [
+        ("user.email", "t@example.com"),
+        ("user.name", "T"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(r, &["config", k, v]);
+    }
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "init"]);
+    dir
+}
+
+fn commits(r: &Path) -> usize {
+    gitout(r, &["rev-list", "--count", "HEAD"]).parse().unwrap()
+}
+
+// WEB-018: a write through the web board is committed like the CLI's.
+#[test]
+fn web_writes_are_committed_when_auto_commit_is_on() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    write(r, "other.txt", "staged by someone else");
+    git(r, &["add", "other.txt"]);
+    let port = start(r);
+    let subject = |n: usize| {
+        assert_eq!(commits(r), n);
+        gitout(r, &["log", "-1", "--format=%B"])
+    };
+
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-1/move",
+        Some(&json!({"status": "In Progress"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    let v: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["committed"], "chore(backlog): update TASK-1");
+    assert!(v.get("warning").is_none());
+    let m = subject(2);
+    assert!(
+        m.starts_with("chore(backlog): update TASK-1") && m.contains("Task: TASK-1"),
+        "{m}"
+    );
+    assert_eq!(
+        gitout(r, &["show", "--name-only", "--format=", "HEAD"]),
+        "backlog/tasks/task-1 - One.md"
+    );
+    assert_eq!(
+        gitout(r, &["diff", "--cached", "--name-only"]),
+        "other.txt",
+        "only the ticket is committed"
+    );
+
+    let version = get(port, "/api/tickets/app/TASK-2")["version"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (s, body) = call(
+        port,
+        "PUT",
+        "/api/tickets/app/TASK-2",
+        Some(&json!({"version": version, "edit": {"title": "Renamed"}})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert!(subject(3).starts_with("chore(backlog): update TASK-2"));
+
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app",
+        Some(&json!({"title": "Brand new"})),
+        &[],
+    );
+    assert_eq!(s, 201, "{body}");
+    assert!(subject(4).starts_with("chore(backlog): create TASK-5"));
+
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-5/archive",
+        Some(&json!({})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    assert!(subject(5).starts_with("chore(backlog): archive TASK-5"));
+    let (s, _) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-5/unarchive",
+        Some(&json!({})),
+        &[],
+    );
+    assert_eq!(s, 200);
+    assert!(subject(6).starts_with("chore(backlog): unarchive TASK-5"));
+    assert_eq!(
+        gitout(r, &["status", "--porcelain", "--", "backlog"]),
+        "",
+        "nothing left uncommitted"
+    );
+}
+
+// WEB-018
+#[test]
+fn nothing_is_committed_when_auto_commit_is_off() {
+    let dir = git_repo("");
+    let r = dir.path();
+    let port = start(r);
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-1/move",
+        Some(&json!({"status": "In Progress"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    let v: Value = serde_json::from_str(&body).unwrap();
+    assert!(v.get("committed").is_none() && v.get("warning").is_none());
+    assert_eq!(commits(r), 1);
+}
+
+// WEB-018: the page is told when git refuses; the write stands.
+#[test]
+fn a_refused_commit_is_reported_to_the_page() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    let hook = r.join(".git/hooks/pre-commit");
+    fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let port = start(r);
+    let (s, body) = call(
+        port,
+        "POST",
+        "/api/tickets/app/TASK-1/move",
+        Some(&json!({"status": "In Progress"})),
+        &[],
+    );
+    assert_eq!(s, 200, "{body}");
+    let v: Value = serde_json::from_str(&body).unwrap();
+    assert!(
+        v["warning"]
+            .as_str()
+            .unwrap()
+            .starts_with("written but not committed: "),
+        "{body}"
+    );
+    assert_eq!(commits(r), 1);
+    assert!(
+        fs::read_to_string(r.join("backlog/tasks/task-1 - One.md"))
+            .unwrap()
+            .contains("status: In Progress")
+    );
+    assert!(
+        include_str!("../src/ui/app.js").contains("data.warning"),
+        "the page shows it"
+    );
+}

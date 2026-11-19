@@ -67,6 +67,7 @@ async function api(method, path, body, quiet) {
     const res = await fetch(path, opts);
     let data = null;
     try { data = await res.json(); } catch { data = null; }
+    if (data && data.warning) say(data.warning);
     return { ok: res.ok, status: res.status, data };
   } finally { if (!quiet) busy(-1); }
 }

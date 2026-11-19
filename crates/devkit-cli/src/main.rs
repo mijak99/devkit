@@ -3,6 +3,7 @@
 use clap::{Args, Parser, Subcommand};
 use devkit_core::item::TicketFields;
 use devkit_core::tickets::{self, TicketEdit};
+use devkit_core::workspace::Change;
 use devkit_core::{
     BacklogConfig, Checklist, Item, Kind, Location, Resolution, Section, SystemDecl, TicketDoc,
     Workspace,
@@ -904,20 +905,26 @@ fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String
     };
     let (id, path, text) =
         tickets::create(ws, sys, &edit).map_err(|e| format!("{e}; nothing written"))?;
-    ws.write(&path, None, &text)
+    let change = Change {
+        path: path.clone(),
+        expected: None,
+        text: Some(text),
+    };
+    let saved = tickets::save(ws, sys, &[change], &format!("create {id}"), &id)
         .map_err(|e| format!("creating {id}: {e}; nothing written"))?;
     println!("Created {id} ({})", slash(&path));
-    auto_commit(ws, sys, &[&path], &format!("create {id}"), &id);
+    report(&saved);
     Ok(())
 }
 
-/// CLI-010: commits `paths` when the system's `auto_commit` is on. The files
-/// are already written, so a failure is a warning, not an error.
-fn auto_commit(ws: &Workspace, sys: &SystemDecl, paths: &[&Path], what: &str, id: &str) {
-    match tickets::auto_commit(ws, sys, paths, what, id) {
-        Ok(Some(subject)) => println!("Committed: {subject}"),
-        Ok(None) => {}
-        Err(e) => eprintln!("warning: written but not committed: {e}"),
+/// CLI-010: says what `tickets::save` committed; a refused commit is a
+/// warning, not an error, because the files are written.
+fn report(saved: &tickets::Saved) {
+    if let Some(subject) = &saved.committed {
+        println!("Committed: {subject}");
+    }
+    if let Some(warning) = &saved.warning {
+        eprintln!("warning: {warning}");
     }
 }
 
@@ -937,15 +944,16 @@ fn archive(
         .expect("items belong to declared systems");
     let ctx = |e: String| format!("{} ({}): {e}; nothing written", item.id, slash(&item.path));
     let (to, changes) = tickets::archive(ws, sys, item, archived).map_err(ctx)?;
-    ws.write_all(&changes).map_err(|e| ctx(e.to_string()))?;
-    let verb = if archived { "Archived" } else { "Unarchived" };
-    println!("{verb} {} ({})", item.id, slash(&to));
     let what = format!(
         "{} {}",
         if archived { "archive" } else { "unarchive" },
         item.id
     );
-    auto_commit(ws, sys, &[&item.path, &to], &what, &item.id);
+    let saved =
+        tickets::save(ws, sys, &changes, &what, &item.id).map_err(|e| ctx(e.to_string()))?;
+    let verb = if archived { "Archived" } else { "Unarchived" };
+    println!("{verb} {} ({})", item.id, slash(&to));
+    report(&saved);
     Ok(())
 }
 
@@ -969,10 +977,15 @@ fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), 
         ..a.fields.edit()
     };
     let text = tickets::edit(ws, sys, &src, &edit).map_err(ctx)?;
-    ws.write(&item.path, Some(&src), &text)
-        .map_err(|e| ctx(e.to_string()))?;
-    println!("Updated {} ({})", item.id, slash(&item.path));
+    let change = Change {
+        path: item.path.clone(),
+        expected: Some(src),
+        text: Some(text),
+    };
     let what = format!("update {}", item.id);
-    auto_commit(ws, sys, &[&item.path], &what, &item.id);
+    let saved =
+        tickets::save(ws, sys, &[change], &what, &item.id).map_err(|e| ctx(e.to_string()))?;
+    println!("Updated {} ({})", item.id, slash(&item.path));
+    report(&saved);
     Ok(())
 }

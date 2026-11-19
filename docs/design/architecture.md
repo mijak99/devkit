@@ -44,6 +44,7 @@ One binary built from five crates, plus the agent plugin:
 ## Cross-cutting
 
 - **Errors**: a command either completes all its writes or makes none; multi-file operations (renumber, migrate) write to temporary files and rename at the end.
+- **Behaviour**: what happens when a ticket changes is decided in core and is the same in every UI; a setting configures the engine, and only settings that name one UI (the web server's port and browser opening) differ ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md)).
 - **Concurrency**: writes check the file's content hash against the one read; a mismatch refuses the write.
 - **Configuration**: `devkit.toml` for systems, relation types, schema and tag patterns; each system's Backlog.md `config.yml` for statuses, labels and ticket defaults.
 - **Output contract**: the `--json` schema (`docs/schema/v1.json`) is versioned and changes only with a migration-style notice.
@@ -69,3 +70,4 @@ One binary built from five crates, plus the agent plugin:
 - [0017 The web UI writes through the core; configuration has no CLI command](../adr/0017-web-writes-through-core-config-without-cli.md)
 - [0021 Terminal UI: ratatui over crossterm, one thread, shared move logic in core](../adr/0021-terminal-ui-on-ratatui.md)
 - [0022 The relationship graph is a model in core that each UI draws](../adr/0022-relationship-graph-model-in-core.md)
+- [0023 Behaviour belongs to the engine; settings configure the engine; a UI only presents](../adr/0023-behaviour-belongs-to-the-engine.md)

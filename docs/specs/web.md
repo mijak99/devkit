@@ -190,3 +190,17 @@ A card dropped on the board SHALL appear in its new column and place at once, be
 - GIVEN a request that completes within 300 ms
 - WHEN it is made
 - THEN no busy indicator is shown
+
+### WEB-018: Same commits as the CLI
+Status: approved
+A ticket the web UI creates, edits, moves, archives or unarchives SHALL be committed exactly as CLI-010 commits the CLI's writes: only the files written, with the subject `chore(backlog): update|create|archive|unarchive <ID>` and a `Task: <ID>` trailer, skipping git's hooks when `bypass_git_hooks` is true, and nothing when `auto_commit` is off. The response SHALL name the commit made or, when git refused it, say why there is none, and the page SHALL show that as a message; the files stay written.
+
+#### Scenario: A move is committed
+- GIVEN `auto_commit: true`, a git repository and an unrelated file staged
+- WHEN a card is moved to another column
+- THEN one commit holds the ticket's file alone, with `Task: <ID>`, and the unrelated file is still staged
+
+#### Scenario: Git refuses
+- GIVEN `auto_commit: true` and a pre-commit hook that fails
+- WHEN a card is moved
+- THEN the ticket's file is written, no commit is made and the page shows "written but not committed"

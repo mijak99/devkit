@@ -277,33 +277,56 @@ pub fn order(item: &Item) -> (i64, u8, u64, String) {
     (t.ordinal.unwrap_or(i64::MAX), prio, n, item.id.clone())
 }
 
-/// CLI-010, TUI-010: commits `paths`, and only those, when the system's
-/// `auto_commit` is on, with the subject `chore(backlog): <what>` and a
-/// `Task: <id>` trailer; `bypass_git_hooks` skips git's hooks. Returns the
-/// subject when a commit was made, None when `auto_commit` is off, nothing
-/// changed or the system is not in a repository. An error means git refused;
-/// the files stay written.
-pub fn auto_commit(
+/// What `save` did besides writing.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Saved {
+    /// The subject of the commit made, when one was.
+    pub committed: Option<String>,
+    /// Why the files are not committed although the system's `auto_commit`
+    /// is on, worded for the person: "written but not committed: ...". The
+    /// files are written.
+    pub warning: Option<String>,
+}
+
+/// The one way a ticket change reaches the files for a person, whichever UI
+/// they use (CLI-010, TUI-010, WEB-018, ADR 0023): writes `changes` as one
+/// operation, refused if a file differs from what the change was based on,
+/// then commits exactly the files written when the system's `auto_commit` is
+/// on. The commit has the subject `chore(backlog): <what>` and a
+/// `Task: <id>` trailer; `bypass_git_hooks` skips git's hooks. Nothing is
+/// committed outside a git repository or when nothing changed.
+pub fn save(
     ws: &Workspace,
     sys: &SystemDecl,
-    paths: &[&std::path::Path],
+    changes: &[Change],
     what: &str,
     id: &str,
-) -> Result<Option<String>, String> {
+) -> crate::Result<Saved> {
+    ws.write_all(changes)?;
     let Ok(cfg) = ws.backlog_config(sys) else {
-        return Ok(None);
+        return Ok(Saved::default());
     };
     if !cfg.auto_commit {
-        return Ok(None);
+        return Ok(Saved::default());
     }
-    let paths: Vec<String> = paths
+    let paths: Vec<String> = changes
         .iter()
-        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .map(|c| c.path.to_string_lossy().replace('\\', "/"))
         .collect();
     let subject = format!("chore(backlog): {what}");
     let message = format!("{subject}\n\nTask: {id}");
-    let made = crate::git::commit_paths(&ws.root, &paths, &message, cfg.bypass_git_hooks)?;
-    Ok(made.then_some(subject))
+    Ok(
+        match crate::git::commit_paths(&ws.root, &paths, &message, cfg.bypass_git_hooks) {
+            Ok(made) => Saved {
+                committed: made.then_some(subject),
+                warning: None,
+            },
+            Err(e) => Saved {
+                committed: None,
+                warning: Some(format!("written but not committed: {e}")),
+            },
+        },
+    )
 }
 
 /// Why a move did not happen: the request is not allowed, or the files
