@@ -1,4 +1,4 @@
-//! `devkit tui`: the terminal board over core (TUI-001..007, ADR 0021).
+//! `devkit tui`: the terminal board over core (TUI-001..009, ADR 0021).
 
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 pub mod app;
 pub mod graph;
+pub mod text;
 pub mod view;
 
 /// The key types `App::key` takes, for callers that drive it.
@@ -33,10 +34,8 @@ pub fn run(root: &Path, system: Option<&str>) -> Result<(), String> {
             "the terminal board needs a terminal: input and output must not be redirected".into(),
         );
     }
-    let ws = devkit_index::open(root).map_err(|e| e.to_string())?;
-    let mut app = App::new(root, ws, system)?;
-    // no-color.org: any non-empty value turns colour off.
-    app.color = std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
+    let mut app = App::open(root, system)?;
+    app.color = color_enabled(std::env::var_os("NO_COLOR"));
     let mut terminal = ratatui::init();
     let _restore = Restore;
     let mut last = Instant::now();
@@ -63,22 +62,72 @@ pub fn run(root: &Path, system: Option<&str>) -> Result<(), String> {
     }
 }
 
+/// TUI-008: colour is on unless `NO_COLOR` is set and not empty
+/// (no-color.org).
+pub fn color_enabled(no_color: Option<std::ffi::OsString>) -> bool {
+    no_color.is_none_or(|v| v.is_empty())
+}
+
+/// Splits an editor command into program and arguments at spaces outside
+/// double quotes. A value that names an existing file is the program alone,
+/// so a path with spaces needs no quotes (TUI-005).
+pub fn split_command(s: &str) -> Vec<String> {
+    let s = s.trim();
+    if std::path::Path::new(s).is_file() {
+        return vec![s.to_string()];
+    }
+    let (mut out, mut cur, mut quoted, mut started) = (Vec::new(), String::new(), false, false);
+    for c in s.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                started = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if started {
+                    out.push(std::mem::take(&mut cur));
+                    started = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        out.push(cur);
+    }
+    out
+}
+
 /// TUI-005: the editor named by VISUAL, else EDITOR, else a platform default.
-// ponytail: the variable is split at spaces, so an editor path holding one needs a wrapper script.
 fn editor_command() -> std::process::Command {
     let name = ["VISUAL", "EDITOR"]
         .iter()
         .find_map(|v| std::env::var(v).ok().filter(|s| !s.trim().is_empty()))
         .unwrap_or_else(|| if cfg!(windows) { "notepad" } else { "vi" }.into());
-    let mut parts = name.split_whitespace();
-    let mut cmd = std::process::Command::new(parts.next().unwrap_or("vi"));
+    let mut parts = split_command(&name).into_iter();
+    let mut cmd = std::process::Command::new(parts.next().unwrap_or_else(|| "vi".into()));
     cmd.args(parts);
     cmd
 }
 
 fn edit(terminal: &mut DefaultTerminal, app: &mut App, req: EditRequest) {
-    let tmp = std::env::temp_dir().join(format!("devkit-{}-description.md", req.id));
+    // A file with a name no one can guess, made for this edit alone and kept
+    // until it is known whether the text was saved.
+    let made = tempfile::Builder::new()
+        .prefix(&format!("devkit-{}-", req.id))
+        .suffix(".md")
+        .tempfile()
+        .and_then(|f| f.keep().map_err(|e| e.error));
+    let (file, tmp) = match made {
+        Ok(made) => made,
+        Err(e) => return app.fail(format!("cannot make a file for the editor: {e}")),
+    };
+    drop(file);
     if let Err(e) = std::fs::write(&tmp, &req.text) {
+        let _ = std::fs::remove_file(&tmp);
         return app.fail(format!("{}: {e}", tmp.display()));
     }
     ratatui::restore();
@@ -90,7 +139,48 @@ fn edit(terminal: &mut DefaultTerminal, app: &mut App, req: EditRequest) {
                 let _ = std::fs::remove_file(&tmp);
             }
         }
-        (Ok(s), _) => app.fail(format!("the editor ended with {s}; nothing saved")),
-        (Err(e), _) => app.fail(format!("cannot run the editor: {e}")),
+        (Ok(s), _) => app.fail(format!(
+            "the editor ended with {s}; nothing saved; the file is {}",
+            tmp.display()
+        )),
+        (Err(e), _) => {
+            let _ = std::fs::remove_file(&tmp);
+            app.fail(format!("cannot run the editor: {e}"))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // TUI-005: quotes keep a path with spaces in one piece.
+    #[test]
+    fn the_editor_command_is_split_at_spaces_outside_quotes() {
+        assert_eq!(split_command("vi"), ["vi"]);
+        assert_eq!(split_command("code --wait"), ["code", "--wait"]);
+        assert_eq!(
+            split_command(r#""C:\Program Files\Code\code.cmd" --wait"#),
+            [r"C:\Program Files\Code\code.cmd", "--wait"]
+        );
+        assert_eq!(split_command(r#"ed "" x"#), ["ed", "", "x"]);
+        assert!(split_command("  ").is_empty());
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("my editor.exe");
+        std::fs::write(&file, "").unwrap();
+        let name = file.to_str().unwrap();
+        assert_eq!(
+            split_command(name),
+            [name],
+            "an existing file is the program alone"
+        );
+    }
+
+    // TUI-008
+    #[test]
+    fn no_color_means_set_and_not_empty() {
+        assert!(color_enabled(None));
+        assert!(color_enabled(Some("".into())));
+        assert!(!color_enabled(Some("1".into())));
     }
 }

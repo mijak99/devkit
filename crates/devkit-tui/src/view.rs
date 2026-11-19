@@ -1,7 +1,8 @@
 //! Draws the model (TUI-002, TUI-004). No state of its own.
 
-use crate::app::{App, Modal, Then, View};
+use crate::app::{App, Modal, Role, Then, View};
 use crate::graph::Tone;
+use crate::text::{cut, tail, width as cells};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -131,16 +132,6 @@ fn footer(app: &App) -> Line<'static> {
         (None, View::Board) => BOARD_KEYS,
     };
     Line::styled(format!(" {keys}"), dim())
-}
-
-fn cut(s: &str, width: usize) -> String {
-    if s.chars().count() <= width {
-        s.to_string()
-    } else {
-        let mut t: String = s.chars().take(width.saturating_sub(1)).collect();
-        t.push('…');
-        t
-    }
 }
 
 fn board(app: &App, f: &mut Frame, area: Rect) {
@@ -294,7 +285,7 @@ fn reader(app: &App, f: &mut Frame, area: Rect) {
             .into_iter()
             .skip(*scroll)
             .take(usize::from(inner.height))
-            .map(|l| reader_line(app, id, l))
+            .map(|(l, role)| role_line(app, l, role))
             .collect()
     };
     f.render_widget(Paragraph::new(lines), inner);
@@ -311,37 +302,21 @@ fn tone(app: &App, t: Tone) -> Style {
     }
 }
 
-const SECTIONS: [&str; 6] = [
-    "Description",
-    "Acceptance criteria",
-    "Definition of done",
-    "Implementation plan",
-    "Implementation notes",
-    "Final summary",
-];
-const FIELDS: [&str; 6] = [
-    "Status:",
-    "Priority:",
-    "Labels:",
-    "Assignees:",
-    "Milestone:",
-    "Blocked by:",
-];
-
-/// Styles a line of the ticket view by what it looks like.
-// ponytail: matches the text, so a description line that is exactly a section name is styled as one.
-fn reader_line(app: &App, id: &str, l: String) -> Line<'static> {
-    if SECTIONS.contains(&l.as_str()) {
-        Line::styled(l, fg(app, Color::Cyan).patch(bold()))
-    } else if l.starts_with("[x]") {
-        Line::styled(l, fg(app, Color::Green))
-    } else if l.starts_with(&format!("{id}  ")) {
-        Line::styled(l, bold())
-    } else if let Some(name) = FIELDS.iter().find(|n| l.starts_with(**n)) {
-        let rest = l[name.len()..].to_string();
-        Line::from(vec![Span::styled(name.to_string(), dim()), Span::raw(rest)])
-    } else {
-        Line::raw(l)
+/// A line of the ticket view in the style of its role.
+fn role_line(app: &App, l: String, role: Role) -> Line<'static> {
+    match role {
+        Role::Plain => Line::raw(l),
+        Role::Title => Line::styled(l, bold()),
+        Role::Section => Line::styled(l, fg(app, Color::Cyan).patch(bold())),
+        Role::Checked => Line::styled(l, fg(app, Color::Green)),
+        Role::Field(n) if l.is_char_boundary(n) => {
+            let (name, rest) = l.split_at(n);
+            Line::from(vec![
+                Span::styled(name.to_string(), dim()),
+                Span::raw(rest.to_string()),
+            ])
+        }
+        Role::Field(_) => Line::raw(l),
     }
 }
 
@@ -368,12 +343,12 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
                 .border_style(border);
             let inner = block.inner(rect);
             f.render_widget(block, rect);
-            let shift = p
-                .cursor
-                .saturating_sub(usize::from(inner.width).saturating_sub(1));
-            let text: String = p.text.chars().skip(shift).collect();
-            f.render_widget(Paragraph::new(text), inner);
-            f.set_cursor_position(Position::new(inner.x + (p.cursor - shift) as u16, inner.y));
+            // The text ends at the cursor or later; keep the cursor in view.
+            let before: String = p.text.chars().take(p.cursor).collect();
+            let after: String = p.text.chars().skip(p.cursor).collect();
+            let shown = tail(&before, usize::from(inner.width).saturating_sub(1));
+            f.render_widget(Paragraph::new(format!("{shown}{after}")), inner);
+            f.set_cursor_position(Position::new(inner.x + cells(shown) as u16, inner.y));
         }
         Modal::Choice(c) => {
             let rect = centered(area, 40, c.options.len() as u16 + 2);

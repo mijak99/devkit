@@ -8,7 +8,7 @@ use crate::relations::{End, Link};
 use std::collections::HashMap;
 
 /// Related ends drawn at most; the rest are counted.
-pub const LIMIT: usize = 25;
+const LIMIT: usize = 25;
 /// Types whose source is the later artifact (a commit implements a ticket,
 /// a test verifies a requirement), drawn reversed so the graph reads in the
 /// order the work happens.

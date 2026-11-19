@@ -1,10 +1,13 @@
 //! The terminal board's model: what is shown, what the keys do and the
-//! writes they cause (TUI-002..007). Nothing here touches the terminal, so
+//! writes they cause (TUI-002..009). Nothing here touches the terminal, so
 //! tests drive it with keys.
 
 use crate::graph;
+use crate::text;
 use devkit_core::item::{Item, Kind, Location};
+use devkit_core::relations::End;
 use devkit_core::search::{self, Filter, Query};
+use devkit_core::star;
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::{Checklist, Error, Section, TicketDoc, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -18,12 +21,36 @@ pub struct Column {
     pub cards: Vec<usize>,
 }
 
+/// How a line of the ticket view is drawn (TUI-004).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Role {
+    Plain,
+    /// The ticket's ID and title.
+    Title,
+    /// A section heading.
+    Section,
+    /// A field line; the first `n` bytes are its name.
+    Field(usize),
+    /// A checked checklist item.
+    Checked,
+}
+
+impl Role {
+    /// The role of the lines a wrapped line continues on.
+    fn continued(self) -> Role {
+        match self {
+            Role::Field(_) => Role::Plain,
+            r => r,
+        }
+    }
+}
+
 pub enum View {
     Board,
     Ticket {
         id: String,
         scroll: usize,
-        lines: Vec<String>,
+        lines: Vec<(String, Role)>,
         /// Showing the relationship picture instead of the text (TUI-009).
         graph: bool,
     },
@@ -146,11 +173,7 @@ impl Prompt {
     fn edit(&mut self, k: KeyEvent) -> bool {
         let len = self.text.chars().count();
         match k.code {
-            KeyCode::Char(c)
-                if !k
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
-            {
+            KeyCode::Char(c) if typed(k.modifiers) => {
                 self.text.insert(self.byte(self.cursor), c);
                 self.cursor += 1;
                 true
@@ -185,6 +208,14 @@ impl Prompt {
     }
 }
 
+/// Whether a character key carries text. Ctrl or Alt alone make a shortcut,
+/// but Windows reports AltGr, which types `@` or `{` on many layouts, as
+/// both together.
+fn typed(m: KeyModifiers) -> bool {
+    let both = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    m.contains(both) || !m.intersects(both)
+}
+
 fn list(text: &str) -> Vec<String> {
     text.split(',')
         .map(|s| s.trim().to_string())
@@ -192,38 +223,13 @@ fn list(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Wraps at spaces to `width` characters, breaking words longer than that.
-// ponytail: counts characters, not display width; wide glyphs overrun by a cell.
-fn wrap(line: &str, width: usize) -> Vec<String> {
-    let width = width.max(1);
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    for word in line.split(' ') {
-        let mut word = word.to_string();
-        while word.chars().count() > width {
-            let rest: String = word.chars().skip(width).collect();
-            if !cur.is_empty() {
-                out.push(std::mem::take(&mut cur));
-            }
-            out.push(word.chars().take(width).collect());
-            word = rest;
-        }
-        let need = cur.chars().count() + usize::from(!cur.is_empty()) + word.chars().count();
-        if !cur.is_empty() && need > width {
-            out.push(std::mem::take(&mut cur));
-        }
-        if !cur.is_empty() {
-            cur.push(' ');
-        }
-        cur.push_str(&word);
-    }
-    out.push(cur);
-    out
-}
-
 impl App {
-    /// Opens the board on `system`, else the first declared (TUI-001).
-    pub fn new(root: &Path, ws: Workspace, system: Option<&str>) -> Result<App, String> {
+    /// Opens the board on `system`, else the first declared (TUI-001). The
+    /// change stamp is taken before the files are read, so a change made while
+    /// they are read differs from it and the next tick loads it (TUI-007).
+    pub fn open(root: &Path, system: Option<&str>) -> Result<App, String> {
+        let stamp = Workspace::change_stamp(root);
+        let ws = devkit_index::open(root).map_err(|e| e.to_string())?;
         let systems: Vec<String> = ws.config.systems.iter().map(|s| s.name.clone()).collect();
         let system = match system {
             Some(s) => systems
@@ -235,7 +241,7 @@ impl App {
         };
         let mut app = App {
             root: root.to_path_buf(),
-            stamp: Workspace::change_stamp(root),
+            stamp,
             ws,
             system,
             systems,
@@ -411,11 +417,13 @@ impl App {
     // ---- reloading (TUI-007) ----
 
     fn reload(&mut self) {
+        // Stamp first, as in `open`.
+        let stamp = Workspace::change_stamp(&self.root);
         match devkit_index::open(&self.root) {
             Ok(ws) => self.ws = ws,
             Err(e) => self.notice(e.to_string(), true),
         }
-        self.stamp = Workspace::change_stamp(&self.root);
+        self.stamp = stamp;
         self.rebuild();
         if let View::Ticket {
             id, scroll, graph, ..
@@ -624,7 +632,7 @@ impl App {
                     self.modal = Some(Modal::Choice(c));
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
-                    c.at = (c.at + 1).min(c.options.len() - 1);
+                    c.at = (c.at + 1).min(c.options.len().saturating_sub(1));
                     self.modal = Some(Modal::Choice(c));
                 }
                 _ => self.modal = Some(Modal::Choice(c)),
@@ -670,7 +678,7 @@ impl App {
             return;
         };
         match tickets::move_ticket(&self.ws, sys, item, status, after, before) {
-            Err(e) => self.notice(e, true),
+            Err(e) => self.notice(e.to_string(), true),
             Ok((_, changes)) if changes.is_empty() => {}
             Ok((status, changes)) => match self.ws.write_all(&changes) {
                 Err(e) => self.write_failed(e),
@@ -688,13 +696,20 @@ impl App {
     /// Opens the prompt, choice or editor for an editing key; None when `c`
     /// is not one, or there is no ticket.
     fn edit_key(&mut self, c: char) -> Option<Effect> {
-        if !"tsp#amE".contains(c) {
-            return None;
-        }
+        let field = match c {
+            't' => Field::Title,
+            's' => Field::Status,
+            'p' => Field::Priority,
+            '#' => Field::Labels,
+            'a' => Field::Assignees,
+            'm' => Field::Milestone,
+            'E' => {
+                let n = self.current()?;
+                return Some(self.edit_description(n));
+            }
+            _ => return None,
+        };
         let n = self.current()?;
-        if c == 'E' {
-            return Some(self.edit_description(n));
-        }
         let item = &self.ws.items[n];
         let base = match std::fs::read_to_string(self.root.join(&item.path)) {
             Ok(s) => s,
@@ -705,14 +720,10 @@ impl App {
             }
         };
         let (id, t) = (item.id.clone(), item.ticket.clone().unwrap_or_default());
-        let prompt = |label: &str, text: String, f: Field| {
-            Modal::Prompt(Prompt::new(
-                label,
-                text,
-                Then::Field(id.clone(), f, base.clone()),
-            ))
-        };
-        let choice = |label: &str, options: Vec<String>, current: Option<&str>, f: Field| {
+        let then = Then::Field(id, field.clone(), base);
+        let prompt =
+            |label: &str, text: String| Modal::Prompt(Prompt::new(label, text, then.clone()));
+        let choice = |label: &str, options: Vec<String>, current: Option<&str>| {
             let at = current
                 .and_then(|c| options.iter().position(|o| o.eq_ignore_ascii_case(c)))
                 .unwrap_or(0);
@@ -720,39 +731,25 @@ impl App {
                 label: label.into(),
                 options,
                 at,
-                then: Then::Field(id.clone(), f, base.clone()),
+                then: then.clone(),
             })
         };
-        let modal = match c {
-            't' => prompt("Title", item.title.clone(), Field::Title),
-            's' => {
-                let statuses = self.cols.iter().map(|c| c.status.clone()).collect();
-                choice("Status", statuses, t.status.as_deref(), Field::Status)
+        self.modal = Some(match field {
+            Field::Title => prompt("Title", item.title.clone()),
+            Field::Status => {
+                let configured = self.cols[..self.configured].iter();
+                let statuses = configured.map(|c| c.status.clone()).collect();
+                choice("Status", statuses, t.status.as_deref())
             }
-            'p' => choice(
+            Field::Priority => choice(
                 "Priority",
                 PRIORITIES.iter().map(|s| s.to_string()).collect(),
                 Some(t.priority.as_deref().unwrap_or("none")),
-                Field::Priority,
             ),
-            '#' => prompt(
-                "Labels (comma-separated)",
-                t.labels.join(", "),
-                Field::Labels,
-            ),
-            'a' => prompt(
-                "Assignees (comma-separated)",
-                t.assignee.join(", "),
-                Field::Assignees,
-            ),
-            'm' => prompt(
-                "Milestone",
-                t.milestone.clone().unwrap_or_default(),
-                Field::Milestone,
-            ),
-            _ => unreachable!("the keys were checked above"),
-        };
-        self.modal = Some(modal);
+            Field::Labels => prompt("Labels (comma-separated)", t.labels.join(", ")),
+            Field::Assignees => prompt("Assignees (comma-separated)", t.assignee.join(", ")),
+            Field::Milestone => prompt("Milestone", t.milestone.clone().unwrap_or_default()),
+        });
         Some(Effect::None)
     }
 
@@ -837,13 +834,13 @@ impl App {
             Then::FilterKey => {
                 let key = FILTERS[c.at];
                 let mut values: Vec<String> = Vec::new();
-                for n in &self
-                    .cols
-                    .iter()
-                    .flat_map(|c| c.cards.clone())
-                    .collect::<Vec<_>>()
-                {
-                    let t = self.ws.items[*n].ticket.clone().unwrap_or_default();
+                let tickets = self.ws.items.iter().filter(|i| {
+                    i.kind == Kind::Ticket
+                        && i.system == self.system
+                        && i.location == Location::Active
+                });
+                for it in tickets {
+                    let t = it.ticket.clone().unwrap_or_default();
                     let have: Vec<String> = match key {
                         "label" => t.labels,
                         "assignee" => t.assignee,
@@ -939,7 +936,7 @@ impl App {
 
     // ---- the ticket view (TUI-004) ----
 
-    fn ticket_lines(&self, n: usize) -> Vec<String> {
+    fn ticket_lines(&self, n: usize) -> Vec<(String, Role)> {
         let item = &self.ws.items[n];
         let text = std::fs::read_to_string(self.root.join(&item.path)).unwrap_or_default();
         let doc = TicketDoc::parse(&text);
@@ -949,70 +946,85 @@ impl App {
             fm.and_then(|f| f.get_str(k).ok().flatten())
                 .unwrap_or_default()
         };
-        let mut blockers = l("dependencies");
-        blockers.extend(l("relations").iter().filter_map(|e| {
-            e.trim()
-                .strip_prefix("blocked by ")
-                .map(|r| r.trim().to_string())
-        }));
+        let blockers: Vec<String> = self
+            .ws
+            .links(n)
+            .iter()
+            .filter(|l| l.name.eq_ignore_ascii_case("blocked by"))
+            .map(|l| match l.other {
+                End::Item(i) => star::label(&self.ws, *i).id,
+                End::Missing(r) => r.clone(),
+            })
+            .collect();
+        let field =
+            |name: &str, value: String| (format!("{name:<12}{value}"), Role::Field(name.len()));
         let mut out = vec![
-            format!("{}  {}", item.id, s("title")),
-            String::new(),
-            format!("Status:     {}", s("status")),
-            format!("Priority:   {}", s("priority")),
-            format!("Labels:     {}", l("labels").join(", ")),
-            format!("Assignees:  {}", l("assignee").join(", ")),
-            format!("Milestone:  {}", s("milestone")),
-            format!("Blocked by: {}", blockers.join(", ")),
+            (format!("{}  {}", item.id, s("title")), Role::Title),
+            (String::new(), Role::Plain),
+            field("Status:", s("status")),
+            field("Priority:", s("priority")),
+            field("Labels:", l("labels").join(", ")),
+            field("Assignees:", l("assignee").join(", ")),
+            field("Milestone:", s("milestone")),
+            field("Blocked by:", blockers.join(", ")),
         ];
         let body = doc.body();
-        let mut section = |title: &str, text: Option<String>| {
-            if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
-                out.push(String::new());
-                out.push(title.to_string());
-                out.extend(t.lines().map(String::from));
+        let mut section = |title: &str, lines: Vec<(String, Role)>| {
+            if lines.iter().any(|(l, _)| !l.trim().is_empty()) {
+                out.push((String::new(), Role::Plain));
+                out.push((title.to_string(), Role::Section));
+                out.extend(lines);
             }
         };
-        section("Description", body.section(Section::Description));
+        let prose = |t: Option<String>| -> Vec<(String, Role)> {
+            t.unwrap_or_default()
+                .lines()
+                .map(|l| (l.to_string(), Role::Plain))
+                .collect()
+        };
+        section("Description", prose(body.section(Section::Description)));
         for (title, list) in [
             ("Acceptance criteria", Checklist::AcceptanceCriteria),
             ("Definition of done", Checklist::DefinitionOfDone),
         ] {
-            let items = body.checklist(list);
-            section(
-                title,
-                (!items.is_empty()).then(|| {
-                    items
-                        .iter()
-                        .map(|i| {
-                            format!(
-                                "[{}] #{} {}",
-                                if i.checked { "x" } else { " " },
-                                i.index,
-                                i.text
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                }),
-            );
+            let checklist = body.checklist(list);
+            let items = checklist.iter().map(|i| {
+                let mark = if i.checked { "x" } else { " " };
+                let role = if i.checked {
+                    Role::Checked
+                } else {
+                    Role::Plain
+                };
+                (format!("[{mark}] #{} {}", i.index, i.text), role)
+            });
+            section(title, items.collect());
         }
-        section("Implementation plan", body.section(Section::Plan));
-        section("Implementation notes", body.section(Section::Notes));
-        section("Final summary", body.section(Section::FinalSummary));
+        section("Implementation plan", prose(body.section(Section::Plan)));
+        section("Implementation notes", prose(body.section(Section::Notes)));
+        section("Final summary", prose(body.section(Section::FinalSummary)));
         out
     }
 
     /// The ticket view's lines wrapped to the screen.
-    pub fn wrapped(&self) -> Vec<String> {
+    pub fn wrapped(&self) -> Vec<(String, Role)> {
         let View::Ticket { lines, graph, .. } = &self.view else {
             return Vec::new();
         };
         if *graph {
-            return graph::plain(&self.graph_rows());
+            let rows = graph::plain(&self.graph_rows());
+            return rows.into_iter().map(|r| (r, Role::Plain)).collect();
         }
         let width = usize::from(self.width.saturating_sub(2));
-        lines.iter().flat_map(|l| wrap(l, width)).collect()
+        lines
+            .iter()
+            .flat_map(|(l, role)| {
+                let mut parts = text::wrap(l, width).into_iter();
+                let first = parts.next().map(|p| (p, *role));
+                first
+                    .into_iter()
+                    .chain(parts.map(|p| (p, role.continued())))
+            })
+            .collect()
     }
 
     /// The relationship picture of the open ticket, drawn to the screen's

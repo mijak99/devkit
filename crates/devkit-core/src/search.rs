@@ -124,7 +124,7 @@ pub fn content(
 
 /// The heading on 1-based `line` and what follows it up to the next heading
 /// of the same or a higher level.
-// ponytail: ignores code fences; a `#` line inside one ends the section early.
+/// A `#` line inside a fenced code block is code, not a heading.
 fn section(text: &str, line: usize) -> String {
     let level = |l: &str| {
         let n = l.chars().take_while(|c| *c == '#').count();
@@ -136,7 +136,15 @@ fn section(text: &str, line: usize) -> String {
     };
     let top = level(head).unwrap_or(1);
     let mut out = vec![head];
-    out.extend(lines.take_while(|l| level(l).is_none_or(|n| n > top)));
+    let mut fenced = false;
+    out.extend(lines.take_while(|l| {
+        let t = l.trim_start();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fenced = !fenced;
+            return true;
+        }
+        fenced || level(l).is_none_or(|n| n > top)
+    }));
     out.join("\n").trim_end().to_string()
 }
 
@@ -220,4 +228,21 @@ pub fn search<'a>(ws: &'a Workspace, q: &Query) -> Vec<Hit<'a>> {
     }
     hits.sort_by(|a, b| a.0.cmp(&b.0));
     hits.into_iter().map(|(_, h)| h).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::section;
+
+    // CLI-009: a requirement's text runs to the next heading, but a `#`
+    // line in a code block is not one.
+    #[test]
+    fn a_section_does_not_end_at_a_heading_in_a_code_fence() {
+        let text = "### A\nbefore\n```\n# not a heading\n```\nafter\n### B\nother\n";
+        assert_eq!(
+            section(text, 1),
+            "### A\nbefore\n```\n# not a heading\n```\nafter"
+        );
+        assert_eq!(section("### A\nx\n### B\ny\n", 1), "### A\nx");
+    }
 }

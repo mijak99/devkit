@@ -804,7 +804,10 @@ fn move_ticket(ctx: &Ctx, system_name: &str, id: &str, body: &str) -> Result<Jso
         m.after.as_deref(),
         m.before.as_deref(),
     )
-    .map_err(|e| (400, e))?;
+    .map_err(|e| match e {
+        tickets::MoveError::Refused(m) => (400, m),
+        tickets::MoveError::Failed(m) => (500, m),
+    })?;
     ws.write_all(&changes).map_err(|e| (409, e.to_string()))?;
     Ok(json!({"moved": item.id, "status": status, "written": changes.len()}))
 }

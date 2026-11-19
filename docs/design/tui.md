@@ -33,11 +33,19 @@ A field edit is made on the file as it was when its prompt opened and written ag
 
 ## Changes on disk
 
-`Workspace::change_stamp(root)`, the hash over `devkit.toml`, the settings files and every source file's path, modification time and size, serves the web server's change notification and the terminal board's poll alike. The terminal board compares it after each wait and reloads the workspace, restoring the selection by ID, when it differs.
+`Workspace::change_stamp(root)`, the hash over `devkit.toml`, the settings files and every source file's path, modification time and size, serves the web server's change notification and the terminal board's poll alike. The terminal board compares it after each wait and reloads the workspace, restoring the selection by ID, when it differs. The stamp is taken before the files are read, when the board opens and on every reload, so a change made while they are read leaves the stored stamp different from the files and the next comparison loads it.
 
 ## The editor
 
-For a description edit the terminal is restored, the ticket's description is written to a temporary file and the editor named by `VISUAL`, else `EDITOR`, else `notepad` on Windows and `vi` elsewhere, runs with it; the board then takes the terminal back. Text that comes back unchanged writes nothing. Changed text goes through `tickets::edit` with the file as it was when the editor opened; if the ticket changed meanwhile the write is refused and the temporary file stays, its path shown.
+For a description edit the terminal is restored, the ticket's description is written to a file made for it in the temporary folder, with a name that cannot be guessed, and the editor named by `VISUAL`, else `EDITOR`, else `notepad` on Windows and `vi` elsewhere, runs with it; the board then takes the terminal back. The value is read as a command: words split at spaces outside double quotes, and a value that names an existing file is the program alone, so a path with spaces needs no quotes. Text that comes back unchanged writes nothing. Changed text goes through `tickets::edit` with the file as it was when the editor opened. The file is removed once its text is saved or unchanged; if the ticket changed meanwhile, or the editor ended with an error, the write is refused or skipped and the file stays, its path shown.
+
+## Text width
+
+`text.rs` measures, cuts, pads and wraps text in terminal cells with `unicode-width`: a wide glyph takes two cells and a combining mark none. The board's cards, the relationship picture and the ticket view's wrapping all use it, so no layout counts characters. Wrapping keeps a line's leading spaces on each piece and breaks a word longer than the line.
+
+## Ticket view lines
+
+`ticket_lines` returns each line with a role (title, section heading, field, checked item, plain text), which `view.rs` maps to a style. The style comes from where the line was made, not from what it says, so text in a description never looks like a heading.
 
 ## Relationships
 
@@ -54,5 +62,5 @@ Raw mode and the alternate screen are entered through a guard whose drop and a p
 ## Where to look
 
 - `crates/devkit-tui/src/`
-- `crates/devkit-core/src/tickets.rs` (`order`, `move_ticket`), `workspace.rs` (`change_stamp`)
+- `crates/devkit-core/src/tickets.rs` (`order`, `move_ticket`, `MoveError`), `workspace.rs` (`change_stamp`), `star.rs`
 - `crates/devkit-cli/src/main.rs` (`tui`)

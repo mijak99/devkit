@@ -388,7 +388,7 @@ pub fn devkit(
 /// Refuses a configuration under which an existing item would belong to
 /// another system or none, or a relation would no longer be read. Test
 /// files come and go with their patterns, so they are exempt.
-// ponytail: reads every file again; fine at this size, use the index's records when it is not.
+// ponytail: reads every file again; use the index's records when repositories outgrow it.
 fn same_meaning(ws: &Workspace, config: Config) -> Result<(), String> {
     let root = ws.root.clone();
     let records = Workspace::sources(&root, &config)

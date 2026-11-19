@@ -19,11 +19,21 @@ Status: approved
 
 ### TUI-002: Board
 Status: approved
-The board SHALL show the active tickets of the shown system in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. The selection SHALL be kept by ticket ID when the board is redrawn after a change.
+The board SHALL show the active tickets of the shown system in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. Text SHALL be cut and padded to the width it takes on the screen, so that wide characters do not overrun a column. The selection SHALL be kept by ticket ID when the board is redrawn after a change. Below 40 columns by 10 rows the board SHALL say that the terminal is too small.
+
+#### Scenario: Wide characters
+- GIVEN a ticket titled with Chinese characters longer than its column
+- WHEN the board is drawn
+- THEN the title is cut with an ellipsis within the column's width
+
+#### Scenario: Small terminal
+- GIVEN a terminal 30 columns wide and 8 rows high
+- WHEN the board is drawn
+- THEN it says that the terminal is too small
 
 ### TUI-003: Move and reorder
 Status: approved
-Moving the selected ticket to the next or previous column SHALL change its status only and remove its ordinal, writing the same bytes as `task edit -s` (CLI-008, WEB-002). Moving it up or down within its column SHALL place it before the card shown above it or after the card shown below it, writing the moved ticket and only those other tickets whose ordinal must change for the new order to hold. A move that changes nothing, at the first or last card or past the last column, SHALL write nothing. The selection SHALL follow the ticket. A move the files refuse SHALL leave the board as it was and show the reason.
+Moving the selected ticket to the next or previous column SHALL change its status only and remove its ordinal, writing the same bytes as `task edit -s` (CLI-008, WEB-002). Moving it up or down within its column SHALL place it before the card shown above it or after the card shown below it, writing the moved ticket and only those other tickets whose ordinal must change for the new order to hold. A move that changes nothing, at the first or last card or past the last column, SHALL write nothing. The selection SHALL follow the ticket. A ticket in the trailing column of an unlisted status SHALL be reorderable there, though no ticket can be moved into one. A move the files refuse SHALL leave the board as it was and show the reason.
 
 #### Scenario: First reorder in a column without ordinals
 - GIVEN a column whose tickets have no ordinal and the second card selected
@@ -40,6 +50,11 @@ Moving the selected ticket to the next or previous column SHALL change its statu
 - WHEN it is moved into the trailing column
 - THEN no file is written and the message names the unknown status
 
+#### Scenario: Reorder in an unlisted column
+- GIVEN two tickets in a trailing column of an unlisted status
+- WHEN the first is moved down
+- THEN the order of the two is swapped and the message shows no error
+
 #### Scenario: Same bytes as the CLI
 - GIVEN a ticket in "To Do"
 - WHEN it is moved to the next column and, in a copy of the repository, `task edit -s` sets that status
@@ -47,11 +62,11 @@ Moving the selected ticket to the next or previous column SHALL change its statu
 
 ### TUI-004: Ticket view
 Status: approved
-Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, as written in the file, until it is closed.
+Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, as written in the file, with the indentation of its lines kept when they wrap, until it is closed.
 
 ### TUI-005: Edit and create
 Status: approved
-From the board or the ticket view a person SHALL be able to edit a ticket's title, status, priority, labels, assignees and milestone, each by a one-line prompt holding the current value, with status and priority chosen from their allowed values, and its description in the editor named by `VISUAL` or `EDITOR`. A person SHALL be able to create a ticket from a title; it takes the status of the selected column. Every write SHALL go through the same core operations as `task edit` and `task create`, so the same change yields the same file content (WEB-004). A value the core refuses SHALL write nothing and show the core's message.
+From the board or the ticket view a person SHALL be able to edit a ticket's title, status, priority, labels, assignees and milestone, each by a one-line prompt holding the current value, with status and priority chosen from their allowed values, and its description in the editor named by `VISUAL` or `EDITOR`. A person SHALL be able to create a ticket from a title; it takes the status of the selected column. Every write SHALL go through the same core operations as `task edit` and `task create`, so the same change yields the same file content (WEB-004). A prompt SHALL take every character the keyboard types, including those typed with AltGr. The editor named by `VISUAL` or `EDITOR` SHALL be read as a command: words separated by spaces, a double-quoted part kept whole, and a value that names an existing file taken as the program alone. The text SHALL go to a file with a name that cannot be guessed; that file SHALL stay, with its path shown, when the editor ends with an error or the text could not be saved. A value the core refuses SHALL write nothing and show the core's message.
 
 #### Scenario: Empty title
 - GIVEN the title prompt
@@ -107,7 +122,7 @@ The ticket view SHALL offer a view of the ticket's relationships, built from the
 
 ### TUI-007: Changes on disk
 Status: approved
-Changes made to the files while the board is open SHALL appear within about a second, without restarting it. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.
+Changes made to the files while the board is open SHALL appear within about a second, without restarting it, including a change made while the board was opening. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.
 
 #### Scenario: Edited elsewhere
 - GIVEN the board open and a ticket's file then changed by another program

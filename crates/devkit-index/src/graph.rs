@@ -34,43 +34,51 @@ pub struct Step {
 pub fn trace(ws: &Workspace, item: usize, depth: usize) -> Vec<Step> {
     let mut steps = Vec::new();
     for dir in [Dir::Out, Dir::In] {
-        let mut seen = HashSet::from([item]);
-        walk(ws, item, dir, 1, depth, None, &mut seen, &mut steps);
+        let mut walk = Walk {
+            ws,
+            dir,
+            max: depth,
+            seen: HashSet::from([item]),
+            steps: &mut steps,
+        };
+        walk.visit(item, 1, None);
     }
     steps
 }
 
-#[allow(clippy::too_many_arguments)]
-fn walk(
-    ws: &Workspace,
-    at: usize,
+/// One depth-first walk along one direction.
+struct Walk<'a> {
+    ws: &'a Workspace,
     dir: Dir,
-    depth: usize,
     max: usize,
-    parent: Option<usize>,
-    seen: &mut HashSet<usize>,
-    steps: &mut Vec<Step>,
-) {
-    if depth > max {
-        return;
-    }
-    for l in ws.links(at) {
-        if direction(l.relation.from == End::Item(at)) != dir {
-            continue;
+    seen: HashSet<usize>,
+    steps: &'a mut Vec<Step>,
+}
+
+impl Walk<'_> {
+    fn visit(&mut self, at: usize, depth: usize, parent: Option<usize>) {
+        if depth > self.max {
+            return;
         }
-        steps.push(Step {
-            depth,
-            dir,
-            name: l.name.to_string(),
-            from: at,
-            to: l.other.clone(),
-            parent,
-        });
-        let me = steps.len() - 1;
-        if let End::Item(next) = l.other
-            && seen.insert(*next)
-        {
-            walk(ws, *next, dir, depth + 1, max, Some(me), seen, steps);
+        let ws = self.ws;
+        for l in ws.links(at) {
+            if direction(l.relation.from == End::Item(at)) != self.dir {
+                continue;
+            }
+            self.steps.push(Step {
+                depth,
+                dir: self.dir,
+                name: l.name.to_string(),
+                from: at,
+                to: l.other.clone(),
+                parent,
+            });
+            let me = self.steps.len() - 1;
+            if let End::Item(next) = l.other
+                && self.seen.insert(*next)
+            {
+                self.visit(*next, depth + 1, Some(me));
+            }
         }
     }
 }

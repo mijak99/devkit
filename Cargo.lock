@@ -490,6 +490,7 @@ dependencies = [
  "devkit-index",
  "ratatui",
  "tempfile",
+ "unicode-width",
 ]
 
 [[package]]

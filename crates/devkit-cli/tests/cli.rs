@@ -1096,8 +1096,7 @@ fn tui_move_matches_task_edit() {
         )
         .unwrap();
     }
-    let ws = devkit_index::open(a.path()).unwrap();
-    let mut app = App::new(a.path(), ws, None).unwrap();
+    let mut app = App::open(a.path(), None).unwrap();
     app.key(KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT));
     ok(b.path(), &["task", "edit", "1", "-s", "In Progress"]);
     let bytes = |r: &Path| {

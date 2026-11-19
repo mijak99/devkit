@@ -3,6 +3,7 @@
 //! outgoing ones on the right, each arrow carrying its relation's name.
 //! Pure text with a tone per piece; the view turns tones into styles.
 
+use crate::text::{cut, pad, width as cells};
 use devkit_core::Workspace;
 use devkit_core::relations::End;
 use devkit_core::star::{self, Star};
@@ -34,22 +35,6 @@ pub fn plain(rows: &[Row]) -> Vec<String> {
         .collect()
 }
 
-/// Cuts to `width` characters, ending in an ellipsis when it cut.
-fn cut(s: &str, width: usize) -> String {
-    if s.chars().count() <= width {
-        s.to_string()
-    } else {
-        let mut t: String = s.chars().take(width.saturating_sub(1)).collect();
-        t.push('…');
-        t
-    }
-}
-
-fn pad(s: &str, width: usize) -> String {
-    let n = s.chars().count();
-    format!("{s}{}", " ".repeat(width.saturating_sub(n)))
-}
-
 fn node(ws: &Workspace, s: &Star, k: usize) -> (String, Tone) {
     match s.ends[k] {
         End::Item(i) => {
@@ -68,7 +53,7 @@ fn node(ws: &Workspace, s: &Star, k: usize) -> (String, Tone) {
 
 /// An arrow `width` wide: `─blocks──▶`.
 fn arrow(name: &str, width: usize) -> String {
-    let fill = width.saturating_sub(2 + name.chars().count());
+    let fill = width.saturating_sub(2 + cells(name));
     format!("─{name}{}▶", "─".repeat(fill))
 }
 
@@ -101,12 +86,7 @@ pub fn rows(ws: &Workspace, n: usize, width: usize) -> Vec<Row> {
         },
     );
     let (left, right) = (edge_names(true), edge_names(false));
-    let side = |v: &[(&str, usize)]| {
-        v.iter()
-            .map(|(n, _)| n.chars().count() + 4)
-            .max()
-            .unwrap_or(0)
-    };
+    let side = |v: &[(&str, usize)]| v.iter().map(|(n, _)| cells(n) + 4).max().unwrap_or(0);
     let (lc, rc) = (side(&left), side(&right));
     let free = width.saturating_sub(CENTRE + lc + rc);
     let (lw, rw) = match (left.is_empty(), right.is_empty()) {
@@ -125,7 +105,7 @@ pub fn rows(ws: &Workspace, n: usize, width: usize) -> Vec<Row> {
             for (name, k) in v {
                 let prefix = format!("{arrow_} {name}  ");
                 let (text, tone) = node(ws, &s, *k);
-                let room = width.saturating_sub(prefix.chars().count());
+                let room = width.saturating_sub(cells(&prefix));
                 out.push(vec![(prefix, Tone::Edge), (cut(&text, room), tone)]);
             }
         }
@@ -143,7 +123,7 @@ pub fn rows(ws: &Workspace, n: usize, width: usize) -> Vec<Row> {
                     let (text, tone) = node(ws, &s, k);
                     // Right-aligned, so each label sits against its arrow.
                     let label = cut(&text, lw.saturating_sub(1));
-                    let gap = lw.saturating_sub(1 + label.chars().count());
+                    let gap = lw.saturating_sub(1 + cells(&label));
                     row.push((format!("{}{label} ", " ".repeat(gap)), tone));
                     row.push((format!("{} ", arrow(name, lc - 1)), Tone::Edge));
                 }

@@ -8,10 +8,10 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 ```
  devkit  [system: devkit]            /lock  label:fix        ? help
  ┌ To Do (4) ───────┐ ┌ In Progress (1) ─┐ ┌ Review (0) ─────┐ ┌ Done (31) ──┐
- │ TASK-12 !        │ │ TASK-50          │ │                 │ │ TASK-3      │
+ │ APP-12 !        │ │ APP-50          │ │                 │ │ APP-3      │
  │ Lock accounts    │ │ Terminal UI      │ │                 │ │ Ticket CLI  │
  │ fix · 2/5        │ │ feat · 0/7       │ │                 │ │ ...         │
- │▶TASK-14          │ │                  │ │                 │ │             │
+ │▶APP-14          │ │                  │ │                 │ │             │
  └──────────────────┘ └──────────────────┘ └─────────────────┘ └─────────────┘
  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  q quit
 ```
@@ -69,13 +69,13 @@ The editing keys and `E` also work on the board, on the selected card; labels us
 
 ## Relationships
 
-`r` in the ticket view swaps its text for a picture of the ticket's relations, and `r` again swaps back. The title of the frame then reads `TASK-2 · relationships`. It only shows: `j` `k` scroll it, the editing keys still act on the ticket, and nothing in it is selectable.
+`r` in the ticket view swaps its text for a picture of the ticket's relations, and `r` again swaps back. The title of the frame then reads `APP-2 · relationships`. It only shows: `j` `k` scroll it, the editing keys still act on the ticket, and nothing in it is selectable.
 
 ```
-┌ TASK-2 · relationships ──────────────────────────────────────────────────────────┐
+┌ APP-2 · relationships ──────────────────────────────────────────────────────────┐
 │                                    ┏━━━━━━━━━━━━━━━━━━━━━━┓                      │
-│     TASK-1 Parser [Done] ─blocks─▶ ┃ TASK-2               ┃ ─relates─▶ TASK-3 We…│
-│                                    ┃ Web board            ┃ ─relates─▶ TASK-99 (…│
+│     APP-1 Parser [Done] ─blocks─▶ ┃ APP-2               ┃ ─relates─▶ APP-3 We…│
+│                                    ┃ Web board            ┃ ─relates─▶ APP-99 (…│
 │                                    ┃ [In Progress]        ┃                      │
 │                                    ┗━━━━━━━━━━━━━━━━━━━━━━┛                      │
 └──────────────────────────────────────────────────────────────────────────────────┘
@@ -84,7 +84,7 @@ The editing keys and `E` also work on the board, on the selected card; labels us
 - Items that come before the ticket or point at it are on the left, right-aligned against their arrows, those after it or that it points at on the right, as on the item page: `implements`, `verifies`, `covers` and `supersedes` are drawn from the earlier artifact with the reverse name (`implemented by`). An item related both ways appears on both sides.
 - A label is the ID (`system:ID` across systems), the title cut to 40 characters and, for a ticket, `[status]`. A ticket in its system's last status is green, and so is the ticket's own box when it is done; a reference that names no item reads `ref (not found)` in red; arrows and their names are dim.
 - At most 25 related items are drawn; `N more not drawn` follows.
-- When either side would get less than 16 characters for labels, the relations are listed instead, `← blocks  TASK-1 Parser [Done]` for those before the ticket and `→ implemented by  79c286f …` for those after it.
+- When either side would get less than 16 characters for labels, the relations are listed instead, `← blocks  APP-1 Parser [Done]` for those before the ticket and `→ implemented by  a1b2c3d …` for those after it.
 - A ticket without relations shows "This item has no relations."
 
 ## Colour

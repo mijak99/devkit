@@ -1055,7 +1055,6 @@ fn depth(dir: &Path, path: &Path) -> Option<usize> {
     }
 }
 
-/// Modification time (ns since the epoch) and length from `meta`.
 impl Workspace {
     /// WEB-005, TUI-007: a hash over `devkit.toml`, each system's settings
     /// and every source file's path, modification time and size: the listing
@@ -1079,6 +1078,7 @@ impl Workspace {
     }
 }
 
+/// Modification time (ns since the epoch) and length from `meta`.
 fn stamp(meta: Option<fs::Metadata>) -> (i64, u64) {
     meta.map_or((0, 0), |m| {
         let t = m

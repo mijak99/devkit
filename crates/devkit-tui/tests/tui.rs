@@ -1,7 +1,7 @@
 //! The terminal board, driven with keys against temporary repositories.
 
 use devkit_core::tickets::{self, TicketEdit};
-use devkit_tui::app::{App, Effect};
+use devkit_tui::app::{App, Effect, Modal};
 use devkit_tui::view;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -79,8 +79,7 @@ fn repo(ordinals: bool) -> tempfile::TempDir {
 }
 
 fn app(root: &Path) -> App {
-    let ws = devkit_index::open(root).unwrap();
-    App::new(root, ws, None).unwrap()
+    App::open(root, None).unwrap()
 }
 
 fn code(app: &mut App, c: KeyCode) -> Effect {
@@ -161,19 +160,17 @@ fn opens_on_the_named_system_and_tab_switches() {
         "b/backlog/tasks/task-1 - B.md",
         &ticket("TASK-1", "Done", None, "", "x"),
     );
-    let ws = devkit_index::open(dir.path()).unwrap();
-    let mut app = App::new(dir.path(), ws, Some("b")).unwrap();
+    let mut app = App::open(dir.path(), Some("b")).unwrap();
     assert_eq!(app.system, "b");
     assert!(screen(&mut app, 100, 20).contains("[system: b]"));
     code(&mut app, KeyCode::Tab);
     assert_eq!(app.system, "a");
     assert_eq!(ids(&app, 0), ["TASK-1"]);
-    let ws = devkit_index::open(dir.path()).unwrap();
-    let e = App::new(dir.path(), ws, Some("zzz")).err().unwrap();
+    let e = App::open(dir.path(), Some("zzz")).err().unwrap();
     assert!(e.contains("systems: a, b"), "{e}");
 }
 
-// TUI-001
+// TUI-002
 #[test]
 fn a_small_terminal_says_so() {
     let dir = repo(true);
@@ -260,7 +257,7 @@ fn a_move_that_changes_nothing_writes_nothing() {
     assert!(a.message.is_none());
 }
 
-// TUI-003
+// TUI-007
 #[test]
 fn a_move_is_applied_to_the_file_as_it_is() {
     let dir = repo(true);
@@ -740,4 +737,248 @@ fn a_ticket_without_relations_says_so() {
             .join("\n")
             .contains("This item has no relations.")
     );
+}
+
+fn key_with(a: &mut App, c: KeyCode, m: KeyModifiers) {
+    a.key(KeyEvent::new(c, m));
+}
+
+/// The foreground of every place \`text\` stands on the drawn screen.
+fn fgs_of(app: &mut App, w: u16, h: u16, text: &str) -> Vec<ratatui::style::Color> {
+    app.set_size(w, h);
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| view::draw(app, f)).unwrap();
+    let b = term.backend().buffer();
+    let mut out = Vec::new();
+    for y in 0..h {
+        let row: String = (0..w).map(|x| b[(x, y)].symbol()).collect();
+        for (at, _) in row.match_indices(text) {
+            out.push(b[(row[..at].chars().count() as u16, y)].fg);
+        }
+    }
+    out
+}
+
+fn options(a: &App) -> Vec<String> {
+    match &a.modal {
+        Some(Modal::Choice(c)) => c.options.clone(),
+        _ => panic!("no list is open"),
+    }
+}
+
+// TUI-005
+#[test]
+fn characters_typed_with_altgr_reach_the_prompt() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    press(&mut a, "/");
+    // Windows reports AltGr, which types @ or { on many layouts, as Ctrl+Alt.
+    key_with(
+        &mut a,
+        KeyCode::Char('@'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    );
+    key_with(&mut a, KeyCode::Char('x'), KeyModifiers::ALT);
+    key_with(&mut a, KeyCode::Char('y'), KeyModifiers::CONTROL);
+    key_with(&mut a, KeyCode::Char('z'), KeyModifiers::SHIFT);
+    assert_eq!(a.words, "@z", "Ctrl or Alt alone are not text");
+}
+
+// TUI-005
+#[test]
+fn the_status_list_offers_configured_statuses_only() {
+    let dir = repo(true);
+    write(
+        dir.path(),
+        "backlog/tasks/task-4 - Four.md",
+        &ticket("TASK-4", "Blocked", None, "", "x"),
+    );
+    let mut a = app(dir.path());
+    press(&mut a, "s");
+    assert_eq!(options(&a), ["To Do", "In Progress", "Done"]);
+}
+
+// TUI-006
+#[test]
+fn filter_values_cover_every_ticket_of_the_system() {
+    let dir = repo(true);
+    let t3 = file(dir.path(), "task-3").replacen("labels: []", "labels:\n  - other", 1);
+    write(dir.path(), "backlog/tasks/task-3 - Three.md", &t3);
+    let mut a = app(dir.path());
+    press(&mut a, "f");
+    code(&mut a, KeyCode::Enter);
+    code(&mut a, KeyCode::Down);
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 0), ["TASK-1"], "label:fix is set");
+    press(&mut a, "f");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(
+        options(&a),
+        ["Any", "fix", "other"],
+        "not only the labels still shown"
+    );
+}
+
+// TUI-004
+#[test]
+fn the_ticket_view_keeps_the_indentation_of_the_file() {
+    let dir = repo(true);
+    let t = file(dir.path(), "task-1")
+        .replace("Lock accounts", "Lock accounts\n  - indented\n    - deeper");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t);
+    let mut a = app(dir.path());
+    code(&mut a, KeyCode::Enter);
+    let s = screen(&mut a, 80, 40);
+    assert!(
+        s.contains("│  - indented") && s.contains("│    - deeper"),
+        "{s}"
+    );
+}
+
+// TUI-004
+#[test]
+fn the_ticket_view_shows_blockers_people_and_every_section() {
+    let dir = repo(true);
+    let mut t = file(dir.path(), "task-1").replacen(
+        "labels:",
+        "dependencies:\n  - TASK-3\nassignee:\n  - bob\nmilestone: v1\nlabels:",
+        1,
+    );
+    t += "\n## Definition of Done\n<!-- DOD:BEGIN -->\n- [x] #1 Tests pass\n<!-- DOD:END -->\n\n## Implementation Notes\n\n<!-- SECTION:NOTES:BEGIN -->\nA note\n<!-- SECTION:NOTES:END -->\n\n## Final Summary\n\n<!-- SECTION:FINAL_SUMMARY:BEGIN -->\nAll done\n<!-- SECTION:FINAL_SUMMARY:END -->\n";
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t);
+    let mut a = app(dir.path());
+    code(&mut a, KeyCode::Enter);
+    let s = screen(&mut a, 80, 60);
+    for want in [
+        "Blocked by: TASK-3",
+        "Assignees:  bob",
+        "Milestone:  v1",
+        "Definition of done",
+        "[x] #1 Tests pass",
+        "Implementation notes",
+        "A note",
+        "Final summary",
+        "All done",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+}
+
+// TUI-004
+#[test]
+fn a_description_line_that_reads_like_a_heading_is_not_styled_as_one() {
+    use ratatui::style::Color;
+    let dir = repo(true);
+    let t = file(dir.path(), "task-1").replace("Lock accounts", "Description\n[x] not a check");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t);
+    let mut a = app(dir.path());
+    code(&mut a, KeyCode::Enter);
+    let fgs = fgs_of(&mut a, 80, 40, "Description");
+    assert_eq!(
+        fgs,
+        [Color::Cyan, Color::Reset],
+        "the heading, then the description's own line"
+    );
+    assert_eq!(fgs_of(&mut a, 80, 40, "[x] not a check"), [Color::Reset]);
+}
+
+// TUI-005
+#[test]
+fn edits_work_from_the_ticket_view() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "t");
+    for _ in 0..8 {
+        code(&mut a, KeyCode::Backspace);
+    }
+    press(&mut a, "From view");
+    code(&mut a, KeyCode::Enter);
+    assert!(file(dir.path(), "task-1").contains("title: From view"));
+    let Effect::Edit(req) = press_e(&mut a) else {
+        panic!("no editor")
+    };
+    assert_eq!(req.id, "TASK-1");
+    assert!(!a.finish_edit(req, "From the view\n", &dir.path().join("e.md")));
+    assert!(file(dir.path(), "task-1").contains("From the view\n<!-- SECTION:DESCRIPTION:END -->"));
+}
+
+// TUI-003
+#[test]
+fn a_ticket_can_be_reordered_in_a_column_of_an_unlisted_status() {
+    let dir = repo(true);
+    write(
+        dir.path(),
+        "backlog/tasks/task-4 - Four.md",
+        &ticket("TASK-4", "Blocked", None, "", "x"),
+    );
+    write(
+        dir.path(),
+        "backlog/tasks/task-5 - Five.md",
+        &ticket("TASK-5", "Blocked", None, "", "x"),
+    );
+    let mut a = app(dir.path());
+    press(&mut a, "lll");
+    assert_eq!(ids(&a, 3), ["TASK-4", "TASK-5"]);
+    let before = files(dir.path());
+    press(&mut a, "J");
+    assert!(
+        a.message.as_ref().is_none_or(|m| !m.error),
+        "{:?}",
+        a.message.as_ref().map(|m| &m.text)
+    );
+    assert_eq!(ids(&a, 3), ["TASK-5", "TASK-4"]);
+    assert_eq!(
+        changed(&before, &files(dir.path())),
+        ["task-4 - Four.md", "task-5 - Five.md"],
+        "the moved ticket and the unordered one above it"
+    );
+}
+
+// TUI-008
+#[test]
+fn checked_items_messages_and_complete_progress_are_coloured() {
+    use ratatui::style::Color;
+    let dir = repo(true);
+    let t2 = file(dir.path(), "task-2").replace("- [ ] #1 Works", "- [x] #1 Works");
+    write(dir.path(), "backlog/tasks/task-2 - Two.md", &t2);
+    let mut a = app(dir.path());
+    assert_eq!(
+        fgs_of(&mut a, 120, 20, "1/1"),
+        [Color::Green],
+        "TASK-2's progress, complete"
+    );
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    let s = fgs_of(&mut a, 80, 40, "[x] #1 Works");
+    assert_eq!(s, [Color::Green], "a checked item");
+    press(&mut a, "t");
+    for _ in 0..8 {
+        code(&mut a, KeyCode::Backspace);
+    }
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(
+        fgs_of(&mut a, 80, 40, "title is empty"),
+        [Color::Red],
+        "an error"
+    );
+    press(&mut a, "tx");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(
+        fgs_of(&mut a, 80, 40, "TASK-2: saved"),
+        [Color::Green],
+        "a confirmation"
+    );
+}
+
+// TUI-009
+#[test]
+fn a_done_ticket_has_a_green_box() {
+    use ratatui::style::Color;
+    let dir = related();
+    let mut a = app(dir.path());
+    press(&mut a, "ll"); // the Done column holds TASK-1
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "r");
+    assert_eq!(fgs_of(&mut a, 120, 24, "┏")[0], Color::Green);
 }

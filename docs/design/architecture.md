@@ -11,8 +11,10 @@ flowchart LR
   agent[Agent via flow skills] --> cli
   person --> web[Browser]
   web <--> serve[devkit serve]
+  person --> tui[devkit tui]
   cli --> core
   serve --> core
+  tui --> core
   core <--> files[(Markdown + devkit.toml)]
   core --> git[(git: commits, tags)]
   core <--> index[(.devkit index)]
@@ -66,3 +68,4 @@ One binary built from five crates, plus the agent plugin:
 - [0016 Board order stays in ticket ordinals, written sparingly](../adr/0016-board-order-in-ticket-ordinals.md)
 - [0017 The web UI writes through the core; configuration has no CLI command](../adr/0017-web-writes-through-core-config-without-cli.md)
 - [0021 Terminal UI: ratatui over crossterm, one thread, shared move logic in core](../adr/0021-terminal-ui-on-ratatui.md)
+- [0022 The relationship graph is a model in core that each UI draws](../adr/0022-relationship-graph-model-in-core.md)

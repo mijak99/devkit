@@ -277,12 +277,23 @@ pub fn order(item: &Item) -> (i64, u8, u64, String) {
     (t.ordinal.unwrap_or(i64::MAX), prio, n, item.id.clone())
 }
 
+/// Why a move did not happen: the request is not allowed, or the files
+/// could not be read.
+#[derive(Debug, thiserror::Error)]
+pub enum MoveError {
+    #[error("{0}")]
+    Refused(String),
+    #[error("{0}")]
+    Failed(String),
+}
+
 /// WEB-002, TUI-003: moves a ticket of `sys` to the column `status` names.
 /// To another column the status alone changes and core drops the ordinal, so
 /// the ticket takes its natural place there. Within its column it is placed
 /// after the ticket `after` names, else before the one `before` names, else
 /// last, writing only the tickets whose ordinal must change; placed where it
-/// already is, nothing is written. Returns the status as configured and the
+/// already is, nothing is written. A ticket can be reordered in the column of
+/// a status the configuration does not list, but not moved into one. Returns the status as configured and the
 /// changes for `Workspace::write_all`, which refuses a file changed since it
 /// was read here.
 pub fn move_ticket(
@@ -292,26 +303,29 @@ pub fn move_ticket(
     status: &str,
     after: Option<&str>,
     before: Option<&str>,
-) -> Result<(String, Vec<Change>), String> {
+) -> Result<(String, Vec<Change>), MoveError> {
     let moved = ws
         .items
         .iter()
         .position(|i| std::ptr::eq(i, item))
         .expect("an item of the workspace");
-    let cfg = ws.backlog_config(sys).map_err(|e| e.to_string())?;
-    let status = cfg
-        .status(status)
-        .ok_or_else(|| {
-            format!(
-                "unknown status `{status}`; statuses: {}",
-                cfg.statuses.join(", ")
-            )
-        })?
-        .to_string();
+    let cfg = ws
+        .backlog_config(sys)
+        .map_err(|e| MoveError::Failed(e.to_string()))?;
     let fields = |n: usize| ws.items[n].ticket.clone().unwrap_or_default();
     let same_column = fields(moved)
         .status
-        .is_some_and(|s| s.eq_ignore_ascii_case(&status));
+        .is_some_and(|s| s.eq_ignore_ascii_case(status));
+    let status = match cfg.status(status) {
+        Some(s) => s.to_string(),
+        None if same_column => status.to_string(),
+        None => {
+            return Err(MoveError::Refused(format!(
+                "unknown status `{status}`; statuses: {}",
+                cfg.statuses.join(", ")
+            )));
+        }
+    };
     let edits: Vec<(usize, TicketEdit)> = if !same_column {
         vec![(
             moved,
@@ -370,8 +384,9 @@ pub fn move_ticket(
     for (n, e) in &edits {
         let it = &ws.items[*n];
         let src = std::fs::read_to_string(ws.root.join(&it.path))
-            .map_err(|e| format!("{}: {e}", it.path.display()))?;
-        let text = edit(ws, sys, &src, e).map_err(|e| format!("{}: {e}", it.id))?;
+            .map_err(|e| MoveError::Failed(format!("{}: {e}", it.path.display())))?;
+        let text =
+            edit(ws, sys, &src, e).map_err(|e| MoveError::Refused(format!("{}: {e}", it.id)))?;
         changes.push(Change {
             path: it.path.clone(),
             expected: Some(src),
