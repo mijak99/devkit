@@ -2,109 +2,47 @@
 //! inline so its nodes can link (ADR 0020). Every piece of file text goes in
 //! as entity codes, so only this module decides the diagram's structure.
 
-use devkit_core::Workspace;
 use devkit_core::relations::{End, Link};
+use devkit_core::{Workspace, star};
 use serde_json::{Value as Json, json};
-use std::collections::HashMap;
 use std::fmt::Write;
-
-/// Related ends drawn at most; the rest are counted.
-const LIMIT: usize = 25;
-/// Types whose source is the later artifact (a commit implements a ticket,
-/// a test verifies a requirement), drawn reversed so the graph reads in the
-/// order the work happens.
-// ponytail: names, not a field on the type; add one if custom types need it.
-const LATER_FIRST: &[&str] = &["implements", "verifies", "covers", "supersedes"];
-/// Characters of a title kept in a node's label.
-const TITLE: usize = 40;
 
 /// `{source, omitted}` for the item `n` with `links`, or null without links.
 pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
     if links.is_empty() {
         return Json::Null;
     }
-    let qualified = ws.config.systems.len() > 1;
-    let status = |i: usize| ws.items[i].ticket.as_ref()?.status.as_deref();
     let label = |i: usize| {
-        let it = &ws.items[i];
-        let id = if qualified && !it.system.is_empty() {
-            format!("{}:{}", it.system, it.id)
-        } else {
-            it.id.clone()
-        };
-        let mut title: String = it.title.chars().take(TITLE).collect();
-        if it.title.chars().count() > TITLE {
-            title.push('…');
-        }
-        let mut s = text(&format!("{id}: {title}"));
-        if let Some(st) = status(i) {
+        let l = star::label(ws, i);
+        let mut s = text(&format!("{}: {}", l.id, l.title));
+        if let Some(st) = l.status {
             s += "<br>"; // ours, not file text: the one markup a label holds
             s += &text(&format!("[{st}]"));
         }
         s
     };
-    // A ticket is done in its system's last configured status, as planning counts it.
-    let mut last: HashMap<&str, Option<String>> = HashMap::new();
-    let mut done = |i: usize| {
-        let it = &ws.items[i];
-        let Some(st) = status(i) else { return false };
-        let last = last.entry(&it.system).or_insert_with(|| {
-            let sys = ws.config.systems.iter().find(|s| s.name == it.system)?;
-            ws.backlog_config(sys).ok()?.statuses.last().cloned()
-        });
-        last.as_deref().is_some_and(|l| l.eq_ignore_ascii_case(st))
-    };
-    let mut ends: Vec<&End> = Vec::new();
-    // (end, name, incoming). An incoming edge points at the item, from the
-    // left, so it carries the type's own name: `TASK-1 blocks` this item.
-    let mut edges: Vec<(usize, &str, bool)> = Vec::new();
-    let mut omitted = 0;
-    for l in links {
-        let incoming = !std::ptr::eq(l.other, &l.relation.to);
-        let (name, incoming) = match ws.config.relation(&l.relation.name) {
-            Some((t, _)) if LATER_FIRST.contains(&t.name.as_str()) => {
-                (t.reverse.as_str(), !incoming)
-            }
-            Some((t, _)) if incoming => (t.name.as_str(), incoming),
-            _ => (l.name, incoming),
-        };
-        let k = match ends.iter().position(|e| *e == l.other) {
-            Some(k) => k,
-            None if ends.len() < LIMIT => {
-                ends.push(l.other);
-                ends.len() - 1
-            }
-            None => {
-                omitted += 1;
-                ends.push(l.other); // counted once; never drawn
-                continue;
-            }
-        };
-        if k < LIMIT && !edges.contains(&(k, name, incoming)) {
-            edges.push((k, name, incoming));
-        }
-    }
+    let star = star::star(ws, n, links);
     let mut s = format!("flowchart LR\n  n0[\"{}\"]\n", label(n));
     let mut done_nodes: Vec<usize> = Vec::new();
-    if done(n) {
+    if star.done {
         done_nodes.push(0);
     }
-    for (k, e) in ends.iter().take(LIMIT).enumerate() {
+    for (k, e) in star.ends.iter().enumerate() {
         let k = k + 1;
         match e {
             End::Item(i) => {
                 let _ = writeln!(s, "  n{k}[\"{}\"]", label(*i));
                 let _ = writeln!(s, "  click n{k} href \"{}\"", crate::href(&ws.items[*i]));
-                if done(*i) {
+                if star.ends_done[k - 1] {
                     done_nodes.push(k);
                 }
             }
             End::Missing(r) => _ = writeln!(s, "  n{k}[\"{}\"]", text(&format!("{r} (not found)"))),
         }
     }
-    for (k, name, incoming) in edges {
-        let (name, k) = (text(name), k + 1);
-        let _ = if incoming {
+    for e in &star.edges {
+        let (name, k) = (text(&e.name), e.end + 1);
+        let _ = if e.incoming {
             writeln!(s, "  n{k} -->|\"{name}\"| n0")
         } else {
             writeln!(s, "  n0 -->|\"{name}\"| n{k}")
@@ -115,7 +53,7 @@ pub fn graph(ws: &Workspace, n: usize, links: &[Link]) -> Json {
         let _ = writeln!(s, "  class {} done", ids.join(","));
         s += "  classDef done stroke:#2e7d32,stroke-width:3px\n";
     }
-    json!({"source": s, "omitted": omitted})
+    json!({"source": s, "omitted": star.omitted})
 }
 
 /// `t` with every character but an ASCII letter, digit or space as mermaid's

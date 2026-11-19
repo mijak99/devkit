@@ -645,3 +645,99 @@ fn no_color_removes_colour_and_keeps_reverse_video() {
         "the selected card"
     );
 }
+
+/// TASK-2 blocked by TASK-1 (Done), relating to TASK-3 and a reference that
+/// names nothing; TASK-3 and the others have no relations of their own.
+fn related() -> tempfile::TempDir {
+    let dir = repo(true);
+    let r = dir.path();
+    let t1 = file(r, "task-1").replace("status: To Do", "status: Done");
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    let t2 = file(r, "task-2").replace(
+        "labels: []",
+        "labels: []\ndependencies:\n  - TASK-1\nrelations:\n  - relates TASK-3\n  - relates TASK-99",
+    );
+    write(r, "backlog/tasks/task-2 - Two.md", &t2);
+    dir
+}
+
+/// The ticket view of the first card of To Do, switched to relationships.
+fn picture(a: &mut App, w: u16) -> Vec<String> {
+    code(a, KeyCode::Enter);
+    press(a, "r");
+    screen(a, w, 24).lines().map(String::from).collect()
+}
+
+// TUI-009
+#[test]
+fn relationships_are_drawn_around_the_ticket() {
+    use ratatui::style::Color;
+    let dir = related();
+    let mut a = app(dir.path());
+    let rows = picture(&mut a, 120);
+    let row = rows
+        .iter()
+        .find(|r| r.contains("blocks"))
+        .expect("a blocks arrow");
+    let at = |s: &str| row.find(s).unwrap_or_else(|| panic!("{s} in {row}"));
+    assert!(
+        at("TASK-1") < at("blocks") && at("blocks") < at("┃") && at("┃") < at("relates"),
+        "{row}"
+    );
+    assert!(row.contains("TASK-3") && row.contains("[Done]"), "{row}");
+    assert!(rows.iter().any(|r| r.contains("relationships")));
+    assert!(rows.iter().any(|r| r.contains("TASK-99 (not found)")));
+    assert_eq!(fg_of(&mut a, 120, 24, "TASK-1"), Color::Green, "done");
+    assert_eq!(fg_of(&mut a, 120, 24, "TASK-99"), Color::Red, "not found");
+    press(&mut a, "r");
+    assert!(
+        screen(&mut a, 120, 24).contains("Status:"),
+        "r again shows the ticket"
+    );
+}
+
+// TUI-009
+#[test]
+fn a_narrow_terminal_lists_the_relations() {
+    let dir = related();
+    let mut a = app(dir.path());
+    let rows = picture(&mut a, 60).join("\n");
+    assert!(
+        rows.contains("← blocks  TASK-1") && rows.contains("→ relates  TASK-3"),
+        "{rows}"
+    );
+    assert!(!rows.contains("┏"), "no box");
+}
+
+// TUI-009
+#[test]
+fn only_25_related_items_are_drawn() {
+    let dir = repo(true);
+    let r = dir.path();
+    let rel: String = (10..40)
+        .map(|n| format!("  - relates TASK-{n}\n"))
+        .collect();
+    let t1 = file(r, "task-1").replace("labels:", &format!("relations:\n{rel}labels:"));
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    let mut a = app(dir.path());
+    let rows = picture(&mut a, 120).join("\n");
+    assert!(
+        rows.contains("TASK-10") && !rows.contains("TASK-35"),
+        "{rows}"
+    );
+    code(&mut a, KeyCode::PageDown);
+    code(&mut a, KeyCode::PageDown);
+    assert!(screen(&mut a, 120, 24).contains("5 more not drawn"));
+}
+
+// TUI-009
+#[test]
+fn a_ticket_without_relations_says_so() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    assert!(
+        picture(&mut a, 100)
+            .join("\n")
+            .contains("This item has no relations.")
+    );
+}

@@ -1,10 +1,10 @@
 ---
 id: TASK-50
 title: Terminal UI for viewing, editing and moving tickets on the board
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-19T19:02:00Z'
-updated_date: '2026-11-19T19:24:00Z'
+updated_date: '2026-11-19T19:48:00Z'
 labels:
   - feat
 dependencies: []

@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub mod app;
+pub mod graph;
 pub mod view;
 
 /// The key types `App::key` takes, for callers that drive it.

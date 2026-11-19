@@ -14,6 +14,7 @@ pub mod releases;
 pub mod renumber;
 pub mod search;
 pub mod settings;
+pub mod star;
 pub mod ticket;
 pub mod tickets;
 pub mod workspace;

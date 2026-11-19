@@ -1,6 +1,7 @@
 //! Draws the model (TUI-002, TUI-004). No state of its own.
 
 use crate::app::{App, Modal, Then, View};
+use crate::graph::Tone;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -10,7 +11,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 const COLUMN_WIDTH: u16 = 24;
 const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  ? help  q quit";
-const TICKET_KEYS: &str = "j/k scroll  t title  s status  p priority  # labels  a assignees  m milestone  E description  Esc back";
+const TICKET_KEYS: &str = "j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  E description  Esc back";
 const HELP: &[&str] = &[
     "Board",
     "  h l / j k    column / card (arrows too)    g G  first / last",
@@ -23,7 +24,8 @@ const HELP: &[&str] = &[
     "Edit (board or ticket)",
     "  t s p # a m  title status priority labels assignees milestone",
     "  E            description in $VISUAL or $EDITOR",
-    "Ticket: j k scroll, Esc back.   Any key closes this.",
+    "Ticket: j k scroll, r relations (the ticket and what it relates to), Esc back.",
+    "Any key closes this.",
 ];
 
 /// A foreground colour, or none under NO_COLOR (TUI-008); bold, dim and
@@ -260,20 +262,53 @@ fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Te
 }
 
 fn reader(app: &App, f: &mut Frame, area: Rect) {
-    let View::Ticket { id, scroll, .. } = &app.view else {
+    let View::Ticket {
+        id, scroll, graph, ..
+    } = &app.view
+    else {
         return;
     };
-    let block = Block::bordered().title(format!(" {id} "));
+    let title = if *graph {
+        format!(" {id} · relationships ")
+    } else {
+        format!(" {id} ")
+    };
+    let block = Block::bordered().title(title);
     let inner = block.inner(area);
     f.render_widget(block, area);
-    let lines: Vec<Line> = app
-        .wrapped()
-        .into_iter()
-        .skip(*scroll)
-        .take(usize::from(inner.height))
-        .map(|l| reader_line(app, id, l))
-        .collect();
+    let lines: Vec<Line> = if *graph {
+        app.graph_rows()
+            .into_iter()
+            .skip(*scroll)
+            .take(usize::from(inner.height))
+            .map(|row| {
+                Line::from(
+                    row.into_iter()
+                        .map(|(s, t)| Span::styled(s, tone(app, t)))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect()
+    } else {
+        app.wrapped()
+            .into_iter()
+            .skip(*scroll)
+            .take(usize::from(inner.height))
+            .map(|l| reader_line(app, id, l))
+            .collect()
+    };
     f.render_widget(Paragraph::new(lines), inner);
+}
+
+fn tone(app: &App, t: Tone) -> Style {
+    match t {
+        Tone::Plain => Style::new(),
+        Tone::Edge => dim(),
+        Tone::Done => fg(app, Color::Green),
+        Tone::Missing => fg(app, Color::Red),
+        Tone::Centre => bold(),
+        Tone::CentreDone => fg(app, Color::Green).patch(bold()),
+    }
 }
 
 const SECTIONS: [&str; 6] = [

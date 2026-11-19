@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -42,6 +42,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 | ticket | `j` `k` or ↓ ↑, PgDn PgUp | scroll |
 | ticket | `t` `s` `p` `#` `a` `m` | edit title, status, priority, labels, assignees, milestone |
 | ticket | `E` | edit the description in the editor |
+| ticket | `r` | switch between the ticket and its relationships |
 | ticket | `Esc` or `q` | back to the board |
 
 The editing keys and `E` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
@@ -65,6 +66,26 @@ The editing keys and `E` also work on the board, on the selected card; labels us
 - The top line shows what is in force, for example `/lock  label:fix`. `Esc` on the board clears all. Column counts show the tickets shown.
 - When nothing matches, the columns are empty and the middle of the board says "no ticket matches".
 - The selection stays on its ticket while it is shown; when it is not, it stays at the same place in its column, or on the last card there.
+
+## Relationships
+
+`r` in the ticket view swaps its text for a picture of the ticket's relations, and `r` again swaps back. The title of the frame then reads `TASK-2 · relationships`. It only shows: `j` `k` scroll it, the editing keys still act on the ticket, and nothing in it is selectable.
+
+```
+┌ TASK-2 · relationships ──────────────────────────────────────────────────────────┐
+│                                    ┏━━━━━━━━━━━━━━━━━━━━━━┓                      │
+│     TASK-1 Parser [Done] ─blocks─▶ ┃ TASK-2               ┃ ─relates─▶ TASK-3 We…│
+│                                    ┃ Web board            ┃ ─relates─▶ TASK-99 (…│
+│                                    ┃ [In Progress]        ┃                      │
+│                                    ┗━━━━━━━━━━━━━━━━━━━━━━┛                      │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Items that come before the ticket or point at it are on the left, right-aligned against their arrows, those after it or that it points at on the right, as on the item page: `implements`, `verifies`, `covers` and `supersedes` are drawn from the earlier artifact with the reverse name (`implemented by`). An item related both ways appears on both sides.
+- A label is the ID (`system:ID` across systems), the title cut to 40 characters and, for a ticket, `[status]`. A ticket in its system's last status is green, and so is the ticket's own box when it is done; a reference that names no item reads `ref (not found)` in red; arrows and their names are dim.
+- At most 25 related items are drawn; `N more not drawn` follows.
+- When either side would get less than 16 characters for labels, the relations are listed instead, `← blocks  TASK-1 Parser [Done]` for those before the ticket and `→ implemented by  79c286f …` for those after it.
+- A ticket without relations shows "This item has no relations."
 
 ## Colour
 

@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -38,6 +38,10 @@ A field edit is made on the file as it was when its prompt opened and written ag
 ## The editor
 
 For a description edit the terminal is restored, the ticket's description is written to a temporary file and the editor named by `VISUAL`, else `EDITOR`, else `notepad` on Windows and `vi` elsewhere, runs with it; the board then takes the terminal back. Text that comes back unchanged writes nothing. Changed text goes through `tickets::edit` with the file as it was when the editor opened; if the ticket changed meanwhile the write is refused and the temporary file stays, its path shown.
+
+## Relationships
+
+The picture is `devkit_core::star::star`, the model the web page's graph is also built from (WEB-014): which related items are drawn, the lifecycle direction and name of each arrow, the 25-item limit, and whether a ticket counts as done. `graph.rs` in this crate only lays it out: the rows of text with a tone per piece, in a three-part line (left label and arrow, box, arrow and right label) or, when a side would get under 16 characters, one line per relation. The view maps tones to styles, and the model counts the rows to bound scrolling, so the layout needs no terminal.
 
 ## Colour
 

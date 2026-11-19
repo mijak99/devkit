@@ -1,10 +1,10 @@
 ---
 id: TASK-51
 title: Colour in the terminal UI
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-19T19:38:00Z'
-updated_date: '2026-11-19T19:46:00Z'
+updated_date: '2026-11-19T19:48:00Z'
 labels:
   - feat
 dependencies:

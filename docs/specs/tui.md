@@ -86,6 +86,25 @@ The board SHALL colour with the terminal's named colours, not fixed RGB values, 
 - WHEN the board is drawn
 - THEN no cell has a foreground or background colour, and the selected card is still in reverse video
 
+### TUI-009: Relationships
+Status: approved
+The ticket view SHALL offer a view of the ticket's relationships, built from the same model as the web page's graph (WEB-014): the ticket in a box in the middle, items that come before it in the order work happens or point at it on the left, items that come after it or that it points at on the right, and an arrow to or from each labelled with the relation type's name. Each related item SHALL show its ID, its title and, for a ticket, its status; a ticket in its system's last configured status SHALL be marked as done and a reference that names no item as not found. At most 25 related items SHALL be drawn and the others counted. When the width leaves less than 16 characters for the labels of either side, the relations SHALL be listed instead, one per line with its direction. A ticket without relations SHALL say so. The view only shows; it has no other effect.
+
+#### Scenario: Ticket with a blocker
+- GIVEN `TASK-2` with `dependencies: [TASK-1]` and `TASK-1` in the last status
+- WHEN `TASK-2`'s relationships are shown on a wide terminal
+- THEN `TASK-1` stands left of `TASK-2`'s box on a `blocks` arrow, marked as done
+
+#### Scenario: Narrow terminal
+- GIVEN the same ticket and a terminal 60 columns wide
+- WHEN its relationships are shown
+- THEN they are listed, `← blocks TASK-1 …` for the blocker
+
+#### Scenario: Many relations
+- GIVEN a ticket related to 30 items
+- WHEN its relationships are shown
+- THEN 25 are drawn and "5 more not drawn" is shown beneath
+
 ### TUI-007: Changes on disk
 Status: approved
 Changes made to the files while the board is open SHALL appear within about a second, without restarting it. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.

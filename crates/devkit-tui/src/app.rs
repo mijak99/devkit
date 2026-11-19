@@ -2,6 +2,7 @@
 //! writes they cause (TUI-002..007). Nothing here touches the terminal, so
 //! tests drive it with keys.
 
+use crate::graph;
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::search::{self, Filter, Query};
 use devkit_core::tickets::{self, TicketEdit};
@@ -23,6 +24,8 @@ pub enum View {
         id: String,
         scroll: usize,
         lines: Vec<String>,
+        /// Showing the relationship picture instead of the text (TUI-009).
+        graph: bool,
     },
 }
 
@@ -414,12 +417,20 @@ impl App {
         }
         self.stamp = Workspace::change_stamp(&self.root);
         self.rebuild();
-        if let View::Ticket { id, scroll, .. } = &self.view {
-            let (id, scroll) = (id.clone(), *scroll);
+        if let View::Ticket {
+            id, scroll, graph, ..
+        } = &self.view
+        {
+            let (id, scroll, graph) = (id.clone(), *scroll, *graph);
             match self.find(&id) {
                 Some(n) => {
                     let lines = self.ticket_lines(n);
-                    self.view = View::Ticket { id, scroll, lines };
+                    self.view = View::Ticket {
+                        id,
+                        scroll,
+                        lines,
+                        graph,
+                    };
                 }
                 None => {
                     self.view = View::Board;
@@ -504,6 +515,7 @@ impl App {
                         id: self.ws.items[n].id.clone(),
                         scroll: 0,
                         lines: self.ticket_lines(n),
+                        graph: false,
                     };
                 }
             }
@@ -564,7 +576,7 @@ impl App {
     fn ticket_key(&mut self, k: KeyEvent) -> Effect {
         let page = usize::from(self.height.saturating_sub(4)).max(1);
         let max = self.max_scroll();
-        if let View::Ticket { scroll, .. } = &mut self.view {
+        if let View::Ticket { scroll, graph, .. } = &mut self.view {
             match k.code {
                 KeyCode::Esc | KeyCode::Char('q') => self.view = View::Board,
                 KeyCode::Down | KeyCode::Char('j') => *scroll = (*scroll + 1).min(max),
@@ -573,6 +585,10 @@ impl App {
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(page),
                 KeyCode::Char('g') => *scroll = 0,
                 KeyCode::Char('G') => *scroll = max,
+                KeyCode::Char('r') => {
+                    *graph = !*graph;
+                    *scroll = 0;
+                }
                 KeyCode::Char('?') => self.modal = Some(Modal::Help),
                 KeyCode::Char(c) => return self.edit_key(c).unwrap_or(Effect::None),
                 _ => {}
@@ -989,11 +1005,23 @@ impl App {
 
     /// The ticket view's lines wrapped to the screen.
     pub fn wrapped(&self) -> Vec<String> {
-        let View::Ticket { lines, .. } = &self.view else {
+        let View::Ticket { lines, graph, .. } = &self.view else {
             return Vec::new();
         };
+        if *graph {
+            return graph::plain(&self.graph_rows());
+        }
         let width = usize::from(self.width.saturating_sub(2));
         lines.iter().flat_map(|l| wrap(l, width)).collect()
+    }
+
+    /// The relationship picture of the open ticket, drawn to the screen's
+    /// width (TUI-009).
+    pub fn graph_rows(&self) -> Vec<graph::Row> {
+        match self.current() {
+            Some(n) => graph::rows(&self.ws, n, usize::from(self.width.saturating_sub(2))),
+            None => Vec::new(),
+        }
     }
 
     fn max_scroll(&self) -> usize {
