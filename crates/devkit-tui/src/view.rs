@@ -3,7 +3,8 @@
 use crate::app::{App, Modal, Then, View};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 const COLUMN_WIDTH: u16 = 24;
@@ -25,6 +26,37 @@ const HELP: &[&str] = &[
     "Ticket: j k scroll, Esc back.   Any key closes this.",
 ];
 
+/// A foreground colour, or none under NO_COLOR (TUI-008); bold, dim and
+/// reverse video are set apart from it and stay.
+fn fg(app: &App, c: Color) -> Style {
+    if app.color {
+        Style::new().fg(c)
+    } else {
+        Style::new()
+    }
+}
+
+fn bold() -> Style {
+    Style::new().add_modifier(Modifier::BOLD)
+}
+
+fn dim() -> Style {
+    Style::new().add_modifier(Modifier::DIM)
+}
+
+/// The colour of column `i` by role: first, last, between, unlisted.
+fn column_color(app: &App, i: usize) -> Color {
+    if i >= app.configured {
+        Color::Red
+    } else if i == 0 {
+        Color::Blue
+    } else if i + 1 == app.configured {
+        Color::Green
+    } else {
+        Color::Yellow
+    }
+}
+
 pub fn draw(app: &App, f: &mut Frame) {
     let [top, body, bottom] = Layout::vertical([
         Constraint::Length(1),
@@ -43,35 +75,51 @@ pub fn draw(app: &App, f: &mut Frame) {
     match &app.modal {
         // The search line sits at the bottom, so the board stays in view.
         Some(Modal::Prompt(p)) if matches!(p.then, Then::Search { .. }) => {
-            f.render_widget(Paragraph::new(format!("/{}", p.text)), bottom);
+            let line = Line::from(vec![
+                Span::styled("/", fg(app, Color::Yellow)),
+                Span::raw(p.text.clone()),
+            ]);
+            f.render_widget(Paragraph::new(line), bottom);
             f.set_cursor_position(Position::new(bottom.x + 1 + p.cursor as u16, bottom.y));
         }
         modal => {
             f.render_widget(Paragraph::new(footer(app)), bottom);
             if let Some(m) = modal {
-                popup(m, f);
+                popup(app, m, f);
             }
         }
     }
 }
 
-fn header(app: &App) -> String {
-    let mut s = String::from(" devkit");
+fn header(app: &App) -> Line<'static> {
+    let mut spans = vec![Span::styled(" devkit", bold())];
     if app.systems.len() > 1 {
-        s += &format!("  [system: {}]", app.system);
+        let s = format!("  [system: {}]", app.system);
+        spans.push(Span::styled(s, fg(app, Color::Cyan)));
     }
+    let mut yellow = Vec::new();
     if !app.words.trim().is_empty() {
-        s += &format!("  /{}", app.words.trim());
+        yellow.push(format!("  /{}", app.words.trim()));
     }
     for (k, v) in &app.filters {
-        s += &format!("  {k}:{v}");
+        yellow.push(format!("  {k}:{v}"));
     }
-    s
+    spans.extend(
+        yellow
+            .into_iter()
+            .map(|s| Span::styled(s, fg(app, Color::Yellow))),
+    );
+    Line::from(spans)
 }
 
-fn footer(app: &App) -> String {
+fn footer(app: &App) -> Line<'static> {
     if let Some(m) = &app.message {
-        return format!(" {}", m.text);
+        let style = if m.error {
+            fg(app, Color::Red).patch(bold())
+        } else {
+            fg(app, Color::Green)
+        };
+        return Line::styled(format!(" {}", m.text), style);
     }
     let keys = match (&app.modal, &app.view) {
         (Some(Modal::Prompt(_)), _) => "Enter save  Esc cancel",
@@ -80,7 +128,7 @@ fn footer(app: &App) -> String {
         (None, View::Ticket { .. }) => TICKET_KEYS,
         (None, View::Board) => BOARD_KEYS,
     };
-    format!(" {keys}")
+    Line::styled(format!(" {keys}"), dim())
 }
 
 fn cut(s: &str, width: usize) -> String {
@@ -118,13 +166,16 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
             height: area.height,
         };
         let selected = first + i == app.col;
+        let mut style = fg(app, column_color(app, first + i));
+        if selected {
+            style = style.patch(bold());
+        }
         let block = Block::bordered()
-            .title(format!(" {} ({}) ", col.status, col.cards.len()))
-            .border_style(if selected {
-                Style::new().add_modifier(Modifier::BOLD)
-            } else {
-                Style::new()
-            });
+            .title(Span::styled(
+                format!(" {} ({}) ", col.status, col.cards.len()),
+                style,
+            ))
+            .border_style(style);
         let inner = block.inner(rect);
         f.render_widget(block, rect);
         let per = usize::from(inner.height / CARD_HEIGHT).max(1);
@@ -136,31 +187,8 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
         for (j, &item) in col.cards.iter().skip(start).take(per).enumerate() {
             let this = selected && start + j == app.row;
             let item = &app.ws.items[item];
-            let t = item.ticket.clone().unwrap_or_default();
-            let mark = match t.priority.as_deref().map(str::to_lowercase).as_deref() {
-                Some("high") => "!",
-                Some("medium") => "·",
-                _ => " ",
-            };
-            let mut meta: Vec<String> = Vec::new();
-            if !t.labels.is_empty() {
-                meta.push(t.labels.join(","));
-            }
-            if !t.assignee.is_empty() {
-                meta.push(t.assignee.join(","));
-            }
-            if t.ac_total > 0 {
-                meta.push(format!("{}/{}", t.ac_done, t.ac_total));
-            }
             let width = usize::from(inner.width);
-            let text = format!(
-                "{}{} {}\n {}\n {}",
-                if this { "▶" } else { " " },
-                item.id,
-                mark,
-                cut(&item.title, width.saturating_sub(1)),
-                cut(&meta.join(" · "), width.saturating_sub(1)),
-            );
+            let text = card(app, item, width, this);
             let style = if this {
                 Style::new().add_modifier(Modifier::REVERSED)
             } else {
@@ -187,6 +215,50 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
     }
 }
 
+/// A card's three lines. The selected one is plain, so reverse video alone
+/// marks it.
+fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Text<'static> {
+    let t = item.ticket.clone().unwrap_or_default();
+    let paint = |c: Color| if selected { Style::new() } else { fg(app, c) };
+    let (mark, mark_style) = match t.priority.as_deref().map(str::to_lowercase).as_deref() {
+        Some("high") => ("!", paint(Color::Red).patch(bold())),
+        Some("medium") => ("·", paint(Color::Yellow)),
+        _ => (" ", Style::new()),
+    };
+    let first = Line::from(vec![
+        Span::raw(if selected { "▶" } else { " " }),
+        Span::styled(item.id.clone(), paint(Color::Cyan)),
+        Span::raw(" "),
+        Span::styled(mark, mark_style),
+    ]);
+    let title = Line::raw(format!(" {}", cut(&item.title, width.saturating_sub(1))));
+    let mut meta = Vec::new();
+    for part in [t.labels.join(","), t.assignee.join(",")] {
+        if !part.is_empty() {
+            meta.push(part);
+        }
+    }
+    let dimmed = if selected { Style::new() } else { dim() };
+    let labels = meta.join(" · ");
+    let mut spans = vec![
+        Span::raw(" "),
+        Span::styled(cut(&labels, width.saturating_sub(8)), dimmed),
+    ];
+    if t.ac_total > 0 {
+        let style = if t.ac_done == t.ac_total {
+            paint(Color::Green)
+        } else {
+            dimmed
+        };
+        let sep = if labels.is_empty() { "" } else { " · " };
+        spans.push(Span::styled(
+            format!("{sep}{}/{}", t.ac_done, t.ac_total),
+            style,
+        ));
+    }
+    Text::from(vec![first, title, Line::from(spans)])
+}
+
 fn reader(app: &App, f: &mut Frame, area: Rect) {
     let View::Ticket { id, scroll, .. } = &app.view else {
         return;
@@ -194,14 +266,48 @@ fn reader(app: &App, f: &mut Frame, area: Rect) {
     let block = Block::bordered().title(format!(" {id} "));
     let inner = block.inner(area);
     f.render_widget(block, area);
-    let text = app
+    let lines: Vec<Line> = app
         .wrapped()
         .into_iter()
         .skip(*scroll)
         .take(usize::from(inner.height))
-        .collect::<Vec<_>>()
-        .join("\n");
-    f.render_widget(Paragraph::new(text), inner);
+        .map(|l| reader_line(app, id, l))
+        .collect();
+    f.render_widget(Paragraph::new(lines), inner);
+}
+
+const SECTIONS: [&str; 6] = [
+    "Description",
+    "Acceptance criteria",
+    "Definition of done",
+    "Implementation plan",
+    "Implementation notes",
+    "Final summary",
+];
+const FIELDS: [&str; 6] = [
+    "Status:",
+    "Priority:",
+    "Labels:",
+    "Assignees:",
+    "Milestone:",
+    "Blocked by:",
+];
+
+/// Styles a line of the ticket view by what it looks like.
+// ponytail: matches the text, so a description line that is exactly a section name is styled as one.
+fn reader_line(app: &App, id: &str, l: String) -> Line<'static> {
+    if SECTIONS.contains(&l.as_str()) {
+        Line::styled(l, fg(app, Color::Cyan).patch(bold()))
+    } else if l.starts_with("[x]") {
+        Line::styled(l, fg(app, Color::Green))
+    } else if l.starts_with(&format!("{id}  ")) {
+        Line::styled(l, bold())
+    } else if let Some(name) = FIELDS.iter().find(|n| l.starts_with(**n)) {
+        let rest = l[name.len()..].to_string();
+        Line::from(vec![Span::styled(name.to_string(), dim()), Span::raw(rest)])
+    } else {
+        Line::raw(l)
+    }
 }
 
 fn centered(area: Rect, width: u16, height: u16) -> Rect {
@@ -215,13 +321,16 @@ fn centered(area: Rect, width: u16, height: u16) -> Rect {
     }
 }
 
-fn popup(m: &Modal, f: &mut Frame) {
+fn popup(app: &App, m: &Modal, f: &mut Frame) {
+    let border = fg(app, Color::Cyan);
     let area = f.area();
     match m {
         Modal::Prompt(p) => {
             let rect = centered(area, 60, 3);
             f.render_widget(Clear, rect);
-            let block = Block::bordered().title(format!(" {} ", p.label));
+            let block = Block::bordered()
+                .title(format!(" {} ", p.label))
+                .border_style(border);
             let inner = block.inner(rect);
             f.render_widget(block, rect);
             let shift = p
@@ -234,27 +343,35 @@ fn popup(m: &Modal, f: &mut Frame) {
         Modal::Choice(c) => {
             let rect = centered(area, 40, c.options.len() as u16 + 2);
             f.render_widget(Clear, rect);
-            let block = Block::bordered().title(format!(" {} ", c.label));
+            let block = Block::bordered()
+                .title(format!(" {} ", c.label))
+                .border_style(border);
             let inner = block.inner(rect);
             f.render_widget(block, rect);
             let per = usize::from(inner.height).max(1);
             let start = if c.at >= per { c.at + 1 - per } else { 0 };
-            let text = c
+            let lines: Vec<Line> = c
                 .options
                 .iter()
                 .enumerate()
                 .skip(start)
                 .take(per)
-                .map(|(i, o)| format!("{}{o}", if i == c.at { "▶ " } else { "  " }))
-                .collect::<Vec<_>>()
-                .join("\n");
-            f.render_widget(Paragraph::new(text), inner);
+                .map(|(i, o)| {
+                    if i == c.at {
+                        Line::styled(format!("▶ {o}"), bold())
+                    } else {
+                        Line::raw(format!("  {o}"))
+                    }
+                })
+                .collect();
+            f.render_widget(Paragraph::new(lines), inner);
         }
         Modal::Help => {
             let rect = centered(area, 72, HELP.len() as u16 + 2);
             f.render_widget(Clear, rect);
             f.render_widget(
-                Paragraph::new(HELP.join("\n")).block(Block::bordered().title(" Keys ")),
+                Paragraph::new(HELP.join("\n"))
+                    .block(Block::bordered().title(" Keys ").border_style(border)),
                 rect,
             );
         }

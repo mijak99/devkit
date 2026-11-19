@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -65,6 +65,24 @@ The editing keys and `E` also work on the board, on the selected card; labels us
 - The top line shows what is in force, for example `/lock  label:fix`. `Esc` on the board clears all. Column counts show the tickets shown.
 - When nothing matches, the columns are empty and the middle of the board says "no ticket matches".
 - The selection stays on its ticket while it is shown; when it is not, it stays at the same place in its column, or on the last card there.
+
+## Colour
+
+Colour uses the terminal's named colours, so a theme changes it, and every meaning also has a mark, bold or reverse video, so nothing depends on colour alone (TUI-008).
+
+| What | Colour |
+|---|---|
+| Column heading and border | first status blue, last status green, those between yellow, an unlisted status red; the selected column bold |
+| Priority mark | `!` red and bold, `·` yellow |
+| Card ID | cyan; the rest of a card in the terminal's own colour, the labels and assignees dim |
+| Acceptance progress | green when every criterion is checked, else dim |
+| Selected card | reverse video, without other colours |
+| Top line | system cyan, search words and filters yellow |
+| Messages | errors red and bold, confirmations green; the key list dim |
+| Ticket view | the ticket's ID and title bold, section headings bold cyan, field names dim, a checked item green |
+| Prompts and lists | border cyan, the chosen entry bold with `▶` |
+
+`NO_COLOR` set to anything but the empty string turns every colour off; bold and reverse video stay.
 
 ## Changes made elsewhere
 

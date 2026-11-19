@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -38,6 +38,10 @@ A field edit is made on the file as it was when its prompt opened and written ag
 ## The editor
 
 For a description edit the terminal is restored, the ticket's description is written to a temporary file and the editor named by `VISUAL`, else `EDITOR`, else `notepad` on Windows and `vi` elsewhere, runs with it; the board then takes the terminal back. Text that comes back unchanged writes nothing. Changed text goes through `tickets::edit` with the file as it was when the editor opened; if the ticket changed meanwhile the write is refused and the temporary file stays, its path shown.
+
+## Colour
+
+`view` takes every colour from `App::color`, set from `NO_COLOR` when the board starts: one helper returns a style with the colour, or without it when colour is off, so bold and reverse video are the same either way (TUI-008).
 
 ## Terminal state
 

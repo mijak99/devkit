@@ -72,6 +72,20 @@ A person SHALL be able to type words that narrow the board to the tickets whose 
 - WHEN they are entered
 - THEN every column is empty and a line says no ticket matches
 
+### TUI-008: Colour
+Status: approved
+The board SHALL colour with the terminal's named colours, not fixed RGB values, so that it follows the terminal's theme: columns by role (the first status, the last, those between, and statuses the configuration does not list), priority marks, completed acceptance criteria and the ticket view's headings, and messages (errors, confirmations). When the environment variable `NO_COLOR` is set and not empty, it SHALL use no colour and keep bold and reverse video, so nothing depends on colour alone.
+
+#### Scenario: Colour by role
+- GIVEN a board with columns To Do, In Progress and Done
+- WHEN it is drawn
+- THEN the first column's heading is blue, the middle one's yellow and the last one's green
+
+#### Scenario: NO_COLOR
+- GIVEN `NO_COLOR` set to `1`
+- WHEN the board is drawn
+- THEN no cell has a foreground or background colour, and the selected card is still in reverse video
+
 ### TUI-007: Changes on disk
 Status: approved
 Changes made to the files while the board is open SHALL appear within about a second, without restarting it. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.

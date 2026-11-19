@@ -104,6 +104,10 @@ pub struct App {
     pub systems: Vec<String>,
     stamp: String,
     pub cols: Vec<Column>,
+    /// How many of `cols` are configured statuses; the rest are trailing.
+    pub configured: usize,
+    /// Whether to colour (TUI-008).
+    pub color: bool,
     pub col: usize,
     pub row: usize,
     /// The selected ticket's ID, which the selection follows across reloads.
@@ -233,6 +237,8 @@ impl App {
             system,
             systems,
             cols: Vec::new(),
+            configured: 0,
+            color: true,
             col: 0,
             row: 0,
             sel: None,
@@ -326,6 +332,7 @@ impl App {
             })
             .collect();
         shown.sort_by_key(|n| tickets::order(&self.ws.items[*n]));
+        self.configured = statuses.len();
         let status_of = |n: usize| {
             self.ws.items[n]
                 .ticket

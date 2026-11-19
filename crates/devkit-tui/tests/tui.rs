@@ -575,3 +575,73 @@ fn a_stale_description_keeps_the_editors_text() {
         m.text
     );
 }
+
+/// The foreground of the first cell of `text` on the drawn board.
+fn fg_of(app: &mut App, w: u16, h: u16, text: &str) -> ratatui::style::Color {
+    app.set_size(w, h);
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| view::draw(app, f)).unwrap();
+    let b = term.backend().buffer();
+    for y in 0..h {
+        let row: String = (0..w).map(|x| b[(x, y)].symbol()).collect();
+        if let Some(at) = row.find(text) {
+            let x = row[..at].chars().count() as u16;
+            return b[(x, y)].fg;
+        }
+    }
+    panic!("{text} is not on the screen");
+}
+
+// TUI-008
+#[test]
+fn columns_are_coloured_by_role() {
+    use ratatui::style::Color;
+    let dir = repo(true);
+    write(
+        dir.path(),
+        "backlog/tasks/task-4 - Four.md",
+        &ticket("TASK-4", "Blocked", None, "", "x"),
+    );
+    let mut a = app(dir.path());
+    assert_eq!(fg_of(&mut a, 120, 20, "To Do"), Color::Blue);
+    assert_eq!(fg_of(&mut a, 120, 20, "In Progress"), Color::Yellow);
+    assert_eq!(fg_of(&mut a, 120, 20, "Done"), Color::Green);
+    assert_eq!(fg_of(&mut a, 120, 20, "Blocked"), Color::Red);
+    press(&mut a, "j"); // the selected card is drawn plain
+    assert_eq!(
+        fg_of(&mut a, 120, 20, "!"),
+        Color::Red,
+        "the high priority mark"
+    );
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(fg_of(&mut a, 120, 20, "Description"), Color::Cyan);
+}
+
+// TUI-008
+#[test]
+fn no_color_removes_colour_and_keeps_reverse_video() {
+    use ratatui::style::{Color, Modifier};
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    a.color = false;
+    let (w, h) = (120, 20);
+    a.set_size(w, h);
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| view::draw(&a, f)).unwrap();
+    let b = term.backend().buffer();
+    let cells: Vec<_> = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .map(|p| &b[p])
+        .collect();
+    assert!(
+        cells
+            .iter()
+            .all(|c| c.fg == Color::Reset && c.bg == Color::Reset)
+    );
+    assert!(
+        cells
+            .iter()
+            .any(|c| c.modifier.contains(Modifier::REVERSED)),
+        "the selected card"
+    );
+}
