@@ -101,6 +101,20 @@ The board SHALL colour with the terminal's named colours, not fixed RGB values, 
 - WHEN the board is drawn
 - THEN no cell has a foreground or background colour, and the selected card is still in reverse video
 
+### TUI-010: Auto-commit
+Status: approved
+When the shown system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, every write the board makes (a move, a field edit, a new ticket, a description) SHALL be committed as CLI-010 commits the CLI's writes: only the files it wrote, with the subject `chore(backlog): update <ID>` (`create <ID>` for a new ticket) and a `Task: <ID>` trailer, skipping git's hooks when `bypass_git_hooks` is true. A reorder that rewrites the ordinals of other tickets SHALL commit those files with the moved ticket's. When git refuses the commit the files SHALL stay written and the board SHALL show a warning. With `auto_commit` off nothing SHALL be committed.
+
+#### Scenario: A move is committed
+- GIVEN `auto_commit: true`, a git repository and an unrelated file staged
+- WHEN a ticket is moved to the next column
+- THEN one commit holds the ticket's file alone, with subject `chore(backlog): update TASK-1` and `Task: TASK-1`, and the unrelated file is still staged
+
+#### Scenario: Git refuses
+- GIVEN `auto_commit: true` and a pre-commit hook that fails
+- WHEN a ticket is moved
+- THEN the ticket's file is written, no commit is made and the board shows "written but not committed"
+
 ### TUI-009: Relationships
 Status: approved
 The ticket view SHALL offer a view of the ticket's relationships, built from the same model as the web page's graph (WEB-014): the ticket in a box in the middle, items that come before it in the order work happens or point at it on the left, items that come after it or that it points at on the right, and an arrow to or from each labelled with the relation type's name. Each related item SHALL show its ID, its title and, for a ticket, its status; a ticket in its system's last configured status SHALL be marked as done and a reference that names no item as not found. At most 25 related items SHALL be drawn and the others counted. When the width leaves less than 16 characters for the labels of either side, the relations SHALL be listed instead, one per line with its direction. A ticket without relations SHALL say so. The view only shows; it has no other effect.

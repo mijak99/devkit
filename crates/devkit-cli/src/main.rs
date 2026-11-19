@@ -914,15 +914,9 @@ fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result<(), String
 /// CLI-010: commits `paths` when the system's `auto_commit` is on. The files
 /// are already written, so a failure is a warning, not an error.
 fn auto_commit(ws: &Workspace, sys: &SystemDecl, paths: &[&Path], what: &str, id: &str) {
-    let Ok(cfg) = config(ws, sys) else { return };
-    if !cfg.auto_commit {
-        return;
-    }
-    let paths: Vec<String> = paths.iter().map(|p| slash(p)).collect();
-    let message = format!("chore(backlog): {what}\n\nTask: {id}");
-    match devkit_core::git::commit_paths(&ws.root, &paths, &message, cfg.bypass_git_hooks) {
-        Ok(true) => println!("Committed: chore(backlog): {what}"),
-        Ok(false) => {}
+    match tickets::auto_commit(ws, sys, paths, what, id) {
+        Ok(Some(subject)) => println!("Committed: {subject}"),
+        Ok(None) => {}
         Err(e) => eprintln!("warning: written but not committed: {e}"),
     }
 }

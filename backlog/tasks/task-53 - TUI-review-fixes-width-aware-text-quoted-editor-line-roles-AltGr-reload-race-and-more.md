@@ -1,10 +1,10 @@
 ---
 id: TASK-53
 title: 'TUI review fixes: width-aware text, quoted editor, line roles, AltGr, reload race and more'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-19T20:20:00Z'
-updated_date: '2026-11-19T20:28:00Z'
+updated_date: '2026-11-19T20:37:00Z'
 labels:
   - fix
 dependencies: []

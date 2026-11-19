@@ -56,7 +56,7 @@ The CLI's operations SHALL be available as an MCP server for agents without a sh
 
 ### CLI-010: Auto-commit
 Status: approved
-When a system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, `task create`, `task edit`, `task archive` and `task unarchive` SHALL commit the files they wrote, and only those files, with a subject `chore(backlog): <verb> <ID>` and a `Task: <ID>` trailer. `bypass_git_hooks: true` SHALL make that commit skip git hooks. Both default to false. When the commit fails the files stay written and the command SHALL print a warning and exit 0. Outside a git repository nothing is committed.
+When a system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, `task create`, `task edit`, `task archive` and `task unarchive` SHALL commit the files they wrote, and only those files, with a subject `chore(backlog): <verb> <ID>` and a `Task: <ID>` trailer. `bypass_git_hooks: true` SHALL make that commit skip git hooks. Both default to false. When the commit fails the files stay written and the command SHALL print a warning and exit 0. Outside a git repository nothing is committed. The terminal board commits its writes the same way (TUI-010).
 
 #### Scenario: Only the ticket is committed
 - GIVEN `auto_commit: true` and another file staged

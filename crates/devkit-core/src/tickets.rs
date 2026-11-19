@@ -277,6 +277,35 @@ pub fn order(item: &Item) -> (i64, u8, u64, String) {
     (t.ordinal.unwrap_or(i64::MAX), prio, n, item.id.clone())
 }
 
+/// CLI-010, TUI-010: commits `paths`, and only those, when the system's
+/// `auto_commit` is on, with the subject `chore(backlog): <what>` and a
+/// `Task: <id>` trailer; `bypass_git_hooks` skips git's hooks. Returns the
+/// subject when a commit was made, None when `auto_commit` is off, nothing
+/// changed or the system is not in a repository. An error means git refused;
+/// the files stay written.
+pub fn auto_commit(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    paths: &[&std::path::Path],
+    what: &str,
+    id: &str,
+) -> Result<Option<String>, String> {
+    let Ok(cfg) = ws.backlog_config(sys) else {
+        return Ok(None);
+    };
+    if !cfg.auto_commit {
+        return Ok(None);
+    }
+    let paths: Vec<String> = paths
+        .iter()
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .collect();
+    let subject = format!("chore(backlog): {what}");
+    let message = format!("{subject}\n\nTask: {id}");
+    let made = crate::git::commit_paths(&ws.root, &paths, &message, cfg.bypass_git_hooks)?;
+    Ok(made.then_some(subject))
+}
+
 /// Why a move did not happen: the request is not allowed, or the files
 /// could not be read.
 #[derive(Debug, thiserror::Error)]

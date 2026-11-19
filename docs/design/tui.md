@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -29,7 +29,7 @@ Every write is a core operation returning file changes for `Workspace::write_all
 - `tickets::edit` and `tickets::create` for fields and new tickets;
 - `tickets::move_ticket(ws, sys, item, status, after, before)` for moves. The web server's move route calls the same function, so the web board and the terminal board write the same bytes (TUI-003, WEB-002). Its input is the target status and, within the column, the ticket it follows or precedes. It reads the files as they are when it runs, so a move lands on top of an edit made elsewhere.
 
-A field edit is made on the file as it was when its prompt opened and written against that text, so a file that changed meanwhile is refused (TUI-007). Like the web board, the terminal board writes files and does not commit; `auto_commit` belongs to the CLI commands (CLI-010).
+A field edit is made on the file as it was when its prompt opened and written against that text, so a file that changed meanwhile is refused (TUI-007). After a write the board commits the files written when the system's `auto_commit` is on, through `tickets::auto_commit`, the function the CLI's commands call (CLI-010, TUI-010). A move that respaces other tickets' ordinals commits all the files it wrote, under the moved ticket's ID. A commit git refuses is shown as an error and the files stay written.
 
 ## Changes on disk
 

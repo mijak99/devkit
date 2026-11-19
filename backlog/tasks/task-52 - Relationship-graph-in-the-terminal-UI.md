@@ -1,10 +1,10 @@
 ---
 id: TASK-52
 title: Relationship graph in the terminal UI
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-19T19:54:00Z'
-updated_date: '2026-11-19T19:58:00Z'
+updated_date: '2026-11-19T20:37:00Z'
 labels:
   - feat
 dependencies:

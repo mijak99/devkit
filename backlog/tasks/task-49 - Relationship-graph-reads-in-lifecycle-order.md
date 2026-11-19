@@ -1,10 +1,10 @@
 ---
 id: TASK-49
 title: Relationship graph reads in lifecycle order
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-18T20:26:00Z'
-updated_date: '2026-11-18T20:28:00Z'
+updated_date: '2026-11-19T20:37:00Z'
 labels:
   - feat
 dependencies: []

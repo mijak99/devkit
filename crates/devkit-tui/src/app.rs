@@ -673,7 +673,7 @@ impl App {
 
     fn do_move(&mut self, n: usize, status: &str, after: Option<&str>, before: Option<&str>) {
         let item = &self.ws.items[n];
-        let id = item.id.clone();
+        let (id, system) = (item.id.clone(), item.system.clone());
         let Some(sys) = self.ws.system(&item.system) else {
             return;
         };
@@ -684,10 +684,29 @@ impl App {
                 Err(e) => self.write_failed(e),
                 Ok(()) => {
                     self.sel = Some(id.clone());
-                    self.reload();
-                    self.notice(format!("{id}: {status}"), false);
+                    let paths: Vec<PathBuf> = changes.iter().map(|c| c.path.clone()).collect();
+                    let done = format!("{id}: {status}");
+                    self.saved(&system, &paths, &format!("update {id}"), &id, done);
                 }
             },
+        }
+    }
+
+    /// After a write: commits the files written when the system's
+    /// `auto_commit` is on (CLI-010, TUI-010), reloads, and says what was done
+    /// and whether it was committed. A commit git refuses is shown as an
+    /// error; the files stay written.
+    fn saved(&mut self, system: &str, paths: &[PathBuf], what: &str, id: &str, done: String) {
+        let refs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+        let committed = match self.ws.system(system) {
+            Some(sys) => tickets::auto_commit(&self.ws, sys, &refs, what, id),
+            None => Ok(None),
+        };
+        self.reload();
+        match committed {
+            Ok(Some(_)) => self.notice(format!("{done} (committed)"), false),
+            Ok(None) => self.notice(done, false),
+            Err(e) => self.notice(format!("{done}; written but not committed: {e}"), true),
         }
     }
 
@@ -801,8 +820,16 @@ impl App {
         };
         match self.ws.write(&req.path, Some(&req.base), &text) {
             Ok(()) => {
-                self.reload();
-                self.notice(format!("{}: description saved", req.id), false);
+                let system = self.ws.items[n].system.clone();
+                let done = format!("{}: description saved", req.id);
+                let what = format!("update {}", req.id);
+                self.saved(
+                    &system,
+                    std::slice::from_ref(&req.path),
+                    &what,
+                    &req.id,
+                    done,
+                );
                 false
             }
             Err(e) => {
@@ -897,7 +924,7 @@ impl App {
         let Some(sys) = self.ws.system(&item.system) else {
             return;
         };
-        let path = item.path.clone();
+        let (path, system) = (item.path.clone(), item.system.clone());
         let new = match tickets::edit(&self.ws, sys, base, &edit) {
             Ok(t) => t,
             Err(e) => return self.notice(e, true),
@@ -905,8 +932,8 @@ impl App {
         match self.ws.write(&path, Some(base), &new) {
             Ok(()) => {
                 self.sel = Some(id.to_string());
-                self.reload();
-                self.notice(format!("{id}: saved"), false);
+                let what = format!("update {id}");
+                self.saved(&system, &[path], &what, id, format!("{id}: saved"));
             }
             Err(e) => self.write_failed(e),
         }
@@ -926,8 +953,8 @@ impl App {
             Ok((id, path, text)) => match self.ws.write(&path, None, &text) {
                 Ok(()) => {
                     self.sel = Some(id.clone());
-                    self.reload();
-                    self.notice(format!("created {id}"), false);
+                    let (system, what) = (self.system.clone(), format!("create {id}"));
+                    self.saved(&system, &[path], &what, &id, format!("created {id}"));
                 }
                 Err(e) => self.write_failed(e),
             },

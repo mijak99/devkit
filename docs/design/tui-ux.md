@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -104,6 +104,10 @@ Colour uses the terminal's named colours, so a theme changes it, and every meani
 | Prompts and lists | border cyan, the chosen entry bold with `▶` |
 
 `NO_COLOR` set to anything but the empty string turns every colour off; bold and reverse video stay.
+
+## Commits
+
+With `auto_commit: true` in the system's `backlog/config.yml`, each write is committed at once and the message line ends with `(committed)`: `APP-1: In Progress (committed)`. When git refuses, the line reads `APP-1: In Progress; written but not committed: <git's reason>` in red until the next key, and the board shows the file as written. With `auto_commit` off the message line says only what was done.
 
 ## Changes made elsewhere
 

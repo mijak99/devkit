@@ -743,7 +743,7 @@ fn key_with(a: &mut App, c: KeyCode, m: KeyModifiers) {
     a.key(KeyEvent::new(c, m));
 }
 
-/// The foreground of every place \`text\` stands on the drawn screen.
+/// The foreground of every place `text` stands on the drawn screen.
 fn fgs_of(app: &mut App, w: u16, h: u16, text: &str) -> Vec<ratatui::style::Color> {
     app.set_size(w, h);
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
@@ -981,4 +981,161 @@ fn a_done_ticket_has_a_green_box() {
     code(&mut a, KeyCode::Enter);
     press(&mut a, "r");
     assert_eq!(fgs_of(&mut a, 120, 24, "┏")[0], Color::Green);
+}
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// The repository of `repo(true)` under git with one commit, and
+/// `config` appended to backlog/config.yml.
+fn git_repo(config: &str) -> tempfile::TempDir {
+    let dir = repo(true);
+    let r = dir.path();
+    let cfg = fs::read_to_string(r.join("backlog/config.yml")).unwrap();
+    write(r, "backlog/config.yml", &format!("{cfg}{config}"));
+    write(r, ".gitignore", ".devkit/\n");
+    git(r, &["init", "-q"]);
+    for (k, v) in [
+        ("user.email", "t@example.com"),
+        ("user.name", "T"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(r, &["config", k, v]);
+    }
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "init"]);
+    dir
+}
+
+fn commits(root: &Path) -> usize {
+    git(root, &["rev-list", "--count", "HEAD"]).parse().unwrap()
+}
+
+/// A pre-commit hook that refuses every commit.
+fn failing_hook(root: &Path) {
+    let hook = root.join(".git/hooks/pre-commit");
+    fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+fn last_message(root: &Path) -> String {
+    git(root, &["log", "-1", "--format=%B"])
+}
+
+// TUI-010
+#[test]
+fn writes_are_committed_when_auto_commit_is_on() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    write(r, "other.txt", "staged by someone else");
+    git(r, &["add", "other.txt"]);
+    let mut a = app(r);
+
+    press(&mut a, "L");
+    assert_eq!(commits(r), 2);
+    let m = last_message(r);
+    assert!(
+        m.starts_with("chore(backlog): update TASK-1") && m.contains("Task: TASK-1"),
+        "{m}"
+    );
+    assert_eq!(
+        git(r, &["show", "--name-only", "--format=", "HEAD"]),
+        "backlog/tasks/task-1 - One.md"
+    );
+    assert_eq!(
+        git(r, &["diff", "--cached", "--name-only"]),
+        "other.txt",
+        "only the ticket is committed"
+    );
+    assert!(a.message.as_ref().unwrap().text.ends_with("(committed)"));
+
+    press(&mut a, "t");
+    for _ in 0..8 {
+        code(&mut a, KeyCode::Backspace);
+    }
+    press(&mut a, "New");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(commits(r), 3);
+    assert!(last_message(r).starts_with("chore(backlog): update TASK-1"));
+
+    press(&mut a, "nBrand");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(commits(r), 4);
+    assert!(last_message(r).starts_with("chore(backlog): create TASK-4"));
+    assert_eq!(
+        git(r, &["show", "--name-only", "--format=", "HEAD"]),
+        "backlog/tasks/task-4 - Brand.md"
+    );
+
+    let Effect::Edit(req) = press_e(&mut a) else {
+        panic!("no editor")
+    };
+    assert!(!a.finish_edit(req, "Rewritten\n", &r.join("e.md")));
+    assert_eq!(commits(r), 5);
+    assert!(last_message(r).starts_with("chore(backlog): update TASK-4"));
+    assert_eq!(git(r, &["diff", "--cached", "--name-only"]), "other.txt");
+}
+
+// TUI-010
+#[test]
+fn nothing_is_committed_when_auto_commit_is_off() {
+    let dir = git_repo("");
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "L");
+    assert_eq!(commits(r), 1);
+    assert!(file(r, "task-1").contains("status: In Progress"));
+    assert_eq!(a.message.as_ref().unwrap().text, "TASK-1: In Progress");
+}
+
+// TUI-010
+#[test]
+fn a_refused_commit_leaves_the_files_written_and_says_so() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    failing_hook(r);
+    let mut a = app(r);
+    press(&mut a, "L");
+    assert_eq!(commits(r), 1, "git refused");
+    assert!(
+        file(r, "task-1").contains("status: In Progress"),
+        "the file is written"
+    );
+    let m = a.message.as_ref().unwrap();
+    assert!(
+        m.error && m.text.contains("written but not committed"),
+        "{}",
+        m.text
+    );
+    assert_eq!(
+        ids(&a, 1),
+        ["TASK-1", "TASK-3"],
+        "the board shows the written state"
+    );
+}
+
+// TUI-010
+#[test]
+fn bypass_git_hooks_skips_the_hook() {
+    let dir = git_repo("auto_commit: true\nbypass_git_hooks: true\n");
+    let r = dir.path();
+    failing_hook(r);
+    let mut a = app(r);
+    press(&mut a, "L");
+    assert_eq!(commits(r), 2);
 }
