@@ -151,6 +151,8 @@ pub struct App {
     pub message: Option<Message>,
     pub width: u16,
     pub height: u16,
+    /// Address of the web board served beside this one (TUI-011).
+    pub web: Option<String>,
 }
 
 impl Prompt {
@@ -259,6 +261,7 @@ impl App {
             message: None,
             width: 80,
             height: 24,
+            web: None,
         };
         app.rebuild();
         Ok(app)

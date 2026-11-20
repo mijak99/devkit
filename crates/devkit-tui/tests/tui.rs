@@ -146,6 +146,26 @@ fn without_dates(s: &str) -> String {
         .join("\n")
 }
 
+// TUI-011
+#[test]
+fn the_web_address_keeps_the_end_of_the_last_line() {
+    let dir = skeleton(&[("a", "a")]);
+    write(
+        dir.path(),
+        "a/backlog/tasks/task-1 - A.md",
+        &ticket("TASK-1", "To Do", None, "", "x"),
+    );
+    let mut app = App::open(dir.path(), None).unwrap();
+    let last = |s: String| s.lines().last().unwrap().trim_end().to_string();
+    assert!(!last(screen(&mut app, 100, 20)).contains("http://"));
+    app.web = Some("http://127.0.0.1:7777/".into());
+    let l = last(screen(&mut app, 100, 20));
+    assert!(l.ends_with("http://127.0.0.1:7777/"), "{l}");
+    assert!(l.starts_with(" h/l column"), "{l}");
+    // Too narrow for the address: left out.
+    assert!(!last(screen(&mut app, 20, 20)).contains("http://"));
+}
+
 // TUI-001
 #[test]
 fn opens_on_the_named_system_and_tab_switches() {

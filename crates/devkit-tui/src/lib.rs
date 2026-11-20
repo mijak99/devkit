@@ -27,15 +27,23 @@ impl Drop for Restore {
     }
 }
 
-/// TUI-001: runs the board on `system` until the person quits.
-pub fn run(root: &Path, system: Option<&str>) -> Result<(), String> {
+/// TUI-001: fails when input or output is not a terminal.
+pub fn need_terminal() -> Result<(), String> {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return Err(
             "the terminal board needs a terminal: input and output must not be redirected".into(),
         );
     }
+    Ok(())
+}
+
+/// TUI-001: runs the board on `system` until the person quits. `web` is the
+/// address of a web board served beside it, shown in the footer (TUI-011).
+pub fn run(root: &Path, system: Option<&str>, web: Option<&str>) -> Result<(), String> {
+    need_terminal()?;
     let mut app = App::open(root, system)?;
     app.color = color_enabled(std::env::var_os("NO_COLOR"));
+    app.web = web.map(str::to_owned);
     let mut terminal = ratatui::init();
     let _restore = Restore;
     let mut last = Instant::now();

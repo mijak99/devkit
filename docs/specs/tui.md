@@ -115,6 +115,20 @@ When the shown system's `backlog/config.yml` sets `auto_commit: true` and the sy
 - WHEN a ticket is moved
 - THEN the ticket's file is written, no commit is made and the board shows "written but not committed"
 
+### TUI-011: Web board beside the terminal board
+Status: approved
+`tui --serve` SHALL also serve the web board on 127.0.0.1 as `serve` does (WEB-001), on `--port` or else the configured `default_port`, moving on to a free port when it is busy. It SHALL show the board's address at the right end of the last line for as long as the board runs, whenever the terminal is wider than the address, and SHALL open the browser only with `--open`. The web board SHALL stop when the terminal board does. Without `--serve` nothing SHALL be served, and `--port` and `--open` SHALL be usage errors.
+
+#### Scenario: Address in the footer
+- GIVEN `tui --serve` and the web board bound at `http://127.0.0.1:7777/`
+- WHEN the board is drawn on a terminal 100 columns wide
+- THEN the last line ends with `http://127.0.0.1:7777/`, and the keys of the mode stay at its left, cut where the address begins
+
+#### Scenario: Without --serve
+- GIVEN `tui` without `--serve`
+- WHEN the board is drawn
+- THEN the last line holds no address
+
 ### TUI-009: Relationships
 Status: approved
 The ticket view SHALL offer a view of the ticket's relationships, built from the same model as the web page's graph (WEB-014): the ticket in a box in the middle, items that come before it in the order work happens or point at it on the left, items that come after it or that it points at on the right, and an arrow to or from each labelled with the relation type's name. Each related item SHALL show its ID, its title and, for a ticket, its status; a ticket in its system's last configured status SHALL be marked as done and a reference that names no item as not found. At most 25 related items SHALL be drawn and the others counted. When the width leaves less than 16 characters for the labels of either side, the relations SHALL be listed instead, one per line with its direction. A ticket without relations SHALL say so. The view only shows; it has no other effect.

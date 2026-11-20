@@ -72,7 +72,18 @@ enum Cmd {
         dry_run: bool,
     },
     /// The terminal board: view, search, edit and move tickets.
-    Tui,
+    Tui {
+        /// Also serve the web board on 127.0.0.1 while the board runs, and
+        /// show its address in the footer.
+        #[arg(long)]
+        serve: bool,
+        /// Port for --serve (default: default_port from backlog/config.yml).
+        #[arg(short, long, requires = "serve")]
+        port: Option<u16>,
+        /// Open the browser with --serve.
+        #[arg(long, requires = "serve")]
+        open: bool,
+    },
     /// The web board on 127.0.0.1; prints its address.
     Serve {
         /// Port to try first (default: default_port from backlog/config.yml);
@@ -322,7 +333,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Hook(HookCmd::Install) => return install_hook(&ws),
         Cmd::Release(c) => return release::run(&ws, &c),
         Cmd::Serve { port, no_open } => return serve(&ws, scope, port, no_open),
-        Cmd::Tui => return devkit_tui::run(&ws.root, scope.map(|s| s.name.as_str())),
+        Cmd::Tui { serve, port, open } => return tui(&ws, scope, serve.then_some((port, open))),
         Cmd::Check(a) => return check(&ws, scope, &a),
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
@@ -461,13 +472,7 @@ fn serve(
     port: Option<u16>,
     no_open: bool,
 ) -> Result<(), String> {
-    let sys = scope.unwrap_or(&ws.config.systems[0]);
-    let cfg = config(ws, sys)?;
-    let server = devkit_web::bind(
-        &ws.root,
-        port.unwrap_or(cfg.default_port),
-        Some(sys.name.clone()),
-    )?;
+    let (server, cfg) = bind_web(ws, scope, port)?;
     let url = server.url();
     println!("devkit board: {url}  (Ctrl+C stops it)");
     if cfg.auto_open_browser && !no_open {
@@ -475,6 +480,42 @@ fn serve(
     }
     server.run();
     Ok(())
+}
+
+fn bind_web(
+    ws: &Workspace,
+    scope: Option<&SystemDecl>,
+    port: Option<u16>,
+) -> Result<(devkit_web::Server, BacklogConfig), String> {
+    let sys = scope.unwrap_or(&ws.config.systems[0]);
+    let cfg = config(ws, sys)?;
+    let server = devkit_web::bind(
+        &ws.root,
+        port.unwrap_or(cfg.default_port),
+        Some(sys.name.clone()),
+    )?;
+    Ok((server, cfg))
+}
+
+/// TUI-001, TUI-011: the terminal board; with `web` (port, open) it also
+/// serves the web board on a thread that ends with the process.
+fn tui(
+    ws: &Workspace,
+    scope: Option<&SystemDecl>,
+    web: Option<(Option<u16>, bool)>,
+) -> Result<(), String> {
+    devkit_tui::need_terminal()?;
+    let mut url = None;
+    if let Some((port, open)) = web {
+        let (server, _) = bind_web(ws, scope, port)?;
+        let u = server.url();
+        std::thread::spawn(move || server.run());
+        if open {
+            let _ = open_browser(&u);
+        }
+        url = Some(u);
+    }
+    devkit_tui::run(&ws.root, scope.map(|s| s.name.as_str()), url.as_deref())
 }
 
 fn open_browser(url: &str) -> std::io::Result<std::process::Child> {

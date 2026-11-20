@@ -67,6 +67,18 @@ pub fn draw(app: &App, f: &mut Frame) {
         Constraint::Length(1),
     ])
     .areas(f.area());
+    // TUI-011: the web address keeps the right end of the last line.
+    let bottom = match &app.web {
+        Some(url) if (url.chars().count() as u16) < bottom.width => {
+            let w = url.chars().count() as u16 + 1;
+            let [left, right] =
+                Layout::horizontal([Constraint::Min(0), Constraint::Length(w)]).areas(bottom);
+            let line = Line::styled(format!("{url} "), dim()).right_aligned();
+            f.render_widget(Paragraph::new(line), right);
+            left
+        }
+        _ => bottom,
+    };
     f.render_widget(Paragraph::new(header(app)), top);
     if app.width < 40 || app.height < 10 {
         f.render_widget(Paragraph::new("terminal too small"), body);

@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -20,6 +20,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 - Columns are as wide as the terminal allows, equal width, at least 24 characters. When they do not fit, the board scrolls sideways to keep the selected column in view.
 - A card is three lines: ID with a priority mark (`!` high, `·` medium, blank low or none), the title cut to the width, then labels, the assignee and acceptance progress `2/5`. The selected card is marked `▶` and in reverse video.
 - The last line holds the keys that apply in the current mode, and messages: a message shows there for a few seconds, and an error stays until the next key.
+- With `tui --serve` the web board's address is at the right end of the last line (`http://127.0.0.1:7777/`), dim like the keys, whatever the mode; on a terminal narrower than the address it is left out.
 - Every status column is shown, the last as the others; a long column scrolls.
 
 ## Keys

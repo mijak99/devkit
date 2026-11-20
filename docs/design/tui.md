@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -54,6 +54,10 @@ The picture is `devkit_core::star::star`, the model the web page's graph is also
 ## Colour
 
 `view` takes every colour from `App::color`, set from `NO_COLOR` when the board starts: one helper returns a style with the colour, or without it when colour is off, so bold and reverse video are the same either way (TUI-008).
+
+## Web board beside it
+
+The terminal crate does not serve. `tui --serve` is composed in the CLI (`tui` in `main.rs`): it binds `devkit_web::bind` as `serve` does, runs `Server::run` on a thread, and passes the address to `devkit_tui::run`, which stores it in `App::web`. `view::draw` splits the last line and draws the address right-aligned in its right part, so the keys, messages and the search line use the left part. The terminal check runs before anything is bound or opened. The thread dies with the process when the board quits. `bind` also sets the process-wide 3 s cache of file walks ([web.md](web.md)), so under `--serve` a file added or removed shows on the terminal board up to 3 s late; edits to existing ticket files are unaffected. Both UIs write through core and see each other's changes through the change stamp (TUI-007, WEB-018).
 
 ## Terminal state
 

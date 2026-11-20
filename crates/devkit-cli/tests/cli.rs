@@ -1079,6 +1079,19 @@ fn tui_needs_a_terminal() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("needs a terminal"));
 }
 
+// TUI-011: --port and --open need --serve; with it the terminal is still required.
+#[test]
+fn tui_serve_flags() {
+    let r = repo(&[("app", ".")]);
+    for flag in ["--port=9", "--open"] {
+        let out = devkit(r.path(), &["tui", flag]);
+        assert_eq!(out.status.code(), Some(2), "{flag} without --serve");
+    }
+    let out = devkit(r.path(), &["tui", "--serve", "--port", "0"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("needs a terminal"));
+}
+
 // TUI-003: a move on the terminal board writes what `task edit -s` writes.
 #[test]
 fn tui_move_matches_task_edit() {
