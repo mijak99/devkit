@@ -1,7 +1,7 @@
 ---
 id: TASK-57
 title: Serve the web board beside the terminal board
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-20T07:44:00Z'
 updated_date: '2026-11-20T07:44:00Z'
