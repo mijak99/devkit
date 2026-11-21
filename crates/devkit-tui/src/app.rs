@@ -511,6 +511,24 @@ impl App {
 
     fn board_key(&mut self, k: KeyEvent) -> Effect {
         let rows = self.cols.get(self.col).map_or(0, |c| c.cards.len());
+        // Shift+arrow does what H/L/K/J do.
+        if k.modifiers.contains(KeyModifiers::SHIFT) {
+            match k.code {
+                KeyCode::Left => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+                }
+                KeyCode::Right => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT));
+                }
+                KeyCode::Up => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
+                }
+                KeyCode::Down => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('J'), KeyModifiers::SHIFT));
+                }
+                _ => {}
+            }
+        }
         match k.code {
             KeyCode::Char('q') => return Effect::Quit,
             KeyCode::Left | KeyCode::Char('h') => self.col = self.col.saturating_sub(1),

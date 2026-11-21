@@ -256,6 +256,23 @@ fn moving_to_the_next_column_writes_the_status_only() {
 
 // TUI-003
 #[test]
+fn shift_arrows_do_what_capital_hjkl_do() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let shift = |a: &mut App, c| a.key(KeyEvent::new(c, KeyModifiers::SHIFT));
+    shift(&mut a, KeyCode::Right);
+    assert_eq!(a.col, 1);
+    shift(&mut a, KeyCode::Left);
+    assert_eq!(a.col, 0);
+    let first = ids(&a, 0);
+    shift(&mut a, KeyCode::Up);
+    assert_ne!(ids(&a, 0), first);
+    shift(&mut a, KeyCode::Down);
+    assert_eq!(ids(&a, 0), first);
+}
+
+// TUI-003
+#[test]
 fn first_reorder_in_a_column_without_ordinals_writes_one_file() {
     let dir = repo(false);
     let mut a = app(dir.path());
