@@ -573,6 +573,19 @@ fn changes_on_disk_appear_and_the_selection_stays() {
 
 // TUI-007
 #[test]
+fn a_tick_without_a_new_stamp_does_not_reload() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let t1 = file(dir.path(), "task-1").replace("status: To Do", "status: Done");
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t1);
+    assert!(!a.tick_with(None), "no stamp arrived, so nothing is read");
+    assert_eq!(ids(&a, 2), Vec::<&str>::new());
+    assert!(a.tick(), "the stamp differs, so the board reloads");
+    assert_eq!(ids(&a, 2), ["TASK-1"]);
+}
+
+// TUI-007
+#[test]
 fn a_stale_field_write_is_refused() {
     let dir = repo(true);
     let mut a = app(dir.path());

@@ -37,10 +37,32 @@ pub fn need_terminal() -> Result<(), String> {
     Ok(())
 }
 
+/// TUI-007: the stamp walks the repository, so it is taken on its own thread
+/// and keys never wait for it. The thread ends when the receiver is dropped
+/// or with the process. File walks are remembered for 3 s, as under serve.
+fn spawn_stamps(root: &Path) -> std::sync::mpsc::Receiver<String> {
+    devkit_core::workspace::remember_walks(Duration::from_secs(3));
+    let (tx, rx) = std::sync::mpsc::channel();
+    let root = root.to_path_buf();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(POLL);
+            if tx
+                .send(devkit_core::Workspace::change_stamp(&root))
+                .is_err()
+            {
+                return;
+            }
+        }
+    });
+    rx
+}
+
 /// TUI-001: runs the board on `system` until the person quits. `web` is the
 /// address of a web board served beside it, shown in the footer (TUI-011).
 pub fn run(root: &Path, system: Option<&str>, web: Option<&str>) -> Result<(), String> {
     need_terminal()?;
+    let stamps = spawn_stamps(root);
     let mut app = App::open(root, system)?;
     app.color = color_enabled(std::env::var_os("NO_COLOR"));
     app.web = web.map(str::to_owned);
@@ -64,7 +86,7 @@ pub fn run(root: &Path, system: Option<&str>, web: Option<&str>) -> Result<(), S
             }
         }
         if last.elapsed() >= POLL {
-            app.tick();
+            app.tick_with(stamps.try_iter().last());
             last = Instant::now();
         }
     }
@@ -182,6 +204,16 @@ mod tests {
             [name],
             "an existing file is the program alone"
         );
+    }
+
+    // TUI-007: the stamp arrives from its own thread and is the repository's.
+    #[test]
+    fn the_stamp_thread_sends_the_repository_stamp() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("devkit.toml"), "schema = 1\n").unwrap();
+        let rx = spawn_stamps(dir.path());
+        let got = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(got, devkit_core::Workspace::change_stamp(dir.path()));
     }
 
     // TUI-008

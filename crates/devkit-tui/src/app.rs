@@ -455,6 +455,13 @@ impl App {
     /// Called when no key arrived: reloads when the files changed, and lets a
     /// message expire. True when the screen needs drawing again.
     pub fn tick(&mut self) -> bool {
+        let stamp = Workspace::change_stamp(&self.root);
+        self.tick_with(Some(stamp))
+    }
+
+    /// `tick` with the repository stamp taken elsewhere (the board takes it
+    /// on its own thread); `None` when no new stamp arrived.
+    pub fn tick_with(&mut self, stamp: Option<String>) -> bool {
         let mut dirty = false;
         if self
             .message
@@ -464,7 +471,7 @@ impl App {
             self.message = None;
             dirty = true;
         }
-        if Workspace::change_stamp(&self.root) != self.stamp {
+        if stamp.is_some_and(|s| s != self.stamp) {
             let before = self.shown_items();
             self.reload();
             if self.shown_items() != before {

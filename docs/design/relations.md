@@ -38,7 +38,7 @@ Assembling resolves each reference from the declaring item's system, as `Workspa
 
 ## Tests
 
-Each system's `tests` patterns are expanded relative to its path: `*` within a segment, `**` across segments, a matched folder giving every file below it. Matched files owned by the system become `Kind::Test` items whose ID is their path. Parsing keeps each token that looks like `CODE-123` or `system:CODE-123` with the line of its first mention; assembling turns each one that resolves to a requirement into a `verifies` relation, so a test can name any system's requirement. Unreadable or non-UTF-8 files have no mentions.
+Each system's `tests` patterns are expanded relative to its path: `*` within a segment, `**` across segments, a matched folder giving every file below it; a `**` does not enter `.git`, `.devkit`, `node_modules` or `target` ([ADR 0024](../adr/0024-change-check-off-the-key-thread.md)). Matched files owned by the system become `Kind::Test` items whose ID is their path. Parsing keeps each token that looks like `CODE-123` or `system:CODE-123` with the line of its first mention; assembling turns each one that resolves to a requirement into a `verifies` relation, so a test can name any system's requirement. Unreadable or non-UTF-8 files have no mentions.
 
 ## Writing
 

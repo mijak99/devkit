@@ -5,7 +5,7 @@ How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md
 
 ## Shape
 
-`devkit-tui` depends on core and index, not on the web crate. It draws with `ratatui` over `crossterm` and runs one loop on one thread: wait for a key for up to 300 ms, apply it, then compare the repository stamp and reload when it differs, then redraw.
+`devkit-tui` depends on core and index, not on the web crate. It draws with `ratatui` over `crossterm` and runs one loop on one thread: wait for a key for up to 300 ms, apply it, then reload when a newly received repository stamp differs, then redraw. A second thread takes the stamp (below).
 
 The code is three layers:
 
@@ -33,7 +33,7 @@ A field edit is made on the file as it was when its prompt opened and written ag
 
 ## Changes on disk
 
-`Workspace::change_stamp(root)`, the hash over `devkit.toml`, the settings files and every source file's path, modification time and size, serves the web server's change notification and the terminal board's poll alike. The terminal board compares it after each wait and reloads the workspace, restoring the selection by ID, when it differs. The stamp is taken before the files are read, when the board opens and on every reload, so a change made while they are read leaves the stored stamp different from the files and the next comparison loads it.
+`Workspace::change_stamp(root)`, the hash over `devkit.toml`, the settings files and every source file's path, modification time and size, serves the web server's change notification and the terminal board's poll alike. A thread started by `run` takes it every 300 ms and sends it over a channel ([ADR 0024](../adr/0024-change-check-off-the-key-thread.md)), so a slow walk never delays a key. A reload made by a key (a refused write) still reads the workspace on the key thread. The board takes the latest received (`App::tick_with`; `tick` takes it itself, for tests) and reloads the workspace, restoring the selection by ID, when it differs. `run` also sets the 3 s cache of file walks, as `bind` does. The stamp is taken before the files are read, when the board opens and on every reload, so a change made while they are read leaves the stored stamp different from the files and the next comparison loads it.
 
 ## The editor
 

@@ -1212,11 +1212,17 @@ pub fn remember_walks(ttl: Duration) {
     WALK_TTL_MS.store(ttl.as_millis() as u64, Ordering::Relaxed);
 }
 
+// A fixed list, not .gitignore: no `ignore` dependency (ADR 0024).
+/// Folders a `**` never descends into: they hold no tests and can hold thousands of files.
+const SKIPPED_BY_GLOB: [&str; 4] = [".git", ".devkit", "node_modules", "target"];
+
 fn walk(root: &Path, base: &Path, pattern: &str) -> Vec<PathBuf> {
     fn dirs_below(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
         out.push(dir.to_path_buf());
         for e in fs::read_dir(root.join(dir)).into_iter().flatten().flatten() {
-            if e.file_type().is_ok_and(|t| t.is_dir()) {
+            if e.file_type().is_ok_and(|t| t.is_dir())
+                && !SKIPPED_BY_GLOB.iter().any(|s| e.file_name() == *s)
+            {
                 dirs_below(root, &dir.join(e.file_name()), out);
             }
         }

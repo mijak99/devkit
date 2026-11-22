@@ -41,7 +41,7 @@ adr_baseline = "44f5081"      # ADR edits up to this git revision are not checke
 **`tests`** lists the test files `devkit check` searches for requirement IDs. A requirement with no test naming it gets `CHECK-007`.
 
 - Patterns are relative to the system's `path`, use `/`, and are not searched for: `tests` means the folder `<path>/tests` and nothing else, and does not match a `tests` folder deeper down.
-- `*` matches within one path segment, `**` across segments (`**/*.test.ts` is every such file under `path`, `node_modules` included). A pattern that names a folder includes every file below it.
+- `*` matches within one path segment, `**` across segments (`**/*.test.ts` is every such file under `path`; a `**` does not enter a folder named `.git`, `.devkit`, `node_modules` or `target`, at any depth; write the path out, as in `node_modules/**/*.test.ts`, to include one). A pattern that names a folder includes every file below it.
 - The default is `["tests"]`. Tests that sit next to the source, or in `__tests__`, need a pattern of their own, such as `src/**/*.test.ts`.
 - A test names a requirement by writing its ID as a separate word: `TEAM-010`, `TEAM-010:` or `// TEAM-010` count, but `TEAM-010_frame_box` and `test_TEAM-010` do not. A test file only resolves IDs of its own system; write `other-system:TEAM-010` to name another's.
 

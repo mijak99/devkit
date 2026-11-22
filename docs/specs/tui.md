@@ -150,12 +150,17 @@ The ticket view SHALL offer a view of the ticket's relationships, built from the
 
 ### TUI-007: Changes on disk
 Status: approved
-Changes made to the files while the board is open SHALL appear within about a second, without restarting it, including a change made while the board was opening. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.
+Changes made to the files while the board is open SHALL appear within about a second (a test file added or removed within about three), without restarting it, including a change made while the board was opening. A key press SHALL NOT wait for the check for changes, and the check SHALL NOT repeat the walk behind a `tests` pattern more often than every 3 seconds. A field or description write based on a file that changed since it was read SHALL be refused, with the reason shown and the board reloaded. A move SHALL be applied to the file as it is on disk. When a refused description edit has text from the editor, the text SHALL be kept in a file whose path is shown.
 
 #### Scenario: Edited elsewhere
 - GIVEN the board open and a ticket's file then changed by another program
 - WHEN the board next polls
 - THEN the board shows the change
+
+#### Scenario: Check on its own thread
+- GIVEN the board open and a new repository stamp not yet received
+- WHEN the board ticks without one
+- THEN it does not read the files or reload
 
 #### Scenario: Stale description
 - GIVEN a description opened in the editor and the ticket file changed meanwhile

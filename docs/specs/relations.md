@@ -44,7 +44,7 @@ Requirements, ADRs and design documents SHALL declare relations as header lines 
 
 ### LINK-005: Test references
 Status: approved
-A requirement ID appearing in a file matched by a system's `tests` paths SHALL create a `verifies` relation from that test file to the requirement. `tests` SHALL be a list of paths relative to the system's path, where `*` matches within one path segment and `**` across segments, and a matched folder includes every file below it; unset, it SHALL be `["tests"]`.
+A requirement ID appearing in a file matched by a system's `tests` paths SHALL create a `verifies` relation from that test file to the requirement. `tests` SHALL be a list of paths relative to the system's path, where `*` matches within one path segment and `**` across segments, and a matched folder includes every file below it, but a `**` SHALL NOT descend into a folder named `.git`, `.devkit`, `node_modules` or `target`, at any depth, unless the pattern spells out the folder's path (`node_modules/**/*.test.ts`); unset, it SHALL be `["tests"]`.
 
 ### LINK-006: Both directions
 Status: approved
