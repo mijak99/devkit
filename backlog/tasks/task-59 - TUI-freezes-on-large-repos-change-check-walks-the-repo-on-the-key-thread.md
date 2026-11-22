@@ -1,7 +1,7 @@
 ---
 id: TASK-59
 title: 'TUI freezes on large repos: change check walks the repo on the key thread'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-22T19:35:00Z'
 updated_date: '2026-11-22T19:35:00Z'
