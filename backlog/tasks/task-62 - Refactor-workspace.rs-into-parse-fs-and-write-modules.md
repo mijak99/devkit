@@ -1,10 +1,10 @@
 ---
 id: TASK-62
-title: Refactor workspace.rs into parse, fs and write modules
+title: Refactor workspace.rs into parse, sources, history and write modules
 status: In Progress
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
-updated_date: '2026-11-23T15:27:00Z'
+updated_date: '2026-11-23T15:31:00Z'
 labels:
   - refactor
 dependencies: []
@@ -13,7 +13,7 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-devkit-core/src/workspace.rs is 1272 lines mixing the Workspace model, per-kind parsing (spec, adr, design, test, backlog), directory walking and globbing, and transactional writes. Split into workspace/{parse,fs,write}.rs, keeping the public API unchanged, and merge the overlapping directory walkers (md_files::walk, walk, dirs_below/files_below) where they do the same job.
+devkit-core/src/workspace.rs was 1272 lines mixing the Workspace model, per-kind parsing (spec, adr, design, test, backlog), source listing and globbing, git history and transactional writes. Split into workspace/{parse,sources,history,write}.rs, keeping the public API unchanged; route directory listing through one helper.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
