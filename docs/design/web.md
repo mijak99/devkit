@@ -116,5 +116,5 @@ The server listens on 127.0.0.1 only. Requests whose `Host` is not `127.0.0.1:<p
 
 ## Where to look
 
-- `crates/devkit-web/src/` (server, routes, embedded `ui/`); `crates/devkit-core/src/tickets.rs`, `crates/devkit-core/src/settings.rs`
+- `crates/devkit-web/src/` (`lib.rs` server and routes; `request`, `board`, `find`, `pages`, `writes` and `config` handlers; embedded `ui/`); `crates/devkit-core/src/tickets.rs`, `crates/devkit-core/src/settings.rs`
 - `crates/devkit-web/tests/`

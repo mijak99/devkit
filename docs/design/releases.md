@@ -24,5 +24,5 @@ A composite release is `releases/<name>.toml` in a system's folder, one `system 
 
 ## Where to look
 
-- `crates/devkit-core/src/releases.rs`; `crates/devkit-cli/src/release.rs`; `crates/devkit-web/src/lib.rs` (`release`)
+- `crates/devkit-core/src/releases.rs`; `crates/devkit-cli/src/release.rs`; `crates/devkit-web/src/board.rs` (`release`)
 - `crates/devkit-core/tests/releases.rs`; `crates/devkit-cli/tests/cli.rs` (`release_commands`)
