@@ -20,8 +20,8 @@ devkit-cli/src/main.rs is 1038 lines with ~48 items: clap argument structs, main
 <!-- AC:BEGIN -->
 - [x] #1 main.rs is under 400 lines
 - [x] #2 Each command group lives in its own module
-- [ ] #3 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
-- [ ] #4 No existing test is edited to fit the move (imports excepted)
+- [x] #3 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
+- [x] #4 No existing test is edited to fit the move (imports excepted)
 <!-- AC:END -->
 
 ## Definition of Done
