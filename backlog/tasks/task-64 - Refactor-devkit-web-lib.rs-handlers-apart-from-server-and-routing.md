@@ -1,10 +1,10 @@
 ---
 id: TASK-64
 title: 'Refactor devkit-web lib.rs: handlers apart from server and routing'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
-updated_date: '2026-11-23T15:22:00Z'
+updated_date: '2026-11-23T15:35:00Z'
 labels:
   - refactor
 dependencies: []
