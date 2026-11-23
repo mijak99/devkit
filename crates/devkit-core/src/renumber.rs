@@ -1,7 +1,7 @@
 //! ID allocation and renumbering (IDS-001..004).
 
 use crate::backlog::now_utc;
-use crate::item::Kind;
+use crate::item::{Item, Kind};
 use crate::relations::{End, parse_entry};
 use crate::workspace::Change;
 use crate::{Section, TicketDoc, Value, Workspace};
@@ -72,6 +72,16 @@ pub struct Renumbering {
     pub changes: Vec<Change>,
 }
 
+/// The ID change being made: what `fix` rewrites in a file.
+struct Rename<'a> {
+    ws: &'a Workspace,
+    system: &'a str,
+    old: String,
+    new: String,
+    /// Ticket IDs match regardless of case.
+    any_case: bool,
+}
+
 /// Plans giving item `item` the next ID of its kind (IDS-003). When another
 /// item of the same kind shares its ID, references to that ID are left
 /// unchanged and listed, except in the files in `rewrite`.
@@ -84,45 +94,30 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
         ));
     }
     let code = it.id.rsplit_once('-').map(|(c, _)| c);
-    let new = next_id(ws, &it.system, it.kind, code)?;
-    let old = it.id.clone();
+    let ren = Rename {
+        ws,
+        system: &it.system,
+        old: it.id.clone(),
+        new: next_id(ws, &it.system, it.kind, code)?,
+        any_case: it.kind == Kind::Ticket,
+    };
     let shared = ws.items.iter().enumerate().any(|(n, o)| {
-        n != item && o.system == it.system && o.kind == it.kind && o.id.eq_ignore_ascii_case(&old)
+        n != item
+            && o.system == it.system
+            && o.kind == it.kind
+            && o.id.eq_ignore_ascii_case(&ren.old)
     });
     let rewrite: BTreeSet<String> = rewrite.iter().map(|p| slash(p)).collect();
-    let ticket = it.kind == Kind::Ticket;
-    let fix = |text: &str, file: &Path| replace_ref(text, &old, &new, &it.system, ws, file, ticket);
-
-    // Where references to the item are: (file, line), 0 for a whole file.
-    let mut refs: BTreeMap<PathBuf, BTreeSet<usize>> = BTreeMap::new();
-    for r in &ws.relations {
-        if r.from == End::Item(item) || r.to == End::Item(item) {
-            refs.entry(r.path.clone()).or_default().insert(r.line);
-        }
-    }
-    if it.kind == Kind::Adr {
-        for adr in ws.items_of(&it.system).filter(|i| i.kind == Kind::Adr) {
-            let text = read(ws, &adr.path)?;
-            if let Some(n) = text.lines().position(|l| {
-                l.strip_prefix("Status:").is_some_and(|s| {
-                    s.trim()
-                        .eq_ignore_ascii_case(&format!("Superseded by {old}"))
-                })
-            }) {
-                refs.entry(adr.path.clone()).or_default().insert(n + 1);
-            }
-        }
-    }
 
     let mut plan = Renumbering {
-        old: old.clone(),
-        new: new.clone(),
+        old: ren.old.clone(),
+        new: ren.new.clone(),
         moved: None,
         updated: Vec::new(),
         ambiguous: Vec::new(),
         changes: Vec::new(),
     };
-    for (path, lines) in &refs {
+    for (path, lines) in &references(ws, item, &ren.old)? {
         if shared && !rewrite.contains(&slash(path)) {
             // A ticket's or ADR's own file holds only its own declarations.
             if *path != it.path || it.kind == Kind::Requirement {
@@ -132,43 +127,7 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
             continue;
         }
         let orig = read(ws, path)?;
-        let kind = ws.items.iter().find(|i| i.path == *path).map(|i| i.kind);
-        let text = match kind {
-            Some(Kind::Ticket | Kind::Draft | Kind::Milestone) => {
-                let mut doc = TicketDoc::parse(&orig);
-                if let Some(fm) = doc.frontmatter_mut() {
-                    for key in ["dependencies", "relations"] {
-                        let list = fm
-                            .get_list(key)
-                            .map_err(|e| format!("{}: {e}", slash(path)))?;
-                        let fixed: Vec<String> = list
-                            .iter()
-                            .map(|e| match parse_entry(e).filter(|_| key == "relations") {
-                                Some((name, r)) => format!("{name} {}", fix(r, path)),
-                                None => fix(e, path),
-                            })
-                            .collect();
-                        if fixed != list {
-                            fm.set(key, &Value::List(fixed));
-                        }
-                    }
-                    if let Ok(Some(p)) = fm.get_str("parent_task_id")
-                        && fix(&p, path) != p
-                    {
-                        fm.set("parent_task_id", &Value::Str(fix(&p, path)));
-                    }
-                }
-                doc.render()
-            }
-            Some(Kind::Test) => fix(&orig, path),
-            _ => edit_lines(&orig, |n, line| {
-                if lines.contains(&n) {
-                    fix(line, path)
-                } else {
-                    line.to_string()
-                }
-            }),
-        };
+        let text = rewrite_references(&ren, path, lines, &orig)?;
         if text != orig {
             plan.updated.push(path.clone());
             plan.changes.push(Change {
@@ -178,19 +137,100 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
             });
         }
     }
+    own_file(&ren, item, &mut plan)?;
+    plan.updated.sort();
+    Ok(plan)
+}
 
-    // The item itself, last.
-    let orig = plan
-        .changes
+/// Where references to the item are: (file, line), 0 for a whole file.
+fn references(
+    ws: &Workspace,
+    item: usize,
+    old: &str,
+) -> Result<BTreeMap<PathBuf, BTreeSet<usize>>, String> {
+    let it = &ws.items[item];
+    let mut refs: BTreeMap<PathBuf, BTreeSet<usize>> = BTreeMap::new();
+    for r in &ws.relations {
+        if r.from == End::Item(item) || r.to == End::Item(item) {
+            refs.entry(r.path.clone()).or_default().insert(r.line);
+        }
+    }
+    if it.kind == Kind::Adr {
+        let status = format!("Superseded by {old}");
+        for adr in ws.items_of(&it.system).filter(|i| i.kind == Kind::Adr) {
+            let text = read(ws, &adr.path)?;
+            let line = text.lines().position(|l| {
+                l.strip_prefix("Status:")
+                    .is_some_and(|s| s.trim().eq_ignore_ascii_case(&status))
+            });
+            if let Some(n) = line {
+                refs.entry(adr.path.clone()).or_default().insert(n + 1);
+            }
+        }
+    }
+    Ok(refs)
+}
+
+/// `orig`, the file at `path`, with the references on `lines` rewritten.
+fn rewrite_references(
+    ren: &Rename,
+    path: &Path,
+    lines: &BTreeSet<usize>,
+    orig: &str,
+) -> Result<String, String> {
+    let kind = ren
+        .ws
+        .items
         .iter()
-        .find(|c| c.path == it.path)
-        .and_then(|c| c.text.clone())
-        .map_or_else(|| read(ws, &it.path), Ok)?;
-    plan.changes.retain(|c| c.path != it.path);
-    plan.updated.retain(|p| *p != it.path);
-    let text = match it.kind {
+        .find(|i| i.path == *path)
+        .map(|i| i.kind);
+    Ok(match kind {
+        Some(Kind::Ticket | Kind::Draft | Kind::Milestone) => rewrite_ticket(ren, path, orig)?,
+        Some(Kind::Test) => ren.fix(orig, path),
+        _ => edit_lines(orig, |n, line| {
+            if lines.contains(&n) {
+                ren.fix(line, path)
+            } else {
+                line.to_string()
+            }
+        }),
+    })
+}
+
+/// A ticket file with its dependency, relation and parent references fixed.
+fn rewrite_ticket(ren: &Rename, path: &Path, orig: &str) -> Result<String, String> {
+    let mut doc = TicketDoc::parse(orig);
+    if let Some(fm) = doc.frontmatter_mut() {
+        for key in ["dependencies", "relations"] {
+            let list = fm
+                .get_list(key)
+                .map_err(|e| format!("{}: {e}", slash(path)))?;
+            let fixed: Vec<String> = list
+                .iter()
+                .map(|e| match parse_entry(e).filter(|_| key == "relations") {
+                    Some((name, r)) => format!("{name} {}", ren.fix(r, path)),
+                    None => ren.fix(e, path),
+                })
+                .collect();
+            if fixed != list {
+                fm.set(key, &Value::List(fixed));
+            }
+        }
+        if let Ok(Some(p)) = fm.get_str("parent_task_id")
+            && ren.fix(&p, path) != p
+        {
+            fm.set("parent_task_id", &Value::Str(ren.fix(&p, path)));
+        }
+    }
+    Ok(doc.render())
+}
+
+/// The item's own file with its ID changed.
+fn renumbered_text(ren: &Rename, it: &Item, orig: &str) -> Result<String, String> {
+    let (old, new) = (&ren.old, &ren.new);
+    Ok(match it.kind {
         Kind::Ticket => {
-            let mut doc = TicketDoc::parse(&orig);
+            let mut doc = TicketDoc::parse(orig);
             doc.frontmatter_mut()
                 .ok_or("the ticket has no frontmatter")?
                 .set("id", &Value::Str(new.clone()));
@@ -201,27 +241,32 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
             );
             doc.render()
         }
-        Kind::Requirement => edit_lines(&orig, |n, line| {
+        Kind::Requirement => edit_lines(orig, |n, line| {
             if n == it.line {
                 line.replacen(&format!("{old}:"), &format!("{new}:"), 1)
             } else {
                 line.to_string()
             }
         }),
-        _ => edit_lines(&orig, |_, line| {
+        _ => edit_lines(orig, |_, line| {
             match line.strip_prefix(&format!("# {old}")) {
                 Some(rest) if line.starts_with("# ") => format!("# {new}{rest}"),
                 _ => line.to_string(),
             }
         }),
-    };
+    })
+}
+
+/// The item's new file name, when the name carries the ID.
+fn renamed_file(ren: &Rename, it: &Item) -> Option<String> {
+    let (old, new) = (&ren.old, &ren.new);
     let name = it
         .path
         .file_name()
         .unwrap_or_default()
         .to_string_lossy()
         .to_string();
-    let renamed = match it.kind {
+    match it.kind {
         Kind::Ticket => name
             .strip_prefix(&format!("{} - ", old.to_lowercase()))
             .map(|rest| format!("{} - {rest}", new.to_lowercase())),
@@ -229,7 +274,24 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
             .strip_prefix(&format!("{old}-"))
             .map(|rest| format!("{new}-{rest}")),
         _ => None,
-    };
+    }
+}
+
+/// Adds the item's own file to `plan`, last: the new ID in place, and the
+/// file moved when its name carries the ID.
+fn own_file(ren: &Rename, item: usize, plan: &mut Renumbering) -> Result<(), String> {
+    let ws = ren.ws;
+    let it = &ws.items[item];
+    let orig = plan
+        .changes
+        .iter()
+        .find(|c| c.path == it.path)
+        .and_then(|c| c.text.clone())
+        .map_or_else(|| read(ws, &it.path), Ok)?;
+    plan.changes.retain(|c| c.path != it.path);
+    plan.updated.retain(|p| *p != it.path);
+    let text = renumbered_text(ren, it, &orig)?;
+    let renamed = renamed_file(ren, it);
     let expected = Some(read(ws, &it.path)?);
     match renamed {
         Some(n) => {
@@ -252,8 +314,7 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
             text: Some(text),
         }),
     }
-    plan.updated.sort();
-    Ok(plan)
+    Ok(())
 }
 
 fn read(ws: &Workspace, path: &Path) -> Result<String, String> {
@@ -275,50 +336,51 @@ fn edit_lines(text: &str, mut f: impl FnMut(usize, &str) -> String) -> String {
         .collect()
 }
 
-/// `text` with each whole-token mention of `old` that refers to the item in
-/// `system` replaced by `new`: `other:OLD` is left alone, and an
-/// unqualified `OLD` counts only in a file of the item's system. Ticket IDs
-/// match regardless of case.
-fn replace_ref(
-    text: &str,
-    old: &str,
-    new: &str,
-    system: &str,
-    ws: &Workspace,
-    file: &Path,
-    any_case: bool,
-) -> String {
-    let id_char = |c: u8| c.is_ascii_alphanumeric() || c == b'-' || c == b'_';
-    let file_system = ws.system_of(file).map(|s| s.name.as_str());
-    let (hay, needle) = if any_case {
-        (text.to_lowercase(), old.to_lowercase())
-    } else {
-        (text.to_string(), old.to_string())
-    };
-    let b = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    let mut last = 0;
-    for (i, _) in hay.match_indices(&needle) {
-        let end = i + needle.len();
-        if i < last || (i > 0 && id_char(b[i - 1])) || b.get(end).is_some_and(|c| id_char(*c)) {
-            continue;
-        }
-        let qualifier = (i > 0 && b[i - 1] == b':').then(|| {
-            let start = text[..i - 1]
-                .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-                .map_or(0, |p| p + 1);
-            &text[start..i - 1]
-        });
-        let ours = match qualifier {
-            Some(q) if !q.is_empty() => q == system,
-            _ => file_system == Some(system),
+impl Rename<'_> {
+    /// `text` with each whole-token mention of `old` that refers to the item in
+    /// `system` replaced by `new`: `other:OLD` is left alone, and an
+    /// unqualified `OLD` counts only in a file of the item's system. Ticket IDs
+    /// match regardless of case.
+    fn fix(&self, text: &str, file: &Path) -> String {
+        let Rename {
+            ws,
+            system,
+            old,
+            new,
+            any_case,
+        } = self;
+        let id_char = |c: u8| c.is_ascii_alphanumeric() || c == b'-' || c == b'_';
+        let file_system = ws.system_of(file).map(|s| s.name.as_str());
+        let (hay, needle) = if *any_case {
+            (text.to_lowercase(), old.to_lowercase())
+        } else {
+            (text.to_string(), old.to_string())
         };
-        if ours {
-            out.push_str(&text[last..i]);
-            out.push_str(new);
-            last = end;
+        let b = text.as_bytes();
+        let mut out = String::with_capacity(text.len());
+        let mut last = 0;
+        for (i, _) in hay.match_indices(&needle) {
+            let end = i + needle.len();
+            if i < last || (i > 0 && id_char(b[i - 1])) || b.get(end).is_some_and(|c| id_char(*c)) {
+                continue;
+            }
+            let qualifier = (i > 0 && b[i - 1] == b':').then(|| {
+                let start = text[..i - 1]
+                    .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                    .map_or(0, |p| p + 1);
+                &text[start..i - 1]
+            });
+            let ours = match qualifier {
+                Some(q) if !q.is_empty() => q == *system,
+                _ => file_system == Some(*system),
+            };
+            if ours {
+                out.push_str(&text[last..i]);
+                out.push_str(new);
+                last = end;
+            }
         }
+        out.push_str(&text[last..]);
+        out
     }
-    out.push_str(&text[last..]);
-    out
 }
