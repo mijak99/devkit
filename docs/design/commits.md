@@ -33,5 +33,5 @@ Relations from history are declared at `commit <hash>` and are not CHECK-002 fin
 
 ## Where to look
 
-- `crates/devkit-core/src/commits.rs`, `git.rs`, `workspace.rs` (`add_history`, `changed_documents`); `crates/devkit-cli/src/main.rs` (`commit_msg`, `install_hook`)
+- `crates/devkit-core/src/commits.rs`, `git.rs`, `workspace/history.rs` (`add_history`, `changed_documents`); `crates/devkit-cli/src/main.rs` (`commit_msg`, `install_hook`)
 - `crates/devkit-core/tests/commits.rs`; `crates/devkit-cli/tests/cli.rs` (`commit_msg_hook`)

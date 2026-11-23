@@ -38,5 +38,5 @@ The item's own file comes last in the batch, after the references.
 
 ## Where to look
 
-- `crates/devkit-core/src/renumber.rs`; `workspace.rs` (`write_all`, `Change`)
+- `crates/devkit-core/src/renumber.rs`; `workspace/write.rs` (`write_all`, `Change`)
 - `crates/devkit-core/tests/ids.rs`; `crates/devkit-cli/tests/cli.rs` (`next_and_renumber`)

@@ -40,5 +40,5 @@ A reference is `ID` or `system:ID`. Without a system it resolves in the referrin
 
 ## Where to look
 
-- `crates/devkit-core/src/config.rs`, `workspace.rs`, `item.rs`
+- `crates/devkit-core/src/config.rs`, `workspace.rs` and `workspace/` (`parse`, `sources`, `history`, `write`), `item.rs`
 - `crates/devkit-core/tests/workspace.rs`

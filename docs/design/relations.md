@@ -46,5 +46,5 @@ Each system's `tests` patterns are expanded relative to its path: `*` within a s
 
 ## Where to look
 
-- `crates/devkit-core/src/relations.rs`, `config.rs` (`merge_relations`), `workspace.rs` (`FileRecord`, `link`, `verify`, `links`)
+- `crates/devkit-core/src/relations.rs`, `config.rs` (`merge_relations`), `workspace.rs` (`FileRecord`, `link`, `verify`, `links`), `workspace/parse.rs`
 - `crates/devkit-core/tests/relations.rs`

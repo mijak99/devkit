@@ -58,6 +58,6 @@ The `devkit` Claude Code plugin lives in `plugin/`: `.claude-plugin/plugin.json`
 
 ## Where to look
 
-- `crates/devkit-cli/src/main.rs`, `graph.rs`, `agents.rs`; `plugin/`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`write`, `next_ticket_id`)
+- `crates/devkit-cli/src/main.rs`, `graph.rs`, `agents.rs`; `plugin/`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`next_ticket_id`), `workspace/write.rs` (`write`)
 - `crates/devkit-cli/tests/cli.rs`
 - `docs/schema/v1.json`

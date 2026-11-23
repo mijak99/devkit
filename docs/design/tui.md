@@ -66,5 +66,5 @@ Raw mode and the alternate screen are entered through a guard whose drop and a p
 ## Where to look
 
 - `crates/devkit-tui/src/`
-- `crates/devkit-core/src/tickets.rs` (`order`, `move_ticket`, `MoveError`), `workspace.rs` (`change_stamp`), `star.rs`
+- `crates/devkit-core/src/tickets.rs` (`order`, `move_ticket`, `MoveError`), `workspace/sources.rs` (`change_stamp`), `star.rs`
 - `crates/devkit-cli/src/main.rs` (`tui`)
