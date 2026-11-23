@@ -1,0 +1,33 @@
+---
+id: TASK-66
+title: Refactor web UI app.js into modules
+status: To Do
+assignee: []
+created_date: '2026-11-23T15:22:00Z'
+updated_date: '2026-11-23T15:22:00Z'
+labels:
+  - refactor
+dependencies: []
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+devkit-web/src/ui/app.js is a single 1247-line script with ~126 top-level declarations and 172 lines over 100 characters. Split into ES modules (or several files) by area, keeping the served behaviour identical; wrap long lines.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 No UI file exceeds 500 lines
+- [ ] #2 No line in the UI sources exceeds 100 characters
+- [ ] #3 The web tests pass and the UI works unchanged in a browser
+- [ ] #4 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 cargo test passes
+- [ ] #2 cargo clippy -- -D warnings passes
+- [ ] #3 cargo fmt --check passes
+- [ ] #4 devkit check passes
+<!-- DOD:END -->
