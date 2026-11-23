@@ -1,10 +1,10 @@
 ---
 id: TASK-64
 title: 'Refactor devkit-web lib.rs: handlers apart from server and routing'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
-updated_date: '2026-11-23T15:35:00Z'
+updated_date: '2026-11-23T15:38:00Z'
 labels:
   - refactor
 dependencies: []
@@ -18,10 +18,10 @@ devkit-web/src/lib.rs is 1019 lines: HTTP server, route, URL decoding, JSON buil
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 lib.rs is under 400 lines
-- [ ] #2 Handlers, request helpers and routing are separate modules
-- [ ] #3 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
-- [ ] #4 No existing test is edited to fit the move (imports excepted)
+- [x] #1 lib.rs is under 400 lines
+- [x] #2 Handlers, request helpers and routing are separate modules
+- [x] #3 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
+- [x] #4 No existing test is edited to fit the move (imports excepted)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -31,3 +31,15 @@ devkit-web/src/lib.rs is 1019 lines: HTTP server, route, URL decoding, JSON buil
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+lib.rs 1018 -> 218 lines (server, routing, changes). Handlers moved verbatim into request.rs (104: parsing, lookups), board.rs (225: board, planning, release), find.rs (105: search, facets), pages.rs (154: item pages), writes.rs (154: create, update, move, archive) and config.rs (143: settings). The module for ticket writes is `writes` because `tickets` would clash with devkit_core::tickets in lib.rs. Design docs updated. Independent review: no blockers or should-fixes; its import nit applied. TASK-41 text still names lib.rs for move_ticket/open; left for when that ticket is next touched.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The web handlers live in per-area modules with no behaviour change; all checks pass. Follow-up candidate: board::planning is 92 lines.
+<!-- SECTION:FINAL_SUMMARY:END -->
