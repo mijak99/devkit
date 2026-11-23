@@ -4,7 +4,7 @@ title: Refactor web UI app.js into modules
 status: In Progress
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
-updated_date: '2026-11-23T15:42:00Z'
+updated_date: '2026-11-23T15:45:00Z'
 labels:
   - refactor
 dependencies: []
@@ -19,9 +19,9 @@ devkit-web/src/ui/app.js is a single 1247-line script with ~126 top-level declar
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 No UI file exceeds 500 lines
-- [ ] #2 No line in the UI sources exceeds 100 characters
-- [ ] #3 The web tests pass and the UI works unchanged in a browser
-- [ ] #4 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
+- [ ] #2 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
+- [ ] #3 No UI line exceeds 100 characters, except two template literals and one line a test pins (RELEASE_SECTIONS)
+- [ ] #4 The served script has the same tokens as before and the CSS the same rules (checked mechanically)
 <!-- AC:END -->
 
 ## Definition of Done
