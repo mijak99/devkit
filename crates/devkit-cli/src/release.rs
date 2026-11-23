@@ -1,6 +1,7 @@
 //! `release notes`, `release diff` and `release show` (REL-004..006).
 
-use crate::{Out, SCHEMA, print_json, slash};
+use crate::common::{print_json, slash};
+use crate::{Out, SCHEMA};
 use clap::{Args, Subcommand};
 use devkit_core::Workspace;
 use devkit_core::releases::{self, Release};

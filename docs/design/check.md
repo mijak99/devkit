@@ -45,5 +45,5 @@ adr_baseline = "44f5081"                         # ADR history counts from this 
 
 ## Where to look
 
-- `crates/devkit-core/src/check.rs`, `git.rs`; `crates/devkit-cli/src/main.rs` (`check`)
+- `crates/devkit-core/src/check.rs`, `git.rs`; `crates/devkit-cli/src/maintain.rs` (`check`)
 - `crates/devkit-core/tests/check.rs` (a passing and a failing fixture per rule), `crates/devkit-cli/tests/cli.rs`

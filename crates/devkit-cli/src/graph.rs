@@ -1,7 +1,8 @@
 //! `trace` and `matrix`: arguments and their plain text, markdown and JSON
 //! output (TRACE-003).
 
-use crate::{SCHEMA, print_json, slash};
+use crate::SCHEMA;
+use crate::common::{print_json, slash};
 use clap::Args;
 use devkit_core::{End, Item, Kind, Workspace};
 use devkit_index::Dir;

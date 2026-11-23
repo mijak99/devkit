@@ -1,6 +1,7 @@
 //! `devkit search`: arguments and its plain text and JSON output (CLI-009).
 
-use crate::{Out, SCHEMA, print_json};
+use crate::common::print_json;
+use crate::{Out, SCHEMA};
 use clap::Args;
 use devkit_core::search::{self, Filter, Query};
 use devkit_core::{Location, SystemDecl, Workspace};
