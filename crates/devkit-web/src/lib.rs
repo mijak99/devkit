@@ -25,7 +25,18 @@ use request::{decode, open, param, read, ticket};
 use writes::{archive, create, move_ticket, update};
 
 const INDEX: &str = include_str!("ui/index.html");
-const APP_JS: &str = include_str!("ui/app.js");
+/// The script is kept as several files by area and served as one.
+const APP_JS: &str = concat!(
+    include_str!("ui/js/01-core.js"),
+    include_str!("ui/js/02-routes.js"),
+    include_str!("ui/js/03-board.js"),
+    include_str!("ui/js/04-planning.js"),
+    include_str!("ui/js/05-search.js"),
+    include_str!("ui/js/06-item.js"),
+    include_str!("ui/js/07-reader.js"),
+    include_str!("ui/js/08-settings.js"),
+    include_str!("ui/js/09-start.js"),
+);
 const APP_CSS: &str = include_str!("ui/app.css");
 /// WEB-013: mermaid.js 11.17.2 from npm, loaded only by pages with a diagram (ADR 0019).
 const MERMAID_JS: &str = include_str!("ui/mermaid.min.js");

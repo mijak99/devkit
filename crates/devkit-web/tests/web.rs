@@ -1494,7 +1494,7 @@ fn a_refused_commit_is_reported_to_the_page() {
             .contains("status: In Progress")
     );
     assert!(
-        include_str!("../src/ui/app.js").contains("data.warning"),
+        include_str!("../src/ui/js/01-core.js").contains("data.warning"),
         "the page shows it"
     );
 }
