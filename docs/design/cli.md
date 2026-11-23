@@ -1,5 +1,5 @@
 # Command line
-Specs: TUI-001, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
+Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -26,7 +26,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `instructions [topic]` | the agent usage guide, or one of its `##` sections |
 | `init` | write devkit's block into `AGENTS.md` and `CLAUDE.md` |
 
-`<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`. List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
+`<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`, `--remove-ac` (CLI-011). List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
 
 ## Search
 

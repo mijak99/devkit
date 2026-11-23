@@ -192,6 +192,8 @@ body[data-reader=full] #view { display: none; }
 .reader .view:hover { background: var(--bg); }
 .reader .view.empty { color: var(--muted); font-style: italic; }
 .reader .ac { display: flex; gap: 6px; align-items: baseline; margin-top: 4px; }
+.reader .ac .rm { margin-left: auto; padding: 0 6px; background: none; border: 0; color: inherit; opacity: .5; cursor: pointer; }
+.reader .ac .rm:hover, .reader .ac .rm:focus-visible { opacity: 1; }
 .reader .add { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
 .reader .state { font-size: var(--t-xs); color: var(--muted); min-width: 44px; }
 .reader .state.bad { color: var(--error); }

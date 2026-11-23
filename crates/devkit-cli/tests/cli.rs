@@ -315,6 +315,28 @@ fn search_lists_matches_and_validates_json() {
     assert_eq!(out["results"][0]["location"], "active");
 }
 
+// CLI-011
+#[test]
+fn remove_ac_deletes_and_renumbers() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    ok(d, &["task", "edit", "1", "--ac", "Three"]);
+    // A new criterion is added after the removals, so they never hit it.
+    ok(
+        d,
+        &["task", "edit", "1", "--remove-ac", "1,3", "--ac", "Four"],
+    );
+    let doc = TicketDoc::parse(&fs::read_to_string(ticket(d)).unwrap());
+    let items = doc.body().checklist(Checklist::AcceptanceCriteria);
+    assert_eq!(items.len(), 2);
+    assert_eq!((items[0].index, items[0].text.as_str()), (1, "Two"));
+    assert_eq!((items[1].index, items[1].text.as_str()), (2, "Four"));
+    let before = fs::read(ticket(d)).unwrap();
+    let out = devkit(d, &["task", "edit", "1", "--remove-ac", "1,3"]);
+    assert!(!out.status.success());
+    assert_eq!(fs::read(ticket(d)).unwrap(), before);
+}
+
 // CLI-004
 #[test]
 fn failing_edit_changes_nothing() {

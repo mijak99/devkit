@@ -397,7 +397,7 @@ fn edit_create_and_conflicts() {
     let edit = json!({
         "title": "Renamed", "status": "Done", "labels": ["feat"], "assignee": ["@me"], "milestone": "m-1",
         "dependencies": ["2"], "description": "Why.", "plan": "How.", "notes": "Old.", "append_notes": ["New."],
-        "final_summary": "Done.", "add_ac": ["More"], "check_ac": [1]
+        "final_summary": "Done.", "add_ac": ["More"], "check_ac": [1], "remove_ac": [1]
     });
     let (s, body) = call(
         port,
@@ -411,8 +411,10 @@ fn edit_create_and_conflicts() {
     assert_eq!(t["title"], "Renamed");
     assert_eq!(t["dependencies"], json!(["TASK-2"]));
     assert_eq!(t["notes"], "Old.\n\nNew.");
-    assert_eq!(t["acceptance_criteria"][0]["checked"], true);
-    assert_eq!(t["acceptance_criteria"][1]["text"], "More");
+    // CLI-011: criterion 1 was checked, then removed; the new one is #1.
+    assert_eq!(t["acceptance_criteria"].as_array().unwrap().len(), 1);
+    assert_eq!(t["acceptance_criteria"][0]["text"], "More");
+    assert_eq!(t["acceptance_criteria"][0]["index"], 1);
     assert_ne!(t["version"].as_str().unwrap(), version);
 
     // Someone else edits the file; the stale save is refused, with the current ticket.

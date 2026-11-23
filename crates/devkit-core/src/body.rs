@@ -209,6 +209,48 @@ impl Body {
         Ok(())
     }
 
+    /// Deletes the items numbered `indexes` (all as numbered now, none
+    /// removed unless every one exists) and renumbers the rest from 1.
+    pub fn remove_items(&mut self, list: Checklist, indexes: &[u32]) -> Result<()> {
+        let mut gone = Vec::new();
+        for &index in indexes {
+            let at = self.item_line(list, index).ok_or(Error::NoSuchItem {
+                checklist: Part::Checklist(list).title(),
+                index,
+            })?;
+            gone.push((at.start, at.end));
+        }
+        gone.sort_unstable();
+        gone.dedup();
+        for (s, e) in gone.into_iter().rev() {
+            self.text.replace_range(s..e, "");
+        }
+        let Some(loc) = self.locate(Part::Checklist(list)) else {
+            return Ok(());
+        };
+        let (a, b) = inner(loc);
+        let mut edits = Vec::new();
+        let mut n = 0;
+        for l in lines(&self.text[a..b]) {
+            let s = &self.text[a + l.start..a + l.content_end];
+            let Some(item) = parse_item(s, n + 1) else {
+                continue;
+            };
+            n += 1;
+            // Only an explicit `#<digits>` is rewritten, never item text.
+            let digits = s
+                .get(7..)
+                .map_or(0, |t| t.chars().take_while(char::is_ascii_digit).count());
+            if item.index != n && digits > 0 && s[4..].starts_with("] #") {
+                edits.push((a + l.start + 7, a + l.start + 7 + digits, n));
+            }
+        }
+        for (s, e, n) in edits.into_iter().rev() {
+            self.text.replace_range(s..e, &n.to_string());
+        }
+        Ok(())
+    }
+
     /// Appends an unchecked item numbered one above the highest; returns its
     /// number.
     pub fn add_item(&mut self, list: Checklist, text: &str) -> u32 {
@@ -501,6 +543,32 @@ mod tests {
         assert!(
             b.as_str()
                 .contains("- [x] #2 Second\n- [ ] #3 Third\n<!-- AC:END -->")
+        );
+    }
+
+    #[test]
+    // CLI-011
+    fn remove_item_renumbers_the_rest() {
+        let mut b = Body::new(MARKED, "\n");
+        b.add_item(Checklist::AcceptanceCriteria, "Third");
+        b.remove_items(Checklist::AcceptanceCriteria, &[1]).unwrap();
+        assert!(
+            b.as_str()
+                .contains("<!-- AC:BEGIN -->\n- [x] #1 Second\n- [ ] #2 Third\n<!-- AC:END -->")
+        );
+        assert!(b.remove_items(Checklist::AcceptanceCriteria, &[3]).is_err());
+    }
+
+    // CLI-011
+    #[test]
+    fn remove_items_uses_current_numbers_and_leaves_text_alone() {
+        let src = "## Acceptance Criteria\r\n<!-- AC:BEGIN -->\r\n- [ ] #2 A\r\n- [ ] #5 B\r\n- [ ] #6 C\r\n- [ ] #7 #tag\r\n<!-- AC:END -->\r\n";
+        let mut b = Body::new(src, "\r\n");
+        b.remove_items(Checklist::AcceptanceCriteria, &[5, 6])
+            .unwrap();
+        assert!(
+            b.as_str()
+                .contains("- [ ] #1 A\r\n- [ ] #2 #tag\r\n<!-- AC:END -->")
         );
     }
 

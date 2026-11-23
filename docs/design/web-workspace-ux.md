@@ -44,7 +44,7 @@ One component shows a ticket, beside the board (split view) or full width at its
 - Clicking a card or pressing Enter on it opens the reader on the right; the board stays visible and keeps its scroll position. Esc or the close button closes it. The selected card is highlighted. With several tickets opened in turn, the reader shows the latest one; there is no stack.
 - Sections, top to bottom: title; a facts bar (status, priority, milestone, assignee, labels, blockers); description; acceptance criteria; implementation plan; notes; final summary; relations with their graph; the ticket's file as written (collapsed).
 - Text sections show rendered Markdown. Clicking one, or pressing Enter on it, turns it into a text box with the Markdown; leaving it saves it.
-- Acceptance criteria are a checklist: a box checks or unchecks at once, **Add** appends a criterion. Dependencies are edited in the facts bar.
+- Acceptance criteria are a checklist: a box checks or unchecks at once, **Add** appends a criterion, and the **×** beside one removes it (CLI-011). Dependencies are edited in the facts bar.
 - **Archive** or **Unarchive** and **Move up / Move down** are in the reader's menu, beside **Open full page**. **Open full page** goes to the item address, which shows the same reader at full width.
 - Below 760px the reader covers the page and **Back** closes it.
 

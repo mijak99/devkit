@@ -241,6 +241,10 @@ struct EditArgs {
     check_ac: Vec<u32>,
     #[arg(long, value_delimiter = ',')]
     uncheck_ac: Vec<u32>,
+    /// Delete acceptance criteria by number, as numbered before this edit;
+    /// the ones after are renumbered.
+    #[arg(long, value_delimiter = ',')]
+    remove_ac: Vec<u32>,
 }
 
 #[derive(Args)]
@@ -1015,6 +1019,7 @@ fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> Result<(), 
         append_notes: a.append_notes.clone(),
         check_ac: a.check_ac.clone(),
         uncheck_ac: a.uncheck_ac.clone(),
+        remove_ac: a.remove_ac.clone(),
         ..a.fields.edit()
     };
     let text = tickets::edit(ws, sys, &src, &edit).map_err(ctx)?;

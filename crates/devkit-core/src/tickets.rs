@@ -39,6 +39,8 @@ pub struct TicketEdit {
     pub add_ac: Vec<String>,
     pub check_ac: Vec<u32>,
     pub uncheck_ac: Vec<u32>,
+    /// Criteria to delete, numbered as before this edit (CLI-011).
+    pub remove_ac: Vec<u32>,
     /// Position on the board (Backlog.md's `ordinal`).
     pub ordinal: Option<i64>,
 }
@@ -202,14 +204,18 @@ fn apply(
     for note in &e.append_notes {
         body.append_section(Section::Notes, note);
     }
-    for ac in &e.add_ac {
-        body.add_item(Checklist::AcceptanceCriteria, ac);
-    }
     for (indexes, checked) in [(&e.check_ac, true), (&e.uncheck_ac, false)] {
         for &i in indexes {
             body.set_checked(Checklist::AcceptanceCriteria, i, checked)
                 .map_err(|e| e.to_string())?;
         }
+    }
+    // Numbers in check, uncheck and remove mean the criteria as they were
+    // before this edit, so the new ones are added last (CLI-011).
+    body.remove_items(Checklist::AcceptanceCriteria, &e.remove_ac)
+        .map_err(|e| e.to_string())?;
+    for ac in &e.add_ac {
+        body.add_item(Checklist::AcceptanceCriteria, ac);
     }
     Ok(())
 }

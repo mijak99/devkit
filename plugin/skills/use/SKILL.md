@@ -30,7 +30,7 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit init` | add the devkit pointer to `AGENTS.md` and `CLAUDE.md` |
 | `devkit instructions [topic]` | this guide, or one section of it |
 
-`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`. Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags from Backlog.md's other commands.
+`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`, `--remove-ac n` (delete a criterion; the later ones are renumbered). Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags from Backlog.md's other commands.
 
 In a repository with several systems, a command acts on `--system <name>`, else the system containing the working directory. Reads with neither cover every system; writes fail and list the systems.
 

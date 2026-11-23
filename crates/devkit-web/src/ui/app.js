@@ -867,7 +867,8 @@ function acSection() {
   const rows = el("div", { class: "rows" });
   const fill = (d) => rows.replaceChildren(...d.acceptance_criteria.map((a) => el("div", { class: "ac" },
     el("input", { type: "checkbox", checked: a.checked, id: `ac${a.index}`, onchange: (e) => saveField({ [e.target.checked ? "check_ac" : "uncheck_ac"]: [a.index] }, m) }),
-    el("label", { for: `ac${a.index}` }, `#${a.index} ${a.text}`))));
+    el("label", { for: `ac${a.index}` }, `#${a.index} ${a.text}`),
+    el("button", { type: "button", class: "rm", title: "Remove this criterion", "aria-label": `Remove criterion ${a.index}`, onclick: () => saveField({ remove_ac: [a.index] }, m) }, "×"))));
   fill(o.orig);
   o.syncs.push((d) => { if (!rows.contains(document.activeElement)) fill(d); });
   const add = el("input", { type: "text", placeholder: "Add an acceptance criterion", "aria-label": "Add an acceptance criterion" });
