@@ -1,10 +1,10 @@
 ---
 id: TASK-62
 title: Refactor workspace.rs into parse, fs and write modules
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
-updated_date: '2026-11-23T15:22:00Z'
+updated_date: '2026-11-23T15:27:00Z'
 labels:
   - refactor
 dependencies: []
