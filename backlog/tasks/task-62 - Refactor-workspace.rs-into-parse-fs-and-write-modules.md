@@ -20,9 +20,9 @@ devkit-core/src/workspace.rs was 1272 lines mixing the Workspace model, per-kind
 <!-- AC:BEGIN -->
 - [ ] #1 workspace.rs and each new module are under 600 lines
 - [ ] #2 The public API of devkit-core::workspace is unchanged
-- [ ] #3 No two functions in workspace walk directories the same way
-- [ ] #4 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
-- [ ] #5 No existing test is edited to fit the move (imports excepted)
+- [ ] #3 No behaviour change: cargo fmt, clippy -D warnings and cargo test --all pass unchanged
+- [ ] #4 No existing test is edited to fit the move (imports excepted)
+- [ ] #5 Directory listing goes through one helper; the three walkers that differ in filter and recursion stay separate
 <!-- AC:END -->
 
 ## Definition of Done
