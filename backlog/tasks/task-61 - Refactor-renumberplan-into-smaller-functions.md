@@ -1,7 +1,7 @@
 ---
 id: TASK-61
 title: Refactor renumber::plan into smaller functions
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
 updated_date: '2026-11-23T15:22:00Z'
