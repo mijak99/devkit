@@ -1,0 +1,237 @@
+//! Key handling: the board, ticket, modal and edit keys.
+
+use super::{App, Choice, Effect, FILTERS, Field, Modal, PRIORITIES, Prompt, Then, View};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+impl App {
+    pub fn key(&mut self, k: KeyEvent) -> Effect {
+        if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
+            return Effect::Quit;
+        }
+        if self.message.as_ref().is_some_and(|m| m.error) {
+            self.message = None;
+        }
+        if let Some(m) = self.modal.take() {
+            self.modal_key(m, k);
+            return Effect::None;
+        }
+        if matches!(self.view, View::Ticket { .. }) {
+            self.ticket_key(k)
+        } else {
+            self.board_key(k)
+        }
+    }
+
+    pub(super) fn board_key(&mut self, k: KeyEvent) -> Effect {
+        let rows = self.cols.get(self.col).map_or(0, |c| c.cards.len());
+        // Shift+arrow does what H/L/K/J do.
+        if k.modifiers.contains(KeyModifiers::SHIFT) {
+            match k.code {
+                KeyCode::Left => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+                }
+                KeyCode::Right => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT));
+                }
+                KeyCode::Up => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
+                }
+                KeyCode::Down => {
+                    return self.board_key(KeyEvent::new(KeyCode::Char('J'), KeyModifiers::SHIFT));
+                }
+                _ => {}
+            }
+        }
+        match k.code {
+            KeyCode::Char('q') => return Effect::Quit,
+            KeyCode::Left | KeyCode::Char('h') => self.col = self.col.saturating_sub(1),
+            KeyCode::Right | KeyCode::Char('l') => {
+                self.col = (self.col + 1).min(self.cols.len().saturating_sub(1))
+            }
+            KeyCode::Up | KeyCode::Char('k') => self.row = self.row.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => self.row += 1,
+            KeyCode::Char('g') => self.row = 0,
+            KeyCode::Char('G') => self.row = rows.saturating_sub(1),
+            KeyCode::Enter => {
+                if let Some(n) = self.current_board() {
+                    self.view = View::Ticket {
+                        id: self.ws.items[n].id.clone(),
+                        scroll: 0,
+                        lines: self.ticket_lines(n),
+                        graph: false,
+                    };
+                }
+            }
+            KeyCode::Char('H') => self.move_column(-1),
+            KeyCode::Char('L') => self.move_column(1),
+            KeyCode::Char('K') => self.reorder(-1),
+            KeyCode::Char('J') => self.reorder(1),
+            KeyCode::Char('n') => {
+                self.modal = Some(Modal::Prompt(Prompt::new(
+                    "New ticket title",
+                    String::new(),
+                    Then::Create,
+                )))
+            }
+            KeyCode::Char('/') => {
+                self.modal = Some(Modal::Prompt(Prompt::new(
+                    "Search",
+                    self.words.clone(),
+                    Then::Search {
+                        before: self.words.clone(),
+                    },
+                )))
+            }
+            KeyCode::Char('f') => {
+                self.modal = Some(Modal::Choice(Choice {
+                    label: "Filter by".into(),
+                    options: FILTERS.iter().map(|s| s.to_string()).collect(),
+                    at: 0,
+                    then: Then::FilterKey,
+                }))
+            }
+            KeyCode::Esc => {
+                self.words.clear();
+                self.filters.clear();
+                self.rebuild();
+            }
+            KeyCode::Tab if self.systems.len() > 1 => {
+                let at = self
+                    .systems
+                    .iter()
+                    .position(|s| *s == self.system)
+                    .unwrap_or(0);
+                self.system = self.systems[(at + 1) % self.systems.len()].clone();
+                (self.col, self.row, self.sel) = (0, 0, None);
+                self.rebuild();
+            }
+            KeyCode::Char('?') => self.modal = Some(Modal::Help),
+            KeyCode::Char(c) => return self.edit_key(c).unwrap_or(Effect::None),
+            _ => {}
+        }
+        // Moving the cursor may have left the column or the end of it.
+        let len = self.cols.get(self.col).map_or(0, |c| c.cards.len());
+        self.row = self.row.min(len.saturating_sub(1));
+        self.sel = self.current_board().map(|n| self.ws.items[n].id.clone());
+        Effect::None
+    }
+
+    pub(super) fn ticket_key(&mut self, k: KeyEvent) -> Effect {
+        let page = usize::from(self.height.saturating_sub(4)).max(1);
+        let max = self.max_scroll();
+        if let View::Ticket { scroll, graph, .. } = &mut self.view {
+            match k.code {
+                KeyCode::Esc | KeyCode::Char('q') => self.view = View::Board,
+                KeyCode::Down | KeyCode::Char('j') => *scroll = (*scroll + 1).min(max),
+                KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
+                KeyCode::PageDown => *scroll = (*scroll + page).min(max),
+                KeyCode::PageUp => *scroll = scroll.saturating_sub(page),
+                KeyCode::Char('g') => *scroll = 0,
+                KeyCode::Char('G') => *scroll = max,
+                KeyCode::Char('r') => {
+                    *graph = !*graph;
+                    *scroll = 0;
+                }
+                KeyCode::Char('?') => self.modal = Some(Modal::Help),
+                KeyCode::Char(c) => return self.edit_key(c).unwrap_or(Effect::None),
+                _ => {}
+            }
+        }
+        Effect::None
+    }
+
+    pub(super) fn modal_key(&mut self, modal: Modal, k: KeyEvent) {
+        match modal {
+            Modal::Help => {}
+            Modal::Prompt(mut p) => match k.code {
+                KeyCode::Esc => {
+                    if let Then::Search { before } = &p.then {
+                        self.words = before.clone();
+                        self.rebuild();
+                    }
+                }
+                KeyCode::Enter => self.submit_prompt(p),
+                _ => {
+                    if p.edit(k) && matches!(p.then, Then::Search { .. }) {
+                        self.words = p.text.clone();
+                        self.rebuild();
+                    }
+                    self.modal = Some(Modal::Prompt(p));
+                }
+            },
+            Modal::Choice(mut c) => match k.code {
+                KeyCode::Esc => {}
+                KeyCode::Enter => self.submit_choice(c),
+                KeyCode::Up | KeyCode::Char('k') => {
+                    c.at = c.at.saturating_sub(1);
+                    self.modal = Some(Modal::Choice(c));
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    c.at = (c.at + 1).min(c.options.len().saturating_sub(1));
+                    self.modal = Some(Modal::Choice(c));
+                }
+                _ => self.modal = Some(Modal::Choice(c)),
+            },
+        }
+    }
+
+    /// Opens the prompt, choice or editor for an editing key; None when `c`
+    /// is not one, or there is no ticket.
+    pub(super) fn edit_key(&mut self, c: char) -> Option<Effect> {
+        let field = match c {
+            't' => Field::Title,
+            's' => Field::Status,
+            'p' => Field::Priority,
+            '#' => Field::Labels,
+            'a' => Field::Assignees,
+            'm' => Field::Milestone,
+            'E' => {
+                let n = self.current()?;
+                return Some(self.edit_description(n));
+            }
+            _ => return None,
+        };
+        let n = self.current()?;
+        let item = &self.ws.items[n];
+        let base = match std::fs::read_to_string(self.root.join(&item.path)) {
+            Ok(s) => s,
+            Err(e) => {
+                let why = format!("{}: {e}", item.path.display());
+                self.notice(why, true);
+                return Some(Effect::None);
+            }
+        };
+        let (id, t) = (item.id.clone(), item.ticket.clone().unwrap_or_default());
+        let then = Then::Field(id, field.clone(), base);
+        let prompt =
+            |label: &str, text: String| Modal::Prompt(Prompt::new(label, text, then.clone()));
+        let choice = |label: &str, options: Vec<String>, current: Option<&str>| {
+            let at = current
+                .and_then(|c| options.iter().position(|o| o.eq_ignore_ascii_case(c)))
+                .unwrap_or(0);
+            Modal::Choice(Choice {
+                label: label.into(),
+                options,
+                at,
+                then: then.clone(),
+            })
+        };
+        self.modal = Some(match field {
+            Field::Title => prompt("Title", item.title.clone()),
+            Field::Status => {
+                let configured = self.cols[..self.configured].iter();
+                let statuses = configured.map(|c| c.status.clone()).collect();
+                choice("Status", statuses, t.status.as_deref())
+            }
+            Field::Priority => choice(
+                "Priority",
+                PRIORITIES.iter().map(|s| s.to_string()).collect(),
+                Some(t.priority.as_deref().unwrap_or("none")),
+            ),
+            Field::Labels => prompt("Labels (comma-separated)", t.labels.join(", ")),
+            Field::Assignees => prompt("Assignees (comma-separated)", t.assignee.join(", ")),
+            Field::Milestone => prompt("Milestone", t.milestone.clone().unwrap_or_default()),
+        });
+        Some(Effect::None)
+    }
+}
