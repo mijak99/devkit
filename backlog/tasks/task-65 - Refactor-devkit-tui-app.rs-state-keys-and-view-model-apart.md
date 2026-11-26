@@ -1,10 +1,10 @@
 ---
 id: TASK-65
 title: 'Refactor devkit-tui app.rs: state, keys and view-model apart'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-23T15:22:00Z'
-updated_date: '2026-11-23T15:42:00Z'
+updated_date: '2026-11-26T16:16:00Z'
 labels:
   - refactor
 dependencies: []
