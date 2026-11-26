@@ -1,10 +1,10 @@
 ---
 id: TASK-57
 title: Serve the web board beside the terminal board
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-20T07:44:00Z'
-updated_date: '2026-11-20T07:48:00Z'
+updated_date: '2026-11-26T16:15:00Z'
 labels:
   - feat
 dependencies: []
