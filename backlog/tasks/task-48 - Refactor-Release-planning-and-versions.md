@@ -4,7 +4,7 @@ title: Refactor Release planning and versions
 status: To Do
 assignee: []
 created_date: '2026-11-16T08:02:00Z'
-updated_date: '2026-11-16T08:03:00Z'
+updated_date: '2026-11-28T09:16:00Z'
 labels: []
 dependencies: []
 ---
@@ -13,6 +13,8 @@ dependencies: []
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The current setup is not clear how it works. What's a version, what's a milestone? Why do I need to provide a version when I look at a release view. Fix and/or clarify.
+Suggested principle: A sprint (numbered sequentially) always ends with a (semver) release. A separate view (sprint planning) to change / monitor the scope of a sprint. A board can filter on a release/sprint (existing?). 
+Making a release is done from the sprint planning/monitoring page. The semver is decided here.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
