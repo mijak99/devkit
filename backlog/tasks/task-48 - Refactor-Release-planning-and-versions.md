@@ -1,25 +1,32 @@
 ---
 id: TASK-48
-title: Refactor Release planning and versions
+title: 'Separate releases from milestones: releases are annotated git tags, listed and created from the CLI'
 status: To Do
 assignee: []
 created_date: '2026-11-16T08:02:00Z'
-updated_date: '2026-11-29T18:00:00Z'
-labels: []
-dependencies: []
+updated_date: '2026-11-29T18:35:00Z'
+labels:
+  - feat
+dependencies:
+  - TASK-67
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The current setup is not clear how it works. What's a version, what's a milestone? Why do I need to provide a version when I look at a release view? Fix and/or clarify.
-Suggested principle: A sprint (numbered sequentially) always ends with a (semver) release. 
+Milestones are for planning; releases record what has shipped. A version and a milestone are unrelated: any number of releases, or none, can be made on the way to a milestone, and one release can hold work from several milestones or none.
 
-A separate view (sprint planning) to change / monitor the scope of a sprint. Selector for sprints/versions. And an option to create a new version. A board can filter on a release/sprint (existing?). 
+Agreed behaviour:
+- A release is a git tag following the system's tag pattern; hand-made tags count. Unreleased is everything since the latest tag.
+- CLI: release list <system>; release notes <system> [version] (no version = unreleased); release create <system> <version>. release diff and --milestone are removed (REL-002 and REL-005 go).
+- Creating a release only creates a local annotated tag on HEAD: no file change, commit or push; show the command that pushes the tag. Version numbers in files such as Cargo.toml are bumped and committed beforehand.
+- The release notes can be edited before releasing and live only in the tag message. A tag without a message gets generated notes.
+- Required: at least one unreleased change, and an unused semver version higher than the latest. Warn that uncommitted changes are not included.
+- Suggested version: major for a breaking change (minor while on 0.x), minor for a feat, otherwise patch. The person decides.
+- Releasing neither changes nor offers to close milestones.
+- Composite releases (REL-006) are unchanged. Patching older release lines is out of scope.
 
-Making a release is initiated from the sprint planning/monitoring page. Review release page, make the release, and release notes. The final semver is decided here.
-
-Support for git tagging?
+Record "releases are tags, independent of milestones" as an ADR. The workflow stays in flow (ADR 0011).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
