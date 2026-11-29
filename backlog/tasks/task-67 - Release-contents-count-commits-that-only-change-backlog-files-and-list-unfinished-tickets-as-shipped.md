@@ -1,11 +1,12 @@
 ---
 id: TASK-67
 title: Release contents count commits that only change backlog files, and list unfinished tickets as shipped
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29T18:35:00Z'
 updated_date: '2026-11-29T18:35:00Z'
-labels: []
+labels:
+  - fix
 dependencies: []
 ---
 
@@ -33,3 +34,10 @@ Agreed behaviour:
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: fix; REL-003 states the wrong behaviour, so it is rewritten, with REL-004, REL-005 and WEB-012 following.
+Risk: ambiguity low (behaviour agreed with the user), impact low-medium (release --json gains a field), reversibility easy, UI adjust.
+<!-- SECTION:NOTES:END -->
