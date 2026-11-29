@@ -18,7 +18,13 @@ A release's planned content SHALL be the system's tickets assigned to the milest
 
 ### REL-003: Shipped content
 Status: approved
-A release's shipped content SHALL be the commits between the previous release tag and the release tag (or `HEAD`) that change files in the system, and the tickets and requirements their references name.
+A release's commits SHALL be those between the previous release tag and the release tag (or `HEAD`) that change a file of the system outside every Backlog.md folder. Its shipped content SHALL be those commits, the done tickets their references name and the requirements covered. A ticket is done when it has its system's last configured status, as it reads when the release is shown.
+
+#### Scenario: A ticket update ships nothing
+- GIVEN a commit that changes only Backlog.md files and names `TASK-4`
+- WHEN a release whose range holds it is shown
+- THEN the commit is not among the release's commits
+- AND it does not make `TASK-4` shipped or partly included
 
 ### REL-004: Release notes
 Status: approved
@@ -35,3 +41,7 @@ A system MAY define a release as a file `releases/<name>.toml` in its folder lis
 ### REL-007: Compatibility constraints
 Status: future
 A system SHALL be able to declare the versions of other systems it is compatible with, and composite releases SHALL be checked against those declarations.
+
+### REL-008: Partly included tickets
+Status: approved
+A ticket that a release's commits name and that is not done SHALL be listed as partly included, apart from the shipped tickets, with the requirements covered, in the release notes. A ticket MAY be listed in more than one release.

@@ -68,9 +68,7 @@ pub(crate) fn check(
 pub(crate) fn commit_msg(ws: &Workspace, file: &str) -> Result<(), String> {
     let raw = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
     let message = devkit_core::commits::hook_message(&raw);
-    let staged =
-        devkit_core::git::git(&ws.root, &["diff", "--cached", "--name-only", "--relative"])?;
-    let files: Vec<String> = staged.lines().map(String::from).collect();
+    let files = devkit_core::git::staged_files(&ws.root)?;
     let problems: Vec<String> = devkit_core::commits::references(ws, &message, &files)
         .into_iter()
         .filter_map(|r| r.problem)

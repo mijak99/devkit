@@ -38,7 +38,7 @@ fn ticket(id: &str, label: &str, milestone: &str) -> String {
     } else {
         format!("milestone: {milestone}\n")
     };
-    format!("---\nid: {id}\ntitle: T{id}\nlabels:\n  - {label}\n{m}---\n")
+    format!("---\nid: {id}\ntitle: T{id}\nstatus: Done\nlabels:\n  - {label}\n{m}---\n")
 }
 
 const SPEC: &str = "---\ncode: AUTH\n---\n# Auth\n\n### AUTH-001: One\nStatus: approved\n\n### AUTH-002: Two\nStatus: approved\nText.\n";
@@ -76,6 +76,11 @@ fn repo() -> tempfile::TempDir {
         "backlog/tasks/task-4 - D.md",
         &ticket("TASK-4", "chore", ""),
     );
+    write(
+        r,
+        "backlog/tasks/task-5 - E.md",
+        &ticket("TASK-5", "feat", "").replace("status: Done", "status: In Progress"),
+    );
     write(r, "docs/specs/auth.md", SPEC);
     write(r, "worker/src/w.rs", "\n");
     git(r, &["init", "-q"]);
@@ -105,6 +110,25 @@ fn repo() -> tempfile::TempDir {
     );
     commit(r, "src/b.rs", "b", "chore: misc\n\nTask: TASK-4");
     commit(r, "src/c.rs", "c", "docs: no ticket");
+    commit(
+        r,
+        "backlog/tasks/task-3 - C.md",
+        &(ticket("TASK-3", "feat", "m-1") + "Edited.\n"),
+        "chore(backlog): update TASK-3\n\nTask: TASK-3",
+    );
+    // git quotes such a name unless asked for raw paths.
+    commit(
+        r,
+        "backlog/docs/Sök på svenska.md",
+        "x",
+        "chore(backlog): notes\n\nTask: TASK-3",
+    );
+    commit(
+        r,
+        "src/e.rs",
+        "e",
+        "feat: half\n\nTask: TASK-5\nReq: AUTH-001",
+    );
     git(r, &["tag", "v1.1.0"]);
     commit(r, "src/d.rs", "d", "feat: later\n\nTask: TASK-3");
     dir
@@ -116,7 +140,7 @@ fn ids(ws: &Workspace, v: impl IntoIterator<Item = usize>) -> Vec<String> {
     out
 }
 
-// REL-001, REL-002, REL-003
+// REL-001, REL-002, REL-003, REL-008
 #[test]
 fn tagged_release_counts_the_systems_commits() {
     let r = repo();
@@ -129,9 +153,22 @@ fn tagged_release_counts_the_systems_commits() {
     let subjects: Vec<&str> = rel.commits.iter().map(|c| c.subject.as_str()).collect();
     assert_eq!(
         subjects,
-        ["feat: one", "fix: two", "chore: misc", "docs: no ticket"],
-        "the worker commit is not app's"
+        [
+            "feat: one",
+            "fix: two",
+            "chore: misc",
+            "docs: no ticket",
+            "feat: half"
+        ],
+        "neither the worker commit nor the backlog-only one is app's"
     );
+    assert_eq!(
+        ids(&ws, rel.partial.keys().copied()),
+        ["TASK-5"],
+        "not Done; TASK-3, named only by backlog commits, is not among them"
+    );
+    let half = &rel.partial[&ws.indices("app", "TASK-5").unwrap()[0]];
+    assert_eq!(ids(&ws, half.iter().copied()), ["AUTH-001"]);
     assert_eq!(
         ids(&ws, rel.shipped.keys().copied()),
         ["TASK-1", "TASK-2", "TASK-4"]

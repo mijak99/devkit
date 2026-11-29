@@ -692,13 +692,17 @@ fn commit_msg_hook() {
         .success()
     );
 
+    // Staged paths are read raw, so a non-ASCII name stays in its system.
+    let out = try_commit(&["src/c.rs", "worker/Sök.md"], "feat: c\n\nTask: TASK-1");
+    assert!(!out.status.success());
+
     fs::write(d.join(".git/hooks/commit-msg"), "#!/bin/sh\necho mine\n").unwrap();
     let out = devkit(d, &["hook", "install"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("was not written by devkit"));
 }
 
-// REL-004, REL-005, REL-006 through the binary; JSON against the schema.
+// REL-004, REL-005, REL-006, REL-008 through the binary; JSON against the schema.
 #[test]
 fn release_commands() {
     let r = repo(&[("app", ".")]);
@@ -713,7 +717,8 @@ fn release_commands() {
         d,
         &["task", "create", "Planned", "-l", "feat", "-m", "1.0.0"],
     );
-    ok(d, &["task", "edit", "1", "-l", "fix"]);
+    ok(d, &["task", "edit", "1", "-l", "fix", "-s", "Done"]);
+    ok(d, &["task", "create", "Half done", "-l", "feat"]);
     fs::create_dir_all(d.join("releases")).unwrap();
     fs::write(
         d.join("releases/platform.toml"),
@@ -736,7 +741,12 @@ fn release_commands() {
     git(&["config", "user.email", "t@example.com"]);
     git(&["config", "user.name", "T"]);
     git(&["add", "-A"]);
-    git(&["commit", "-q", "-m", "fix: first\n\nTask: TASK-1"]);
+    git(&[
+        "commit",
+        "-q",
+        "-m",
+        "fix: first\n\nTask: TASK-1\nTask: TASK-3",
+    ]);
     let notes = ok(d, &["release", "notes", "app", "1.0.0"]);
     assert!(
         notes.starts_with(
@@ -745,6 +755,10 @@ fn release_commands() {
         "{notes}"
     );
     assert!(notes.contains("\n## fix\n\n- TASK-1 app one\n"), "{notes}");
+    assert!(
+        notes.contains("\n## Partly included\n\n- TASK-3 Half done\n"),
+        "{notes}"
+    );
     let diff = ok(d, &["release", "diff", "app", "1.0.0"]);
     assert!(
         diff.contains("## Planned, not shipped\n\n- TASK-2 Planned\n"),

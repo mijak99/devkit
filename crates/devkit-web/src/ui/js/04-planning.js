@@ -119,16 +119,17 @@ function releaseBody(r) {
       [" ", el("span", { class: "tag" }, o.status)] : null)))
     : el("p", { class: "muted" }, "(none)");
   const loose = r.commits.filter((c) => !c.tickets.length);
+  const entries = (title, list) => [el("h3", {}, title), el("ul", {}, list.map((t) =>
+    el("li", {}, link(t.ticket), t.requirements.length ?
+      [" (", t.requirements.flatMap((q, i) =>
+        [i ? ", " : null, el("a", { href: itemHref(q) }, q.id)]), ")"] : null)))];
   const notes = [
-    ...r.groups.map((g) =>
-      [el("h3", {}, g.label), el("ul", {}, g.tickets.map((t) => el("li", {}, link(t.ticket),
-      t.requirements.length ?
-        [" (", t.requirements.flatMap((q, i) =>
-        [i ? ", " : null, el("a", { href: itemHref(q) }, q.id)]), ")"] : null)))]),
+    ...r.groups.map((g) => entries(g.label, g.tickets)),
+    r.partly_included.length ? entries("Partly included", r.partly_included) : null,
     loose.length ? [el("h3", {}, "Commits without a ticket"), el("ul", {}, loose.map((c) =>
       el("li", {}, el("a", { href: itemHref({ system: "", kind: "commit", id: c.hash }) }, c.hash),
         " ", c.subject)))] : null,
-    !r.groups.length && !loose.length ? el("p", { class: "muted" }, "(none)") : null,
+    !r.groups.length && !r.partly_included.length && !loose.length ? el("p", { class: "muted" }, "(none)") : null,
   ];
   const body = {
     "Planned, not shipped": tickets(r.planned_not_shipped),

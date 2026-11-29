@@ -32,7 +32,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `POST /api/tickets/<system>/<id>/archive`, `/unarchive` | move the file to or from `backlog/archive/tasks` (CLI-007) |
 | `GET /api/planning?system=&completed=&archived=&<filters>` | the milestone columns of a system (see below), each with its progress and cards |
 | `GET /api/release/<system>` | the system's released versions, newest first, and its active milestones; `error` when it has no tag pattern |
-| `GET /api/release/<system>/<version>?milestone=` | the release: range, commits, notes groups, planned, shipped and the two differences |
+| `GET /api/release/<system>/<version>?milestone=` | the release: range, commits, notes groups, partly included tickets, planned, shipped and the two differences |
 | `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
 
 `<filters>` are `status`, `label`, `milestone`, `assignee` and `priority`; a ticket passes when it matches every one given, ignoring case. `systems` is a comma-separated list, all systems when absent. In an item path, an ID holding `/` (a design document or test) is one percent-encoded segment, and `-` stands for the empty system of a commit touching several systems.

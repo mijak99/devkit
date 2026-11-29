@@ -74,10 +74,9 @@ pub fn star<'a>(ws: &Workspace, n: usize, links: &[Link<'a>]) -> Star<'a> {
         let Some(st) = it.ticket.as_ref().and_then(|t| t.status.as_deref()) else {
             return false;
         };
-        let last = last.entry(&it.system).or_insert_with(|| {
-            let sys = ws.config.systems.iter().find(|s| s.name == it.system)?;
-            ws.backlog_config(sys).ok()?.statuses.last().cloned()
-        });
+        let last = last
+            .entry(&it.system)
+            .or_insert_with(|| ws.done_status(&it.system).ok().flatten());
         last.as_deref().is_some_and(|l| l.eq_ignore_ascii_case(st))
     };
     let mut ends: Vec<&End> = Vec::new();

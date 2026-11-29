@@ -1163,7 +1163,7 @@ fn git(r: &Path, args: &[&str]) {
     );
 }
 
-// WEB-012: the release form's choices, and a release as `release notes`
+// WEB-012, REL-008: the release form's choices, and a release as `release notes`
 // and `release diff` give it.
 #[test]
 fn release_view() {
@@ -1179,6 +1179,11 @@ fn release_view() {
         d,
         "devkit.toml",
         "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\ntag = \"v{version}\"\n",
+    );
+    write(
+        d,
+        "backlog/tasks/task-2 - Two.md",
+        &planned("TASK-2", "Done", "m-1"),
     );
     git(d, &["init", "-q"]);
     git(d, &["config", "user.email", "t@example.com"]);
@@ -1218,9 +1223,10 @@ fn release_view() {
         (Some("v0.1.0"), Some(false))
     );
     assert_eq!(ids("planned"), ["TASK-2", "TASK-3", "TASK-4", "TASK-5"]);
-    assert_eq!(ids("shipped"), ["TASK-1", "TASK-2"]);
+    assert_eq!(ids("shipped"), ["TASK-2"]);
     assert_eq!(ids("planned_not_shipped"), ["TASK-3", "TASK-4", "TASK-5"]);
-    assert_eq!(ids("shipped_not_planned"), ["TASK-1"]);
+    assert!(ids("shipped_not_planned").is_empty());
+    assert_eq!(rel["partly_included"][0]["ticket"]["id"], "TASK-1");
     assert_eq!(rel["groups"][0]["label"], "other");
     assert_eq!(rel["commits"].as_array().unwrap().len(), 2);
     let loose = rel["commits"][1]["hash"].as_str().unwrap();
@@ -1243,6 +1249,12 @@ fn planning_order_in_the_page() {
     assert!(js.contains(
         "const RELEASE_SECTIONS = [\"Planned, not shipped\", \"Shipped, not planned\", \"Release notes\", \"Planned\"];"
     ));
+    // Partly included tickets follow the shipped groups, before loose commits.
+    let at_js = |s: &str| js.find(s).unwrap_or_else(|| panic!("{s}"));
+    assert!(
+        at_js("...r.groups.map(") < at_js("\"Partly included\"")
+            && at_js("\"Partly included\"") < at_js("\"Commits without a ticket\"")
+    );
     // A milestone's link reads as a view, not as an action that releases.
     assert!(js.contains("}, \"Release view\")]"));
     let (_, html) = call(port, "GET", "/", None, &[]);

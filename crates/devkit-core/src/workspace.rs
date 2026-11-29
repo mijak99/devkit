@@ -284,6 +284,14 @@ impl Workspace {
         BacklogConfig::read(&self.root.join(&sys.locations.backlog).join("config.yml"))
     }
 
+    /// The status that means done in `system`: its last configured one.
+    pub fn done_status(&self, system: &str) -> crate::Result<Option<String>> {
+        let Some(sys) = self.system(system) else {
+            return Ok(None);
+        };
+        Ok(self.backlog_config(sys)?.statuses.last().cloned())
+    }
+
     /// The highest `PREFIX-n` ticket number in `system`, completed and
     /// archived tickets included, plus one (IDS-001, IDS-002).
     pub fn next_ticket_id(&self, system: &str, prefix: &str) -> String {

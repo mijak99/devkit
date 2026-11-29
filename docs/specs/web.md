@@ -94,7 +94,7 @@ A planning view SHALL show, for each selected system, one column per active mile
 
 ### WEB-012: Release view
 Status: approved
-A user SHALL be able to view a release of a system by version, and optionally milestone: its planned tickets, its shipped tickets with their requirements grouped as in the release notes (REL-004), the commits without a ticket, and the planned tickets not shipped and shipped tickets not planned (REL-005), with the same content as `release notes` and `release diff`. The system's existing release versions SHALL be offered for choosing one.
+A user SHALL be able to view a release of a system by version, and optionally milestone: its planned tickets, its shipped tickets with their requirements grouped as in the release notes (REL-004), its partly included tickets (REL-008), the commits without a ticket, and the planned tickets not shipped and shipped tickets not planned (REL-005), with the same content as `release notes` and `release diff`. The system's existing release versions SHALL be offered for choosing one.
 
 ### WEB-013: Diagrams
 Status: approved

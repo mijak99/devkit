@@ -189,6 +189,19 @@
                 "additionalProperties": false
               }
             },
+            "partly_included": {
+              "type": "array",
+              "description": "Named tickets that are not done, apart from the shipped ones in groups.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ticket": { "$ref": "#/$defs/ref" },
+                  "requirements": { "type": "array", "items": { "$ref": "#/$defs/ref" } }
+                },
+                "required": ["ticket", "requirements"],
+                "additionalProperties": false
+              }
+            },
             "commits": {
               "type": "array",
               "items": {
@@ -203,7 +216,7 @@
               }
             }
           },
-          "required": ["groups", "commits"],
+          "required": ["groups", "partly_included", "commits"],
           "unevaluatedProperties": false
         }
       },

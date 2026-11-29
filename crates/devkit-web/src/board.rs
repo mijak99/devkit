@@ -197,14 +197,16 @@ pub(crate) fn release(
                "status": i.ticket.as_ref().and_then(|t| t.status.clone())})
     };
     let list = |v: &[usize]| v.iter().map(|n| item(*n)).collect::<Vec<_>>();
+    let entry = |t: usize, reqs: &std::collections::BTreeSet<usize>| json!({"ticket": item(t), "requirements": reqs.iter().map(|q| item(*q)).collect::<Vec<_>>()});
+    let partial: Vec<Json> = releases::by_id(&ws, r.partial.keys().copied())
+        .iter()
+        .map(|t| entry(*t, &r.partial[t]))
+        .collect();
     let groups: Vec<Json> = r
         .groups(&ws)
         .iter()
         .map(|(c, ts)| {
-            let tickets: Vec<Json> = ts
-                .iter()
-                .map(|t| json!({"ticket": item(*t), "requirements": r.shipped[t].iter().map(|q| item(*q)).collect::<Vec<_>>()}))
-                .collect();
+            let tickets: Vec<Json> = ts.iter().map(|t| entry(*t, &r.shipped[t])).collect();
             json!({"label": c, "tickets": tickets})
         })
         .collect();
@@ -216,7 +218,7 @@ pub(crate) fn release(
     let (missing, extra) = r.diff(&ws);
     Ok(json!({
         "system": r.system, "version": r.version, "tag": r.tag, "tagged": r.tagged, "previous": r.previous,
-        "groups": groups, "commits": commits,
+        "groups": groups, "partly_included": partial, "commits": commits,
         "planned": list(&releases::by_id(&ws, r.planned.iter().copied())),
         "shipped": list(&releases::by_id(&ws, r.shipped.keys().copied())),
         "planned_not_shipped": list(&missing), "shipped_not_planned": list(&extra),

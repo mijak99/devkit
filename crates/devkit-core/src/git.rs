@@ -56,6 +56,22 @@ pub fn commit_paths(
     Ok(true)
 }
 
+/// The staged files, relative to `dir`.
+pub fn staged_files(dir: &Path) -> Result<Vec<String>, String> {
+    let args = ["diff", "--cached", "--name-only", "--relative", "-z"];
+    Ok(paths(&git(dir, &args)?))
+}
+
+/// The paths in git's `-z` output, which holds them raw: otherwise git quotes
+/// and escapes non-ASCII names.
+fn paths(out: &str) -> Vec<String> {
+    out.split('\0')
+        .map(|f| f.trim_start_matches('\n'))
+        .filter(|f| !f.is_empty())
+        .map(String::from)
+        .collect()
+}
+
 /// Non-merge commits after `rev` up to `HEAD`, oldest first.
 pub fn commits_since(dir: &Path, rev: &str) -> Result<Vec<Commit>, String> {
     log(dir, &format!("{rev}..HEAD"))
@@ -110,6 +126,7 @@ pub fn log(dir: &Path, range: &str) -> Result<Vec<Commit>, String> {
             "--no-merges",
             "--relative",
             "--name-only",
+            "-z",
             "--format=%x1e%H%x1f%B%x1f",
             range,
         ],
@@ -120,14 +137,7 @@ pub fn log(dir: &Path, range: &str) -> Result<Vec<Commit>, String> {
             let mut parts = rec.splitn(3, '\x1f');
             let hash = parts.next()?.trim().to_string();
             let message = parts.next()?.trim().to_string();
-            let files = parts
-                .next()
-                .unwrap_or("")
-                .lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-                .map(String::from)
-                .collect();
+            let files = paths(parts.next().unwrap_or(""));
             (!hash.is_empty()).then_some(Commit {
                 hash,
                 message,

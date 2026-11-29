@@ -31,7 +31,7 @@ What a person sees and does in the web UI's planning view: milestones with their
 - A form above it holds **System** (with several systems), **Version** with the system's existing release versions offered newest first, and **Milestone** (**Named after the version**, or one of the system's milestones). **Show** opens the release. A system without a `tag` pattern shows the reason instead of the form.
 - Below, in this order:
   1. **Planned, not shipped** and **Shipped, not planned**, as `release diff` lists them, each list saying `(none)` when empty.
-  2. **Release notes**: shipped tickets grouped under their class label (`feat`, `fix`, …, `other`), each with the requirements it added or changed, then **Commits without a ticket**, as `release notes` lists them.
+  2. **Release notes**: shipped tickets grouped under their class label (`feat`, `fix`, …, `other`), each with the requirements it added or changed, then **Partly included** (the named tickets that are not done, left out when there are none), then **Commits without a ticket**, as `release notes` lists them.
   3. **Planned**: every planned ticket with its status.
 - Every ticket and requirement links to its item page; a commit links to its commit page.
 - The view refreshes when files change, like the other views. A new tag shows on reload.

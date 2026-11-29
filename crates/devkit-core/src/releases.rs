@@ -1,7 +1,8 @@
 //! Releases: planned content from milestones, shipped content from the
 //! commits in a system's tag range, and composite release files
-//! (REL-001..006).
+//! (REL-001..006, REL-008).
 
+use crate::config::SystemDecl;
 use crate::item::Kind;
 use crate::{Workspace, commits, git};
 use std::cmp::Ordering;
@@ -23,10 +24,14 @@ pub struct Release {
     pub tagged: bool,
     /// The highest earlier release tag of the system, where the range starts.
     pub previous: Option<String>,
-    /// The commits in the range that change the system's files (REL-003).
+    /// The commits in the range that change the system's files outside the
+    /// Backlog.md folders (REL-003).
     pub commits: Vec<Shipped>,
-    /// Shipped tickets with the requirements their commits name or change.
+    /// Done tickets those commits name, with the requirements the commits
+    /// name or change.
     pub shipped: BTreeMap<usize, BTreeSet<usize>>,
+    /// As `shipped`, for the named tickets that are not done (REL-008).
+    pub partial: BTreeMap<usize, BTreeSet<usize>>,
     /// Tickets of the system assigned to the release's milestone (REL-002).
     pub planned: BTreeSet<usize>,
 }
@@ -104,14 +109,11 @@ pub fn release(
         previous,
         commits: Vec::new(),
         shipped: BTreeMap::new(),
+        partial: BTreeMap::new(),
         planned: BTreeSet::new(),
     };
     for c in git::log(&ws.root, &range)? {
-        if !c
-            .files
-            .iter()
-            .any(|f| ws.system_of(Path::new(f)).is_some_and(|s| s.name == system))
-        {
+        if !c.files.iter().any(|f| counts(ws, system, Path::new(f))) {
             continue;
         }
         let refs = commits::references(ws, &c.message, &c.files);
@@ -147,6 +149,26 @@ pub fn release(
             subject: c.message.lines().next().unwrap_or("").to_string(),
             tickets,
         });
+    }
+
+    let mut done: BTreeMap<&str, Option<String>> = BTreeMap::new();
+    for t in out.shipped.keys().copied().collect::<Vec<_>>() {
+        let item = &ws.items[t];
+        let last = match done.get(item.system.as_str()) {
+            Some(last) => last.clone(),
+            None => {
+                let last = ws.done_status(&item.system).map_err(|e| e.to_string())?;
+                done.insert(&item.system, last.clone());
+                last
+            }
+        };
+        let status = item.ticket.as_ref().and_then(|t| t.status.as_deref());
+        let is_done = status
+            .zip(last)
+            .is_some_and(|(s, l)| s.eq_ignore_ascii_case(&l));
+        if !is_done && let Some(reqs) = out.shipped.remove(&t) {
+            out.partial.insert(t, reqs);
+        }
     }
 
     let names: Vec<&str> = milestone.map_or(vec![version, tag.as_str()], |m| vec![m]);
@@ -197,6 +219,13 @@ impl Release {
             by_id(ws, extra.filter(|t| !self.planned.contains(t))),
         )
     }
+}
+
+/// Whether changing `path` puts a commit in `system`'s release: the system
+/// owns it and it is in no Backlog.md folder.
+fn counts(ws: &Workspace, system: &str, path: &Path) -> bool {
+    let backlog = |s: &SystemDecl| path.starts_with(&s.locations.backlog);
+    !ws.config.systems.iter().any(backlog) && ws.system_of(path).is_some_and(|s| s.name == system)
 }
 
 /// Tickets in ID number order, `TASK-2` before `TASK-10`.
