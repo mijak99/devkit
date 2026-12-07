@@ -4,7 +4,7 @@ title: 'Separate releases from milestones: releases are annotated git tags, list
 status: In Progress
 assignee: []
 created_date: '2026-11-16T08:02:00Z'
-updated_date: '2026-12-07T20:20:00Z'
+updated_date: '2026-12-07T20:21:00Z'
 labels:
   - feat
 dependencies:
@@ -42,4 +42,7 @@ Record "releases are tags, independent of milestones" as an ADR. The workflow st
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat; spec required. Risk: ambiguity low (behaviour agreed with the user), impact radius high (CLI and JSON contract: release diff removed), reversibility easy; UI adjust (web release view loses the milestone and planned sections; the full Releases page is TASK-68).
 Stop-gate B: a new ADR (0025) is proposed, so implementation waits for approval.
+
+Spec: REL-001, REL-003, REL-004, REL-009..REL-014 (REL-002 and REL-005 removed), WEB-012 rewritten. ADR 0025 proposed. Design: releases.md, planning-ux.md, web.md, cli.md. All uncommitted, awaiting Gate B.
+Plan: (1) core: releases::release(ws, system, Option<version>), Release::notes, message, suggest, create; done in releases.rs with tests naming REL ids. (2) CLI: release list/notes/create, remove diff and --milestone; schema v1: drop release-diff and tagged, add release-list, release-created, message and suggested_version. (3) web: API without milestone, '-' for unreleased, page shows Unreleased and the saved message, Planning loses Release view links; the Releases page with creation is TASK-68. (4) plugin SKILL.md and instructions text. No migration.
 <!-- SECTION:NOTES:END -->
