@@ -1,10 +1,10 @@
 ---
 id: TASK-48
 title: 'Separate releases from milestones: releases are annotated git tags, listed and created from the CLI'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-16T08:02:00Z'
-updated_date: '2026-11-29T18:35:00Z'
+updated_date: '2026-12-07T20:20:00Z'
 labels:
   - feat
 dependencies:
@@ -36,3 +36,10 @@ Record "releases are tags, independent of milestones" as an ADR. The workflow st
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: feat; spec required. Risk: ambiguity low (behaviour agreed with the user), impact radius high (CLI and JSON contract: release diff removed), reversibility easy; UI adjust (web release view loses the milestone and planned sections; the full Releases page is TASK-68).
+Stop-gate B: a new ADR (0025) is proposed, so implementation waits for approval.
+<!-- SECTION:NOTES:END -->
