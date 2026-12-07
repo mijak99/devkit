@@ -1,6 +1,6 @@
-//! Releases: planned content from milestones, shipped content from the
-//! commits in a system's tag range, and composite release files
-//! (REL-001..006, REL-008).
+//! Releases: git tags, with what shipped in the commits of a system's tag
+//! range, the unreleased changes, creating a release, and composite release
+//! files (REL-001, REL-003, REL-004, REL-006, REL-008..REL-014).
 
 use crate::config::SystemDecl;
 use crate::item::Kind;
@@ -17,11 +17,10 @@ pub const CLASSES: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub system: String,
-    pub version: String,
+    /// `None` for the unreleased changes (REL-009).
+    pub version: Option<String>,
     /// The tag `version` takes under the system's pattern (REL-001).
-    pub tag: String,
-    /// Whether that tag exists; if not, the release runs to `HEAD`.
-    pub tagged: bool,
+    pub tag: Option<String>,
     /// The highest earlier release tag of the system, where the range starts.
     pub previous: Option<String>,
     /// The commits in the range that change the system's files outside the
@@ -32,8 +31,6 @@ pub struct Release {
     pub shipped: BTreeMap<usize, BTreeSet<usize>>,
     /// As `shipped`, for the named tickets that are not done (REL-008).
     pub partial: BTreeMap<usize, BTreeSet<usize>>,
-    /// Tickets of the system assigned to the release's milestone (REL-002).
-    pub planned: BTreeSet<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +38,10 @@ pub struct Shipped {
     pub hash: String,
     pub subject: String,
     pub tickets: Vec<usize>,
+    /// Marked breaking: `!` after the type, or a `BREAKING CHANGE` trailer.
+    pub breaking: bool,
+    /// A `feat` commit.
+    pub feature: bool,
 }
 
 /// The system's `tag` pattern, which must hold `{version}` (REL-001).
@@ -72,45 +73,41 @@ fn tagged_versions(ws: &Workspace, pattern: &str) -> Result<Vec<String>, String>
     Ok(v)
 }
 
-/// The system's released versions: its tags under its pattern, newest first.
+/// The system's released versions: its tags under its pattern, newest first
+/// (REL-010).
 pub fn versions(ws: &Workspace, system: &str) -> Result<Vec<String>, String> {
     tagged_versions(ws, pattern(ws, system)?)
 }
 
-/// The release `version` of `system`. Planned tickets are those whose
-/// milestone is, by ID or title, the version or the tag, or `milestone`
-/// when given.
-pub fn release(
-    ws: &Workspace,
-    system: &str,
-    version: &str,
-    milestone: Option<&str>,
-) -> Result<Release, String> {
+/// The release `version` of `system`, or its unreleased changes (REL-009)
+/// when `version` is `None`.
+pub fn release(ws: &Workspace, system: &str, version: Option<&str>) -> Result<Release, String> {
     let pattern = pattern(ws, system)?;
-    let tag = pattern.replace("{version}", version);
     let mut versions = tagged_versions(ws, pattern)?;
-    let tagged = versions.iter().any(|v| v == version);
-    versions.retain(|v| compare(v, version) == Ordering::Less);
-    let previous = versions.first().map(|v| pattern.replace("{version}", v));
-    let end = if tagged {
-        tag.clone()
-    } else {
-        "HEAD".to_string()
+    let (tag, end) = match version {
+        Some(v) => {
+            if !versions.iter().any(|x| x == v) {
+                return Err(format!("system `{system}` has no release `{v}`"));
+            }
+            versions.retain(|x| compare(x, v) == Ordering::Less);
+            let tag = pattern.replace("{version}", v);
+            (Some(tag.clone()), tag)
+        }
+        None => (None, "HEAD".to_string()),
     };
+    let previous = versions.first().map(|v| pattern.replace("{version}", v));
     let range = previous
         .as_ref()
         .map_or(end.clone(), |p| format!("{p}..{end}"));
 
     let mut out = Release {
         system: system.to_string(),
-        version: version.to_string(),
-        tag: tag.clone(),
-        tagged,
+        version: version.map(String::from),
+        tag,
         previous,
         commits: Vec::new(),
         shipped: BTreeMap::new(),
         partial: BTreeMap::new(),
-        planned: BTreeSet::new(),
     };
     for c in git::log(&ws.root, &range)? {
         if !c.files.iter().any(|f| counts(ws, system, Path::new(f))) {
@@ -144,10 +141,21 @@ pub fn release(
                 .or_default()
                 .extend(reqs.iter().copied());
         }
+        let subject = c.message.lines().next().unwrap_or("");
+        let kind = subject.split_once(':').map_or("", |(k, _)| k);
         out.commits.push(Shipped {
             hash: c.hash[..c.hash.len().min(7)].to_string(),
-            subject: c.message.lines().next().unwrap_or("").to_string(),
+            subject: subject.to_string(),
             tickets,
+            breaking: kind.ends_with('!')
+                || c.message
+                    .lines()
+                    .skip(1)
+                    .any(|l| l.starts_with("BREAKING CHANGE") || l.starts_with("BREAKING-CHANGE")),
+            feature: {
+                let k = kind.trim_end_matches('!');
+                k == "feat" || k.starts_with("feat(")
+            },
         });
     }
 
@@ -170,27 +178,133 @@ pub fn release(
             out.partial.insert(t, reqs);
         }
     }
-
-    let names: Vec<&str> = milestone.map_or(vec![version, tag.as_str()], |m| vec![m]);
-    let named = |m: &str| names.iter().any(|n| n.eq_ignore_ascii_case(m.trim()));
-    let milestones: Vec<&crate::Item> = ws
-        .items_of(system)
-        .filter(|i| i.kind == Kind::Milestone)
-        .collect();
-    for (n, item) in ws.items.iter().enumerate() {
-        let Some(m) = item.ticket.as_ref().and_then(|t| t.milestone.as_deref()) else {
-            continue;
-        };
-        // A ticket names its milestone item by ID or by title.
-        let by_item = milestones.iter().any(|ms| {
-            (ms.id.eq_ignore_ascii_case(m.trim()) || ms.title.eq_ignore_ascii_case(m.trim()))
-                && (named(&ms.id) || named(&ms.title))
-        });
-        if item.system == system && item.kind == Kind::Ticket && (named(m) || by_item) {
-            out.planned.insert(n);
-        }
-    }
     Ok(out)
+}
+
+/// REL-014: the message of the annotated tag of release `version`, if it
+/// has one. A lightweight tag has none.
+pub fn message(ws: &Workspace, system: &str, version: &str) -> Result<Option<String>, String> {
+    let tag = pattern(ws, system)?.replace("{version}", version);
+    let out = git::git(
+        &ws.root,
+        &[
+            "for-each-ref",
+            "--format=%(objecttype)%0a%(contents)",
+            &format!("refs/tags/{tag}"),
+        ],
+    )?;
+    Ok(out
+        .split_once('\n')
+        .filter(|(kind, text)| *kind == "tag" && !text.trim().is_empty())
+        .map(|(_, text)| text.trim_end().to_string()))
+}
+
+/// REL-013: the version to suggest for the unreleased changes `r`.
+pub fn suggest(ws: &Workspace, r: &Release) -> Option<String> {
+    if r.version.is_some() || r.commits.is_empty() {
+        return None;
+    }
+    let Some(previous) = &r.previous else {
+        return Some("0.1.0".into());
+    };
+    let latest = version_of(pattern(ws, &r.system).ok()?, previous)?;
+    let [major, minor, patch] = latest
+        .split('.')
+        .map(|p| p.parse::<u64>().ok())
+        .collect::<Option<Vec<_>>>()?[..]
+    else {
+        return None;
+    };
+    let any = |f: fn(&Shipped) -> bool| r.commits.iter().any(f);
+    let next = if any(|c| c.breaking) {
+        if major == 0 {
+            (0, minor + 1, 0)
+        } else {
+            (major + 1, 0, 0)
+        }
+    } else if any(|c| c.feature) {
+        (major, minor + 1, 0)
+    } else {
+        (major, minor, patch + 1)
+    };
+    Some(format!("{}.{}.{}", next.0, next.1, next.2))
+}
+
+/// What `create` made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Created {
+    pub tag: String,
+    pub commit: String,
+    pub warnings: Vec<String>,
+}
+
+/// REL-011, REL-012: tags `HEAD` as release `version` of `system`, with
+/// `notes` or else the unreleased changes' generated notes as the message.
+/// Nothing else is written, committed or pushed. A version is three
+/// numbers (REL-012); hand-made pre-release tags are ordered but not made here.
+pub fn create(
+    ws: &Workspace,
+    system: &str,
+    version: &str,
+    notes: Option<&str>,
+) -> Result<Created, String> {
+    let pattern = pattern(ws, system)?;
+    let numbers = version.split('.').collect::<Vec<_>>();
+    if numbers.len() != 3
+        || numbers.iter().any(|n| {
+            n.is_empty()
+                || !n.bytes().all(|b| b.is_ascii_digit())
+                || (n.len() > 1 && n.starts_with('0'))
+        })
+    {
+        return Err(format!(
+            "`{version}` is not a version: use three dot-separated numbers without leading zeros, such as 1.4.0"
+        ));
+    }
+    let tag = pattern.replace("{version}", version);
+    if !git::git(&ws.root, &["tag", "--list", &tag])?
+        .trim()
+        .is_empty()
+    {
+        return Err(format!("the tag `{tag}` exists"));
+    }
+    if let Some(latest) = tagged_versions(ws, pattern)?.first()
+        && compare(version, latest) != Ordering::Greater
+    {
+        return Err(format!(
+            "`{version}` is not higher than the latest release `{latest}`"
+        ));
+    }
+    let r = release(ws, system, None)?;
+    if r.commits.is_empty() {
+        return Err(format!("system `{system}` has no unreleased changes"));
+    }
+    let text = notes.map_or_else(|| r.notes(ws), |n| n.trim().to_string());
+    if text.trim().is_empty() {
+        return Err("the release notes are empty".into());
+    }
+    let mut warnings = Vec::new();
+    // devkit's own index is not part of the work (it is ignored once `init` ran)
+    let status = git::git(&ws.root, &["status", "--porcelain"])?;
+    if status
+        .lines()
+        .any(|l| !l.get(3..).unwrap_or("").starts_with(".devkit/"))
+    {
+        warnings.push("files have uncommitted changes, which the release does not include".into());
+    }
+    git::git_with_input(
+        &ws.root,
+        &["tag", "-a", &tag, "--cleanup=whitespace", "-F", "-"],
+        &text,
+    )?;
+    let commit = git::git(&ws.root, &["rev-parse", "--short", "HEAD"])?
+        .trim()
+        .to_string();
+    Ok(Created {
+        tag,
+        commit,
+        warnings,
+    })
 }
 
 impl Release {
@@ -209,15 +323,44 @@ impl Release {
             .collect()
     }
 
-    /// REL-005: planned tickets not shipped, and shipped tickets not
-    /// planned, each in ID order.
-    pub fn diff(&self, ws: &Workspace) -> (Vec<usize>, Vec<usize>) {
-        let missing = self.planned.iter().copied();
-        let extra = self.shipped.keys().copied();
-        (
-            by_id(ws, missing.filter(|t| !self.shipped.contains_key(t))),
-            by_id(ws, extra.filter(|t| !self.planned.contains(t))),
-        )
+    /// REL-008: the partly included tickets, in ID order.
+    pub fn partly(&self, ws: &Workspace) -> Vec<usize> {
+        by_id(ws, self.partial.keys().copied())
+    }
+
+    /// The generated notes as Markdown (REL-004, REL-008): the shipped
+    /// groups, the partly included tickets, then the commits naming no
+    /// ticket; empty when there is nothing.
+    pub fn notes(&self, ws: &Workspace) -> String {
+        let line = |t: usize, reqs: &BTreeSet<usize>| {
+            let reqs: Vec<&str> = reqs.iter().map(|q| ws.items[*q].id.as_str()).collect();
+            let reqs = if reqs.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", reqs.join(", "))
+            };
+            format!("- {} {}{reqs}\n", ws.items[t].id, ws.items[t].title)
+        };
+        let mut sections: Vec<String> = Vec::new();
+        for (c, ts) in self.groups(ws) {
+            let lines: String = ts.iter().map(|t| line(*t, &self.shipped[t])).collect();
+            sections.push(format!("## {c}\n\n{lines}"));
+        }
+        let partly = self.partly(ws);
+        if !partly.is_empty() {
+            let lines: String = partly.iter().map(|t| line(*t, &self.partial[t])).collect();
+            sections.push(format!("## Partly included\n\n{lines}"));
+        }
+        let loose: String = self
+            .commits
+            .iter()
+            .filter(|c| c.tickets.is_empty())
+            .map(|c| format!("- {} {}\n", c.hash, c.subject))
+            .collect();
+        if !loose.is_empty() {
+            sections.push(format!("## Commits without a ticket\n\n{loose}"));
+        }
+        sections.join("\n")
     }
 }
 
@@ -264,19 +407,46 @@ fn version_of<'a>(pattern: &str, tag: &'a str) -> Option<&'a str> {
     (!v.is_empty()).then_some(v)
 }
 
-/// Orders versions part by part (split on `.` and `-`), numbers numerically.
+/// Orders versions by semver precedence: the numbers before a `-` part by
+/// part (a part that is not a number ranks below any number, so a stray tag
+/// never counts as the latest release), then a version with a pre-release
+/// suffix below the same version without one, suffixes dot-separated part by
+/// part with numbers below words.
 fn compare(a: &str, b: &str) -> Ordering {
-    let parts = |s: &str| s.split(['.', '-']).map(String::from).collect::<Vec<_>>();
-    for (x, y) in parts(a).iter().zip(parts(b).iter()) {
-        let o = match (x.parse::<u64>(), y.parse::<u64>()) {
+    fn split(s: &str) -> (&str, Option<&str>) {
+        s.split_once('-').map_or((s, None), |(c, p)| (c, Some(p)))
+    }
+    fn parts(a: &str, b: &str, rank: fn(&str, &str) -> Ordering) -> Ordering {
+        let (x, y): (Vec<&str>, Vec<&str>) = (a.split('.').collect(), b.split('.').collect());
+        x.iter()
+            .zip(&y)
+            .map(|(p, q)| rank(p, q))
+            .find(|o| o.is_ne())
+            .unwrap_or_else(|| x.len().cmp(&y.len()))
+    }
+    fn core(x: &str, y: &str) -> Ordering {
+        match (x.parse::<u64>(), y.parse::<u64>()) {
             (Ok(m), Ok(n)) => m.cmp(&n),
+            (Ok(_), Err(_)) => Ordering::Greater,
+            (Err(_), Ok(_)) => Ordering::Less,
             _ => x.cmp(y),
-        };
-        if o != Ordering::Equal {
-            return o;
         }
     }
-    parts(a).len().cmp(&parts(b).len())
+    fn word(x: &str, y: &str) -> Ordering {
+        match (x.parse::<u64>(), y.parse::<u64>()) {
+            (Ok(m), Ok(n)) => m.cmp(&n),
+            (Ok(_), Err(_)) => Ordering::Less,
+            (Err(_), Ok(_)) => Ordering::Greater,
+            _ => x.cmp(y),
+        }
+    }
+    let ((ca, pa), (cb, pb)) = (split(a), split(b));
+    parts(ca, cb, core).then_with(|| match (pa, pb) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(x), Some(y)) => parts(x, y, word),
+    })
 }
 
 /// A composite release: the `system = version` pairs of
@@ -329,5 +499,9 @@ mod tests {
         assert_eq!(compare("1.10.0", "1.9.3"), Ordering::Greater);
         assert_eq!(compare("1.0", "1.0.1"), Ordering::Less);
         assert_eq!(compare("2.0.0-rc.2", "2.0.0-rc.10"), Ordering::Less);
+        assert_eq!(compare("2.0.0", "2.0.0-rc.1"), Ordering::Greater);
+        assert_eq!(compare("1.0.0-rc.1", "1.0.0-alpha"), Ordering::Greater);
+        assert_eq!(compare("1.0.0-1", "1.0.0-rc"), Ordering::Less);
+        assert_eq!(compare("foo.bar", "0.1.0"), Ordering::Less);
     }
 }

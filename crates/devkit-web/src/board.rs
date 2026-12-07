@@ -164,41 +164,33 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     Ok(json!({"system": sys.name, "done_status": done, "columns": out}))
 }
 
-/// WEB-012: without a version, what the release form offers: the system's
-/// released versions, newest first, and its active milestones; with one,
-/// the release as `release notes` and `release diff` give it.
+/// WEB-012: without a version, the system's releases, newest first; with
+/// one (`-` for the unreleased changes), the release as `release notes`
+/// gives it.
 pub(crate) fn release(
     ctx: &Ctx,
     system_name: &str,
     version: Option<&str>,
-    query: &str,
 ) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
     let sys = system(&ws, system_name)?;
     let Some(version) = version else {
-        let milestones: Vec<Json> = active_milestones(&ws, &sys.name)
-            .iter()
-            .map(|i| json!({"id": i.id, "title": i.title}))
-            .collect();
         let (versions, error) = match releases::versions(&ws, &sys.name) {
             Ok(v) => (v, None),
             Err(e) => (Vec::new(), Some(e)),
         };
-        return Ok(json!({
-            "system": sys.name, "versions": versions, "milestones": milestones, "error": error,
-        }));
+        return Ok(json!({"system": sys.name, "versions": versions, "error": error}));
     };
-    let milestone = param(query, "milestone").filter(|m| !m.trim().is_empty());
-    let r =
-        releases::release(&ws, &sys.name, version, milestone.as_deref()).map_err(|e| (422, e))?;
+    let version = Some(version).filter(|v| *v != "-");
+    let r = releases::release(&ws, &sys.name, version).map_err(|e| (422, e))?;
     let item = |n: usize| {
         let i = &ws.items[n];
         json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
                "status": i.ticket.as_ref().and_then(|t| t.status.clone())})
     };
-    let list = |v: &[usize]| v.iter().map(|n| item(*n)).collect::<Vec<_>>();
     let entry = |t: usize, reqs: &std::collections::BTreeSet<usize>| json!({"ticket": item(t), "requirements": reqs.iter().map(|q| item(*q)).collect::<Vec<_>>()});
-    let partial: Vec<Json> = releases::by_id(&ws, r.partial.keys().copied())
+    let partial: Vec<Json> = r
+        .partly(&ws)
         .iter()
         .map(|t| entry(*t, &r.partial[t]))
         .collect();
@@ -215,12 +207,13 @@ pub(crate) fn release(
         .iter()
         .map(|c| json!({"hash": c.hash, "subject": c.subject, "tickets": c.tickets.iter().map(|t| ws.items[*t].id.clone()).collect::<Vec<_>>()}))
         .collect();
-    let (missing, extra) = r.diff(&ws);
+    let message = match version {
+        Some(v) => releases::message(&ws, &sys.name, v).map_err(|e| (422, e))?,
+        None => None,
+    };
     Ok(json!({
-        "system": r.system, "version": r.version, "tag": r.tag, "tagged": r.tagged, "previous": r.previous,
+        "system": r.system, "version": r.version, "tag": r.tag, "previous": r.previous,
+        "suggested_version": releases::suggest(&ws, &r), "message": message,
         "groups": groups, "partly_included": partial, "commits": commits,
-        "planned": list(&releases::by_id(&ws, r.planned.iter().copied())),
-        "shipped": list(&releases::by_id(&ws, r.shipped.keys().copied())),
-        "planned_not_shipped": list(&missing), "shipped_not_planned": list(&extra),
     }))
 }

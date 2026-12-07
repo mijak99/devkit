@@ -702,7 +702,7 @@ fn commit_msg_hook() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("was not written by devkit"));
 }
 
-// REL-004, REL-005, REL-006, REL-008 through the binary; JSON against the schema.
+// REL-004, REL-006, REL-008..REL-014 through the binary; JSON against the schema.
 #[test]
 fn release_commands() {
     let r = repo(&[("app", ".")]);
@@ -713,10 +713,6 @@ fn release_commands() {
         toml.replace("path = \".\"\n", "path = \".\"\ntag = \"v{version}\"\n"),
     )
     .unwrap();
-    ok(
-        d,
-        &["task", "create", "Planned", "-l", "feat", "-m", "1.0.0"],
-    );
     ok(d, &["task", "edit", "1", "-l", "fix", "-s", "Done"]);
     ok(d, &["task", "create", "Half done", "-l", "feat"]);
     fs::create_dir_all(d.join("releases")).unwrap();
@@ -745,43 +741,134 @@ fn release_commands() {
         "commit",
         "-q",
         "-m",
-        "fix: first\n\nTask: TASK-1\nTask: TASK-3",
+        "fix: first\n\nTask: TASK-1\nTask: TASK-2",
     ]);
-    let notes = ok(d, &["release", "notes", "app", "1.0.0"]);
+    assert_eq!(ok(d, &["release", "list", "app"]), "(no releases)\n");
+    let notes = ok(d, &["release", "notes", "app"]);
     assert!(
         notes.starts_with(
-            "# app 1.0.0\n\nFrom the first commit to HEAD (no tag v1.0.0 yet), 1 commits.\n"
+            "# app unreleased\n\nFrom the first commit to HEAD, 1 commits.\nSuggested version: 0.1.0\n"
         ),
         "{notes}"
     );
     assert!(notes.contains("\n## fix\n\n- TASK-1 app one\n"), "{notes}");
     assert!(
-        notes.contains("\n## Partly included\n\n- TASK-3 Half done\n"),
+        notes.contains("\n## Partly included\n\n- TASK-2 Half done\n"),
         "{notes}"
     );
-    let diff = ok(d, &["release", "diff", "app", "1.0.0"]);
+    let v = validator();
+    let valid = |args: &[&str]| {
+        let out: serde_json::Value = serde_json::from_str(&ok(d, args)).unwrap();
+        let errors: Vec<_> = v.iter_errors(&out).map(|e| e.to_string()).collect();
+        assert!(errors.is_empty(), "{args:?}: {errors:?}");
+        out
+    };
+    let j = valid(&["release", "notes", "app", "--json"]);
+    assert_eq!(j["release"]["suggested_version"], "0.1.0");
+    assert!(j["release"]["version"].is_null() && j["release"]["message"].is_null());
+
+    // REL-011, REL-012: a refused release names why and creates nothing.
+    let out = devkit(d, &["release", "create", "app", "0.1"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not a version"));
+    let made = ok(d, &["release", "create", "app", "0.1.0"]);
+    assert!(made.starts_with("Created tag v0.1.0 on "), "{made}");
     assert!(
-        diff.contains("## Planned, not shipped\n\n- TASK-2 Planned\n"),
-        "{diff}"
+        made.contains("Push it with: git push <remote> v0.1.0"),
+        "{made}"
     );
+    assert_eq!(ok(d, &["release", "list", "app"]), "0.1.0  v0.1.0\n");
+    let saved = ok(d, &["release", "notes", "app", "0.1.0"]);
     assert!(
-        diff.contains("## Shipped, not planned\n\n- TASK-1 app one\n"),
-        "{diff}"
+        saved.starts_with("# app 0.1.0\n\nFrom the first commit to v0.1.0, 1 commits.\n\n## fix\n"),
+        "{saved}"
     );
+
+    // REL-014: a saved message wins over the generated notes, which stay available.
+    fs::write(d.join("a.rs"), "a").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "feat: next"]);
+    let made = ok(
+        d,
+        &[
+            "release",
+            "create",
+            "app",
+            "0.2.0",
+            "--notes",
+            "Hand written",
+        ],
+    );
+    assert!(made.starts_with("Created tag v0.2.0"), "{made}");
+    let saved = ok(d, &["release", "notes", "app", "0.2.0"]);
+    assert!(saved.ends_with("\nHand written\n"), "{saved}");
+    let generated = ok(d, &["release", "notes", "app", "0.2.0", "--generated"]);
+    assert!(generated.contains(" feat: next\n"), "{generated}");
+    let j = valid(&["release", "notes", "app", "0.2.0", "--json"]);
+    assert_eq!(j["release"]["message"], "Hand written");
+    assert!(
+        j["release"]["generated"]
+            .as_str()
+            .unwrap()
+            .contains("feat: next")
+    );
+
+    // notes from a file and from standard input; not both
+    fs::write(d.join("c.rs"), "c").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "fix: file"]);
+    let outside = tempfile::tempdir().unwrap();
+    let file = outside.path().join("notes.md");
+    fs::write(&file, "From a file\n").unwrap();
+    let file = file.to_str().unwrap();
+    ok(
+        d,
+        &["release", "create", "app", "0.2.2", "--notes-file", file],
+    );
+    assert!(ok(d, &["release", "notes", "app", "0.2.2"]).ends_with("\nFrom a file\n"));
+    fs::write(d.join("e.rs"), "e").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "fix: stdin"]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_devkit"))
+        .args(["release", "create", "app", "0.2.3", "--notes-file", "-"])
+        .current_dir(d)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), b"From stdin\n").unwrap();
+    assert!(child.wait().unwrap().success());
+    assert!(ok(d, &["release", "notes", "app", "0.2.3"]).ends_with("\nFrom stdin\n"));
+    let out = devkit(
+        d,
+        &[
+            "release",
+            "create",
+            "app",
+            "0.2.4",
+            "--notes",
+            "a",
+            "--notes-file",
+            file,
+        ],
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "the two ways to give notes conflict"
+    );
+
     assert_eq!(
         ok(d, &["release", "show", "app", "platform"]),
         "# platform (releases/platform.toml)\n\napp 1.0.0  tag v1.0.0\nother 2.0\n"
     );
-    let v = validator();
-    for args in [
-        &["release", "notes", "app", "1.0.0", "--json"][..],
-        &["release", "diff", "app", "1.0.0", "--json"],
-        &["release", "show", "app", "platform", "--json"],
-    ] {
-        let out: serde_json::Value = serde_json::from_str(&ok(d, args)).unwrap();
-        let errors: Vec<_> = v.iter_errors(&out).map(|e| e.to_string()).collect();
-        assert!(errors.is_empty(), "{args:?}: {errors:?}");
-    }
+    valid(&["release", "list", "app", "--json"]);
+    valid(&["release", "show", "app", "platform", "--json"]);
+    fs::write(d.join("b.rs"), "b").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "fix: more"]);
+    let j = valid(&["release", "create", "app", "0.3.0", "--json"]);
+    assert_eq!(j["release"]["tag"], "v0.3.0");
 }
 
 /// A JSON request to a devkit web server; returns the status and body.

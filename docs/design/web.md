@@ -31,8 +31,8 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
 | `POST /api/tickets/<system>/<id>/archive`, `/unarchive` | move the file to or from `backlog/archive/tasks` (CLI-007) |
 | `GET /api/planning?system=&completed=&archived=&<filters>` | the milestone columns of a system (see below), each with its progress and cards |
-| `GET /api/release/<system>` | the system's released versions, newest first, and its active milestones; `error` when it has no tag pattern |
-| `GET /api/release/<system>/<version>?milestone=` | the release: range, commits, notes groups, partly included tickets, planned, shipped and the two differences |
+| `GET /api/release/<system>` | the system's released versions, newest first; `error` when it has no tag pattern |
+| `GET /api/release/<system>/<version>` | the release: range, commits, notes groups, partly included tickets and the saved message; `-` as the version gives the unreleased changes, with the suggested version |
 | `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
 
 `<filters>` are `status`, `label`, `milestone`, `assignee` and `priority`; a ticket passes when it matches every one given, ignoring case. `systems` is a comma-separated list, all systems when absent. In an item path, an ID holding `/` (a design document or test) is one percent-encoded segment, and `-` stands for the empty system of a commit touching several systems.
@@ -69,7 +69,7 @@ Moving a card between columns is an ordinary ticket edit: the page reads the tic
 
 ## Releases
 
-`/api/release` runs `releases::release` and lists what `Release::groups` and `Release::diff` give, the same functions `release notes` and `release diff` print ([releases.md](releases.md)), with each ticket's status. A commit's item page is found by its hash alone, since a release lists commits without their system.
+`/api/release` runs `releases::release` and lists what `Release::groups` gives, the same function `release notes` prints ([releases.md](releases.md)), with each ticket's status, the suggested version and the tag's saved message. A commit's item page is found by its hash alone, since a release lists commits without their system.
 
 ## Search
 

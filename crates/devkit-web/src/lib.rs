@@ -176,11 +176,9 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         }
         (tiny_http::Method::Get, ["api", "board"]) => json_ok(200, board(ctx, query)?),
         (tiny_http::Method::Get, ["api", "planning"]) => json_ok(200, planning(ctx, query)?),
-        (tiny_http::Method::Get, ["api", "release", s]) => {
-            json_ok(200, release(ctx, s, None, query)?)
-        }
+        (tiny_http::Method::Get, ["api", "release", s]) => json_ok(200, release(ctx, s, None)?),
         (tiny_http::Method::Get, ["api", "release", s, v]) => {
-            json_ok(200, release(ctx, s, Some(v), query)?)
+            json_ok(200, release(ctx, s, Some(v))?)
         }
         (tiny_http::Method::Get, ["api", "changes"]) => json_ok(200, changes(ctx, query)),
         (tiny_http::Method::Get, ["api", "search"]) => json_ok(200, search(ctx, query)?),

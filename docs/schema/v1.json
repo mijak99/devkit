@@ -159,13 +159,16 @@
     },
     {
       "type": "object",
-      "description": "`release notes <system> <version>`: shipped tickets by class label, and every commit in the range.",
+      "description": "`release notes <system> [version]`: shipped tickets by class label, the partly included ones, and every commit in the range; without a version, the unreleased changes.",
       "properties": {
         "schema": { "const": 1 },
         "kind": { "const": "release-notes" },
         "release": {
           "allOf": [{ "$ref": "#/$defs/release" }],
           "properties": {
+            "suggested_version": { "$ref": "#/$defs/text", "description": "For the unreleased changes: the version to suggest; null for a release, or when nothing changed." },
+            "message": { "$ref": "#/$defs/text", "description": "The message of the release's annotated tag; null without one." },
+            "generated": { "type": "string", "description": "The generated notes as Markdown." },
             "groups": {
               "type": "array",
               "items": {
@@ -216,7 +219,7 @@
               }
             }
           },
-          "required": ["groups", "partly_included", "commits"],
+          "required": ["suggested_version", "message", "generated", "groups", "partly_included", "commits"],
           "unevaluatedProperties": false
         }
       },
@@ -225,20 +228,44 @@
     },
     {
       "type": "object",
-      "description": "`release diff <system> <version>`: planned against shipped tickets.",
+      "description": "`release list <system>`: the system's releases, newest first.",
       "properties": {
         "schema": { "const": 1 },
-        "kind": { "const": "release-diff" },
+        "kind": { "const": "release-list" },
+        "system": { "type": "string" },
+        "releases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "version": { "type": "string" },
+              "tag": { "type": "string" }
+            },
+            "required": ["version", "tag"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "system", "releases"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`release create <system> <version>`: the tag made on HEAD, and what was warned about.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "release-created" },
         "release": {
-          "allOf": [{ "$ref": "#/$defs/release" }],
+          "type": "object",
           "properties": {
-            "planned": { "$ref": "#/$defs/refs" },
-            "shipped": { "$ref": "#/$defs/refs" },
-            "planned_not_shipped": { "$ref": "#/$defs/refs" },
-            "shipped_not_planned": { "$ref": "#/$defs/refs" }
+            "system": { "type": "string" },
+            "version": { "type": "string" },
+            "tag": { "type": "string" },
+            "commit": { "type": "string" },
+            "warnings": { "$ref": "#/$defs/strings" }
           },
-          "required": ["planned", "shipped", "planned_not_shipped", "shipped_not_planned"],
-          "unevaluatedProperties": false
+          "required": ["system", "version", "tag", "commit", "warnings"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "kind", "release"],
@@ -299,15 +326,14 @@
     "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
     "release": {
       "type": "object",
-      "description": "A release of one system: its tag, whether that tag exists (else the range runs to HEAD), and the earlier tag the range starts after.",
+      "description": "A release of one system: its version and tag (null for the unreleased changes, whose range runs to HEAD), and the earlier tag the range starts after.",
       "properties": {
         "system": { "type": "string" },
-        "version": { "type": "string" },
-        "tag": { "type": "string" },
-        "tagged": { "type": "boolean" },
+        "version": { "$ref": "#/$defs/text" },
+        "tag": { "$ref": "#/$defs/text" },
         "previous": { "$ref": "#/$defs/text" }
       },
-      "required": ["system", "version", "tag", "tagged", "previous"]
+      "required": ["system", "version", "tag", "previous"]
     },
     "end": {
       "description": "An item, or a reference that names no item.",

@@ -17,7 +17,7 @@ async function loadPlanning() {
   paint(
     el("p", { class: "muted lead" }, "Milestones are added, renamed and archived in ",
       el("a", { href: "#/settings" }, "Settings"),
-      ". ", el("a", { href: `#/release/${enc(state.selected[0])}` }, "Releases")),
+      "."),
     ...plans.map((p) => {
       const columns = el("div", { class: "board" }, p.columns.map((c) => milestoneEl(p.system, c)));
       return many ? el("section", { class: "lane", "aria-label": p.system }, el("h2", {}, p.system),
@@ -32,9 +32,7 @@ function milestoneEl(system, c) {
   const head = c.id
     ? [el("h2", {}, `${c.id} · ${c.title} `, el("span", { class: "count" }, c.tickets.length)),
       el("div", { class: "progress" }, `${c.done} of ${c.total} done`,
-        el("progress", { max: c.total || 1, value: c.done })),
-      el("a", {
-        href: `#/release/${enc(system)}/${enc(c.title)}?milestone=${enc(c.id)}` }, "Release view")]
+        el("progress", { max: c.total || 1, value: c.done }))]
     : el("h2", {}, c.title, " ", el("span", { class: "count" }, c.tickets.length));
   const col = el("section", { class: "column", "data-milestone": c.key }, head,
     el("ul", { class: "cards" }, c.tickets.map((t) => card(t, true))));
@@ -67,80 +65,59 @@ async function assign(e, col, system, milestone) {
 // ---- releases (WEB-012) ----
 
 // The section order planning-ux.md fixes; the web test checks it.
-const RELEASE_SECTIONS = ["Planned, not shipped", "Shipped, not planned", "Release notes", "Planned"];
+const RELEASE_SECTIONS = ["Saved notes", "Release notes"];
 
 async function loadRelease() {
-  const system = state.item[0] || state.selected[0], version = state.item[1];
-  const milestone = state.query.get("milestone") || "";
+  const system = state.item[0] || state.selected[0], version = state.item[1] || "-";
   const [f, rel] = await Promise.all([
     api("GET", `/api/release/${enc(system)}`),
-    version ?
-      api("GET", `/api/release/${enc(system)}/${enc(version)}?milestone=${enc(milestone)}`)
-      : null]);
+    api("GET", `/api/release/${enc(system)}/${enc(version)}`)]);
   if (state.view !== "release") return;
   if (!f.ok) { paint(); return say(f.data ? f.data.error : "cannot load the release"); }
-  const out = [el("h1", {}, version ? `${system} ${version}` : `${system} releases`),
-    releaseForm(f.data, version, milestone)];
-  if (rel && !rel.ok) say(rel.data ? rel.data.error : "cannot load the release");
-  if (rel && rel.ok) out.push(...releaseBody(rel.data));
+  const out = [el("h1", {}, `${system} ${version === "-" ? "unreleased" : version}`),
+    releaseForm(f.data, version)];
+  if (!rel.ok) say(rel.data ? rel.data.error : "cannot load the release");
+  if (rel.ok) out.push(...releaseBody(rel.data));
   paint(el("div", { class: "page release" }, out));
 }
 
-function releaseForm(f, version, milestone) {
+function releaseForm(f, version) {
   if (f.error) return el("p", { class: "error" }, f.error);
   const sys = state.systems.length > 1
     ? el("label", {}, "System ",
       el("select", { onchange: (e) => { location.hash = `#/release/${enc(e.target.value)}`; } },
       state.systems.map((s) => el("option", { value: s, selected: s === f.system }, s))))
     : null;
-  const ver = el("input",
-    { type: "text", list: "versions", required: true, value: version || f.versions[0] || "",
-    "aria-label": "Version" });
-  const ms = el("select", { "aria-label": "Milestone" },
-    el("option", { value: "" }, "Named after the version"),
-    f.milestones.map((m) =>
-      el("option", { value: m.id, selected: m.id === milestone }, `${m.id} · ${m.title}`)));
-  return el("form", { onsubmit: (e) => {
-    e.preventDefault();
-    location.hash = `#/release/${enc(f.system)}/${enc(ver.value.trim())}` + (ms.value ?
-      `?milestone=${enc(ms.value)}` : "");
-  } }, sys, el("label", {}, "Version ", ver),
-    el("datalist", { id: "versions" }, f.versions.map((v) => el("option", { value: v }))),
-  el("label", {}, "Milestone ", ms), el("button", { type: "submit", class: "primary" }, "Show"));
+  const ver = el("select", { "aria-label": "Version",
+    onchange: (e) => { location.hash = `#/release/${enc(f.system)}/${enc(e.target.value)}`; } },
+  el("option", { value: "-", selected: version === "-" }, "Unreleased"),
+  f.versions.map((v) => el("option", { value: v, selected: v === version }, v)));
+  return el("form", { onsubmit: (e) => e.preventDefault() }, sys, el("label", {}, "Version ", ver));
 }
 
-// As `release diff` and `release notes` list them.
+// As `release notes` lists them.
 function releaseBody(r) {
   const link = (o) => el("a", { href: itemHref(o) },
     el("span", { class: "id" }, label(o.system, o.id)), " ", o.title);
-  const tickets = (list, status) => list.length
-    ? el("ul", {}, list.map((o) =>
-      el("li", {}, link(o), status && o.status ?
-      [" ", el("span", { class: "tag" }, o.status)] : null)))
-    : el("p", { class: "muted" }, "(none)");
-  const loose = r.commits.filter((c) => !c.tickets.length);
   const entries = (title, list) => [el("h3", {}, title), el("ul", {}, list.map((t) =>
     el("li", {}, link(t.ticket), t.requirements.length ?
       [" (", t.requirements.flatMap((q, i) =>
         [i ? ", " : null, el("a", { href: itemHref(q) }, q.id)]), ")"] : null)))];
+  const loose = r.commits.filter((c) => !c.tickets.length);
   const notes = [
     ...r.groups.map((g) => entries(g.label, g.tickets)),
     r.partly_included.length ? entries("Partly included", r.partly_included) : null,
     loose.length ? [el("h3", {}, "Commits without a ticket"), el("ul", {}, loose.map((c) =>
       el("li", {}, el("a", { href: itemHref({ system: "", kind: "commit", id: c.hash }) }, c.hash),
         " ", c.subject)))] : null,
-    !r.groups.length && !r.partly_included.length && !loose.length ? el("p", { class: "muted" }, "(none)") : null,
+    !r.groups.length && !r.partly_included.length && !loose.length ?
+      el("p", { class: "muted" }, "(none)") : null,
   ];
-  const body = {
-    "Planned, not shipped": tickets(r.planned_not_shipped),
-    "Shipped, not planned": tickets(r.shipped_not_planned),
-    "Release notes": notes,
-    Planned: tickets(r.planned, true),
-  };
-  const end = r.tagged ? r.tag : `HEAD (no tag ${r.tag} yet)`;
+  const body = { "Saved notes": r.message ? el("pre", {}, r.message) : null, "Release notes": notes };
+  const end = r.tag || "HEAD";
   return [el("p", { class: "muted" },
-    `From ${r.previous || "the first commit"} to ${end}, ${r.commits.length} commits. `,
-    `${r.planned.length} planned, ${r.shipped.length} shipped.`),
-  ...RELEASE_SECTIONS.map((s) => el("section", { "aria-label": s }, el("h2", {}, s), body[s]))];
+    `From ${r.previous || "the first commit"} to ${end}, ${r.commits.length} commits.`,
+    r.suggested_version ? ` Suggested version: ${r.suggested_version}.` : ""),
+  ...RELEASE_SECTIONS.filter((s) => body[s]).map((s) =>
+    el("section", { "aria-label": s }, el("h2", {}, s), body[s]))];
 }
-

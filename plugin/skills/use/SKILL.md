@@ -22,7 +22,7 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit check [--since <rev>]` | flow's rules and broken references; exit 1 on errors |
 | `devkit next task`, `next adr`, `next req <CODE>` | the next free ID |
 | `devkit renumber <ref>` | give an item the next ID and rewrite references to it |
-| `devkit release notes\|diff <system> <version>` | shipped tickets, and planned versus shipped |
+| `devkit release list <system>`, `release notes <system> [version]`, `release create <system> <version>` | releases are git tags: list them, show a release's notes or (without a version) the unreleased changes, or tag HEAD |
 | `devkit migrate [--dry-run]` | bring files up to this devkit's schema, and commit |
 | `devkit hook install` | install the commit-msg hook that checks trailers |
 | `devkit serve` | the web board on 127.0.0.1 |

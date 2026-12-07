@@ -1,7 +1,7 @@
 //! Releases over a two-system repository with tags.
 
 use devkit_core::Workspace;
-use devkit_core::releases::{class, composite, release, versions};
+use devkit_core::releases::{class, composite, create, message, release, suggest, versions};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -140,15 +140,15 @@ fn ids(ws: &Workspace, v: impl IntoIterator<Item = usize>) -> Vec<String> {
     out
 }
 
-// REL-001, REL-002, REL-003, REL-008
+// REL-001, REL-003, REL-004, REL-008, REL-010
 #[test]
 fn tagged_release_counts_the_systems_commits() {
     let r = repo();
     let ws = Workspace::open(r.path()).unwrap();
-    let rel = release(&ws, "app", "1.1.0", None).unwrap();
+    let rel = release(&ws, "app", Some("1.1.0")).unwrap();
     assert_eq!(
-        (rel.tag.as_str(), rel.tagged, rel.previous.as_deref()),
-        ("v1.1.0", true, Some("v1.0.0"))
+        (rel.tag.as_deref(), rel.previous.as_deref()),
+        (Some("v1.1.0"), Some("v1.0.0"))
     );
     let subjects: Vec<&str> = rel.commits.iter().map(|c| c.subject.as_str()).collect();
     assert_eq!(
@@ -188,13 +188,9 @@ fn tagged_release_counts_the_systems_commits() {
         "from the spec section the commit changed"
     );
     assert!(reqs("TASK-4").is_empty());
-    assert_eq!(
-        ids(&ws, rel.planned.iter().copied()),
-        ["TASK-1", "TASK-2", "TASK-3"]
-    );
     let t2 = ws.indices("app", "TASK-2").unwrap()[0];
     assert_eq!(class(&ws, t2), "fix");
-    // REL-004, REL-005: what notes and diff list, shared by the CLI and the web.
+    // REL-004: what notes list, shared by the CLI and the web.
     let list = |v: &[usize]| {
         v.iter()
             .map(|t| ws.items[*t].id.as_str())
@@ -210,43 +206,190 @@ fn tagged_release_counts_the_systems_commits() {
             ("chore", vec!["TASK-4"])
         ]
     );
-    let (missing, extra) = rel.diff(&ws);
-    assert_eq!(
-        (list(&missing), list(&extra)),
-        (vec!["TASK-3"], vec!["TASK-4"])
+    let notes = rel.notes(&ws);
+    assert!(
+        notes.starts_with("## feat\n\n- TASK-1 TTASK-1 (AUTH-001)\n\n## fix\n"),
+        "{notes}"
+    );
+    assert!(
+        notes.contains("\n## Partly included\n\n- TASK-5 TTASK-5 (AUTH-001)\n"),
+        "{notes}"
+    );
+    assert!(
+        notes.ends_with(" docs: no ticket\n") && notes.contains("## Commits without a ticket"),
+        "{notes}"
     );
     assert_eq!(versions(&ws, "app").unwrap(), ["1.1.0", "1.0.0", "0.9.0"]);
     assert_eq!(versions(&ws, "worker").unwrap(), ["1.0.0"]);
     assert!(versions(&ws, "untagged").is_err());
+    let err = release(&ws, "app", Some("9.9.9")).unwrap_err();
+    assert!(err.contains("no release `9.9.9`"), "{err}");
 }
 
-// REL-002 with --milestone; REL-003 up to HEAD and for another system.
+// REL-009, REL-003 for another system, REL-014.
 #[test]
-fn untagged_releases_and_milestone_override() {
+fn unreleased_changes_and_saved_notes() {
     let r = repo();
     let ws = Workspace::open(r.path()).unwrap();
-    let next = release(&ws, "app", "1.2.0", None).unwrap();
-    assert_eq!(
-        (next.tagged, next.previous.as_deref()),
-        (false, Some("v1.1.0"))
-    );
+    let next = release(&ws, "app", None).unwrap();
+    assert_eq!((next.version.as_deref(), next.tag.as_deref()), (None, None));
+    assert_eq!(next.previous.as_deref(), Some("v1.1.0"));
     assert_eq!(ids(&ws, next.shipped.keys().copied()), ["TASK-3"]);
-    assert!(next.planned.is_empty());
-    let by_id = release(&ws, "app", "1.1.0", Some("m-1")).unwrap();
-    assert_eq!(
-        ids(&ws, by_id.planned.iter().copied()),
-        ["TASK-1", "TASK-2", "TASK-3"],
-        "TASK-2 names m-1 by its title"
-    );
-    let worker = release(&ws, "worker", "1.1.0", None).unwrap();
+    let worker = release(&ws, "worker", None).unwrap();
     assert_eq!(worker.previous.as_deref(), Some("worker/v1.0.0"));
     assert_eq!(worker.commits.len(), 1);
     assert_eq!(
         ws.items[*worker.shipped.keys().next().unwrap()].system,
         "app"
     );
-    let err = release(&ws, "untagged", "1.0.0", None).unwrap_err();
+    let err = release(&ws, "untagged", None).unwrap_err();
     assert!(err.contains("no `tag` pattern"), "{err}");
+    assert_eq!(
+        message(&ws, "app", "1.1.0").unwrap(),
+        None,
+        "a lightweight tag has no message"
+    );
+}
+
+/// A repository with one system and `tags` on its first commit, then one
+/// commit per message.
+fn mini(tags: &[&str], messages: &[&str]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(
+        r,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\ntag = \"v{version}\"\n",
+    );
+    git(r, &["init", "-q"]);
+    git(r, &["config", "user.email", "t@example.com"]);
+    git(r, &["config", "user.name", "T"]);
+    if !tags.is_empty() {
+        commit(r, "src/first.rs", "0", "start");
+        for t in tags {
+            git(r, &["tag", t]);
+        }
+    }
+    for (n, m) in messages.iter().enumerate() {
+        commit(r, &format!("src/{n}.rs"), "x", m);
+    }
+    dir
+}
+
+fn suggested(tags: &[&str], messages: &[&str]) -> Option<String> {
+    let r = mini(tags, messages);
+    let ws = Workspace::open(r.path()).unwrap();
+    suggest(&ws, &release(&ws, "app", None).unwrap())
+}
+
+// REL-013
+#[test]
+fn suggested_version() {
+    let s = |v: &str| Some(v.to_string());
+    assert_eq!(suggested(&[], &["fix: a"]), s("0.1.0"), "no release yet");
+    assert_eq!(suggested(&["v1.4.2"], &["fix: a", "docs: b"]), s("1.4.3"));
+    assert_eq!(
+        suggested(&["v1.4.2"], &["fix: a", "feat(x): b"]),
+        s("1.5.0")
+    );
+    assert_eq!(suggested(&["v1.4.2"], &["feat!: a", "fix: b"]), s("2.0.0"));
+    assert_eq!(
+        suggested(&["v1.4.2"], &["fix: a\n\nBREAKING CHANGE: gone"]),
+        s("2.0.0")
+    );
+    assert_eq!(suggested(&["v0.3.1"], &["fix(x)!: a"]), s("0.4.0"));
+    assert_eq!(suggested(&["v0.3.1"], &["feat: a"]), s("0.4.0"));
+    assert_eq!(suggested(&["v1.4.2"], &[]), None, "nothing changed");
+    // the highest tag is the latest release
+    assert_eq!(suggested(&["v1.9.0", "v1.10.0"], &["fix: a"]), s("1.10.1"));
+}
+
+// REL-011, REL-012, REL-014
+#[test]
+fn creating_releases() {
+    let r = repo();
+    let ws = Workspace::open(r.path()).unwrap();
+    let refused = |version: &str, notes: Option<&str>, expect: &str| {
+        let err = create(&ws, "app", version, notes).unwrap_err();
+        assert!(err.contains(expect), "{version}: {err}");
+        assert_eq!(versions(&ws, "app").unwrap().len(), 3, "nothing is created");
+    };
+    refused("1.2", None, "not a version");
+    refused("1.2.x", None, "not a version");
+    refused("1.1.0", None, "exists");
+    refused("1.0.5", None, "not higher than the latest release `1.1.0`");
+    refused("1.2.0", Some("  \n"), "notes are empty");
+    let before = Command::new("git")
+        .args(["status", "--porcelain"])
+        .current_dir(r.path())
+        .output()
+        .unwrap()
+        .stdout;
+    let made = create(&ws, "app", "1.2.0", None).unwrap();
+    assert_eq!(made.tag, "v1.2.0");
+    assert!(made.warnings.is_empty(), "{:?}", made.warnings);
+    let ws = Workspace::open(r.path()).unwrap();
+    assert_eq!(versions(&ws, "app").unwrap()[0], "1.2.0");
+    let saved = message(&ws, "app", "1.2.0").unwrap().unwrap();
+    assert_eq!(
+        saved,
+        release(&ws, "app", Some("1.2.0"))
+            .unwrap()
+            .notes(&ws)
+            .trim_end(),
+        "the saved message is the generated notes, headings kept"
+    );
+    assert!(saved.starts_with("## feat\n"), "{saved}");
+    let after = Command::new("git")
+        .args(["status", "--porcelain"])
+        .current_dir(r.path())
+        .output()
+        .unwrap()
+        .stdout;
+    assert_eq!(before, after, "only the tag is made");
+    let err = create(&ws, "app", "1.3.0", None).unwrap_err();
+    assert!(err.contains("no unreleased changes"), "{err}");
+
+    // a prefixed pattern
+    let made = create(&ws, "worker", "1.1.0", None).unwrap();
+    assert_eq!(made.tag, "worker/v1.1.0");
+    assert_eq!(versions(&ws, "worker").unwrap(), ["1.1.0", "1.0.0"]);
+
+    // hand-made pre-release and stray tags never count as the latest release
+    let r = mini(&["v2.0.0-rc.1", "vNext", "vfoo.bar"], &["fix: a"]);
+    let ws = Workspace::open(r.path()).unwrap();
+    assert_eq!(versions(&ws, "app").unwrap()[0], "2.0.0-rc.1");
+    let err = create(&ws, "app", "01.2.3", None).unwrap_err();
+    assert!(err.contains("not a version"), "{err}");
+    create(&ws, "app", "2.0.0", None).unwrap();
+    assert_eq!(versions(&ws, "app").unwrap()[0], "2.0.0");
+
+    // devkit's own index folder is not work left out of the release
+    let r = mini(&["v0.1.0"], &["fix: a"]);
+    write(r.path(), ".devkit/index.db", "x");
+    let ws = Workspace::open(r.path()).unwrap();
+    assert!(
+        create(&ws, "app", "0.1.1", None)
+            .unwrap()
+            .warnings
+            .is_empty()
+    );
+
+    // given notes are kept as written, '#' lines included; files not
+    // committed are warned about
+    let r = mini(&["v0.1.0"], &["fix: a"]);
+    write(r.path(), "src/loose.rs", "x");
+    let ws = Workspace::open(r.path()).unwrap();
+    let made = create(&ws, "app", "0.1.1", Some("Hand written\n# kept\n")).unwrap();
+    assert!(
+        made.warnings[0].contains("uncommitted"),
+        "{:?}",
+        made.warnings
+    );
+    assert_eq!(
+        message(&ws, "app", "0.1.1").unwrap().as_deref(),
+        Some("Hand written\n# kept")
+    );
 }
 
 // REL-006: shown as written, never validated.

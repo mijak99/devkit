@@ -56,7 +56,7 @@ enum Cmd {
     /// The commit-msg hook that checks trailers, and its installer.
     #[command(subcommand)]
     Hook(HookCmd),
-    /// Release notes, planned versus shipped, and composite releases.
+    /// Releases (git tags): list, notes, create, and composite releases.
     #[command(subcommand)]
     Release(release::ReleaseCmd),
     /// How to use devkit, for agents: the whole guide or one topic.

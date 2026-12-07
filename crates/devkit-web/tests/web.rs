@@ -92,11 +92,27 @@ fn call(
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
     let status = out[9..12].parse().unwrap();
-    let body = out
-        .split_once("\r\n\r\n")
-        .map(|(_, b)| b.to_string())
-        .unwrap_or_default();
-    (status, body)
+    let (head, body) = out.split_once("\r\n\r\n").unwrap_or_default();
+    if head.to_lowercase().contains("transfer-encoding: chunked") {
+        return (status, dechunk(body));
+    }
+    (status, body.to_string())
+}
+
+/// The body of a chunked response: each chunk is its size in hex, a line
+/// break, the bytes and a line break; a size of 0 ends it. A chunk boundary
+/// inside a body would otherwise split what a test looks for.
+fn dechunk(mut rest: &str) -> String {
+    let mut out = String::new();
+    while let Some((size, after)) = rest.split_once("\r\n") {
+        let n = usize::from_str_radix(size.trim(), 16).unwrap_or(0);
+        if n == 0 {
+            break;
+        }
+        out += &after[..n];
+        rest = after[n..].strip_prefix("\r\n").unwrap_or("");
+    }
+    out
 }
 
 fn get(port: u16, path: &str) -> Value {
@@ -1163,8 +1179,8 @@ fn git(r: &Path, args: &[&str]) {
     );
 }
 
-// WEB-012, REL-008: the release form's choices, and a release as `release notes`
-// and `release diff` give it.
+// WEB-012, REL-008, REL-009, REL-013, REL-014: the releases offered, the unreleased
+// changes, and a release with its saved message, as `release notes` gives them.
 #[test]
 fn release_view() {
     let r = milestones();
@@ -1190,7 +1206,7 @@ fn release_view() {
     git(d, &["config", "user.name", "T"]);
     git(d, &["add", "-A"]);
     git(d, &["commit", "-q", "-m", "feat: one\n\nTask: TASK-1"]);
-    git(d, &["tag", "v0.1.0"]);
+    git(d, &["tag", "-a", "v0.1.0", "-m", "Saved by hand"]);
     write(d, "src/a.rs", "a");
     git(d, &["add", "-A"]);
     git(
@@ -1208,26 +1224,16 @@ fn release_view() {
 
     let form = get(port, "/api/release/app");
     assert_eq!(form["versions"], json!(["0.1.0"]));
-    assert_eq!(form["milestones"][0]["id"], "m-1");
-    let rel = get(port, "/api/release/app/MVP?milestone=m-1");
-    let ids = |k: &str| {
-        rel[k]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|t| t["id"].as_str().unwrap().to_string())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        (rel["previous"].as_str(), rel["tagged"].as_bool()),
-        (Some("v0.1.0"), Some(false))
-    );
-    assert_eq!(ids("planned"), ["TASK-2", "TASK-3", "TASK-4", "TASK-5"]);
-    assert_eq!(ids("shipped"), ["TASK-2"]);
-    assert_eq!(ids("planned_not_shipped"), ["TASK-3", "TASK-4", "TASK-5"]);
-    assert!(ids("shipped_not_planned").is_empty());
-    assert_eq!(rel["partly_included"][0]["ticket"]["id"], "TASK-1");
+    assert!(form.get("milestones").is_none(), "milestones play no part");
+    // `-` names the unreleased changes.
+    let rel = get(port, "/api/release/app/-");
+    assert!(rel["version"].is_null() && rel["tag"].is_null());
+    assert_eq!(rel["previous"], "v0.1.0");
+    assert_eq!(rel["suggested_version"], "0.1.1");
+    assert!(rel["message"].is_null());
     assert_eq!(rel["groups"][0]["label"], "other");
+    assert_eq!(rel["groups"][0]["tickets"][0]["ticket"]["id"], "TASK-2");
+    assert_eq!(rel["partly_included"][0]["ticket"]["id"], "TASK-1");
     assert_eq!(rel["commits"].as_array().unwrap().len(), 2);
     let loose = rel["commits"][1]["hash"].as_str().unwrap();
     assert_eq!(rel["commits"][1]["subject"], "docs: loose");
@@ -1236,8 +1242,13 @@ fn release_view() {
         commit["title"], "docs: loose",
         "a release's commit opens without its system"
     );
-    let (status, _) = call(port, "GET", "/api/release/app/1.0?milestone=m-1", None, &[]);
-    assert_eq!(status, 200);
+    let tagged = get(port, "/api/release/app/0.1.0");
+    assert_eq!(tagged["version"], "0.1.0");
+    assert_eq!(tagged["message"], "Saved by hand");
+    assert!(tagged["suggested_version"].is_null());
+    assert_eq!(tagged["commits"].as_array().unwrap().len(), 1);
+    let (status, _) = call(port, "GET", "/api/release/app/9.9.9", None, &[]);
+    assert_eq!(status, 422);
 }
 
 // WEB-011, WEB-012: the nav and release sections keep the order planning-ux.md gives them.
@@ -1246,17 +1257,15 @@ fn planning_order_in_the_page() {
     let r = repo();
     let port = start(r.path());
     let (_, js) = call(port, "GET", "/app.js", None, &[]);
-    assert!(js.contains(
-        "const RELEASE_SECTIONS = [\"Planned, not shipped\", \"Shipped, not planned\", \"Release notes\", \"Planned\"];"
-    ));
+    assert!(js.contains("const RELEASE_SECTIONS = [\"Saved notes\", \"Release notes\"];"));
     // Partly included tickets follow the shipped groups, before loose commits.
     let at_js = |s: &str| js.find(s).unwrap_or_else(|| panic!("{s}"));
     assert!(
         at_js("...r.groups.map(") < at_js("\"Partly included\"")
             && at_js("\"Partly included\"") < at_js("\"Commits without a ticket\"")
     );
-    // A milestone's link reads as a view, not as an action that releases.
-    assert!(js.contains("}, \"Release view\")]"));
+    // Milestones and releases are unrelated: no column links to a release.
+    assert!(!js.contains("Release view"));
     let (_, html) = call(port, "GET", "/", None, &[]);
     let at = |id: &str| {
         html.find(&format!("id=\"nav-{id}\""))
