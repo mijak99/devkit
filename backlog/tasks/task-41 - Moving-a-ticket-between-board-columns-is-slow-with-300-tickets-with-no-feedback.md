@@ -4,9 +4,10 @@ title: Moving a ticket between board columns is slow with 300+ tickets
 status: Done
 assignee: []
 created_date: '2026-11-15T18:23:00Z'
-updated_date: '2026-11-16T08:00:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - perf
+milestone: m-1
 dependencies: []
 ---
 
