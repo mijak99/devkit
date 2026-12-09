@@ -1,10 +1,10 @@
 ---
 id: TASK-71
 title: 'Planned releases: plan files, release field, plan versus reality (core and CLI)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-09T19:36:00Z'
+updated_date: '2026-12-09T19:38:00Z'
 labels:
   - feat
 dependencies: []
@@ -29,3 +29,9 @@ A release can be planned before it is tagged (ADR 0026, proposed). Agreed behavi
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+ADR 0026 approved by the user, with one change: making a release clears the release value of the planned tickets that are not done (no slipped state); done tickets keep it. The tag is created first, then the tickets are edited. Supersedes the 'stay assigned and show as slipped' line in this description.
+<!-- SECTION:NOTES:END -->
