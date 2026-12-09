@@ -4,7 +4,7 @@ title: CHECK-004 flags accepted ADRs as edited when Git converts line endings (W
 status: In Progress
 assignee: []
 created_date: '2026-12-09T18:57:00Z'
-updated_date: '2026-12-09T18:59:00Z'
+updated_date: '2026-12-09T19:02:00Z'
 labels:
   - fix
 dependencies: []
@@ -52,4 +52,6 @@ Impact: on Windows with Git's default settings, devkit check always fails as soo
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: fix. No new spec; violates CHECK-004 (docs/specs/check.md), whose intent (Git-reported edits only) is already written. Risk: ambiguity low, impact low, reversibility easy, UI none.
+
+Fix: CHECK-004 compares every version (baseline, history, working tree) with CRLF read as LF (check.rs ). Spec CHECK-004 and design check.md state it. Bumped workspace and plugin version to 0.1.1. Review found no blockers; test extended to a CRLF blob in history. Follow-up candidate: workspace/history.rs:113 also uses raw ; may show the same CRLF noise.
 <!-- SECTION:NOTES:END -->
