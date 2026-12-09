@@ -4,9 +4,10 @@ title: Terminal UI writes are not committed when auto_commit is true
 status: Done
 assignee: []
 created_date: '2026-11-19T20:39:00Z'
-updated_date: '2026-11-26T16:15:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - fix
+milestone: m-1
 dependencies: []
 ---
 
