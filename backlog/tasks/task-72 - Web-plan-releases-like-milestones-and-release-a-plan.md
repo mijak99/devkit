@@ -4,7 +4,7 @@ title: 'Web: plan releases like milestones, and release a plan'
 status: To Do
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-09T19:36:00Z'
+updated_date: '2026-12-09T19:38:00Z'
 labels:
   - feat
 dependencies:
@@ -24,3 +24,9 @@ Web side of planned releases (ADR 0026, proposed), same behaviour as the CLI. Pl
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Changed with ADR 0026 approval: there are no slipped tickets; releasing clears release on planned tickets that are not done. Drop the 'move slipped tickets' part.
+<!-- SECTION:NOTES:END -->
