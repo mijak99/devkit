@@ -17,7 +17,7 @@ mod pages;
 mod request;
 mod writes;
 
-use board::{board, create_release, planning, release};
+use board::{board, create_release, plan_write, planning, promote_milestone, release};
 use config::{config_view, milestone_action, save_config};
 use find::{facets, search};
 use pages::{detail, href, page};
@@ -188,6 +188,17 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         }
         (tiny_http::Method::Post, ["api", "milestones", s, id, "close"]) => {
             json_ok(200, milestone_action(ctx, s, Some(id), &body)?)
+        }
+        (tiny_http::Method::Post, ["api", "plans", s]) => {
+            let (status, j) = plan_write(ctx, s, None, &body)?;
+            json_ok(status, j)
+        }
+        (tiny_http::Method::Put, ["api", "plans", s, v]) => {
+            let (status, j) = plan_write(ctx, s, Some(v), &body)?;
+            json_ok(status, j)
+        }
+        (tiny_http::Method::Post, ["api", "milestones", s, id, "promote"]) => {
+            json_ok(201, promote_milestone(ctx, s, id, &body)?)
         }
         (tiny_http::Method::Get, ["api", "changes"]) => json_ok(200, changes(ctx, query)),
         (tiny_http::Method::Get, ["api", "search"]) => json_ok(200, search(ctx, query)?),

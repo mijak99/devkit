@@ -35,6 +35,10 @@ pub enum ReleaseCmd {
         /// Change the version of the plan.
         #[arg(long)]
         rename: Option<String>,
+        /// Make the plan from a milestone: its title is the goal, its description the
+        /// draft notes, and its tickets without a release join the plan.
+        #[arg(long, conflicts_with_all = ["title", "notes", "notes_file", "rename"])]
+        from_milestone: Option<String>,
         #[command(flatten)]
         out: Out,
     },
@@ -83,15 +87,27 @@ pub fn run(ws: &Workspace, cmd: &ReleaseCmd) -> Result<(), String> {
             notes,
             notes_file,
             rename,
+            from_milestone,
             out,
         } => {
+            if let Some(m) = from_milestone {
+                let c = plans::promote(ws, system, m, version)?;
+                return plan(ws, system, version, c, out.json);
+            }
             let notes = read_notes(notes.as_deref(), notes_file.as_deref())?;
             let edit = PlanEdit {
                 title: title.clone(),
                 notes,
                 rename: rename.clone(),
             };
-            plan(ws, system, version, &edit, out.json)
+            let c = plans::edit(ws, system, version, &edit)?;
+            plan(
+                ws,
+                system,
+                edit.rename.as_deref().unwrap_or(version),
+                c,
+                out.json,
+            )
         }
         ReleaseCmd::Notes {
             system,
@@ -164,20 +180,19 @@ fn read_notes(notes: Option<&str>, file: Option<&str>) -> Result<Option<String>,
     })
 }
 
-/// REL-015: creates or changes a plan, then shows it as `release notes` would.
+/// REL-015, REL-020: writes a plan change, then shows the plan as `release notes` would.
 fn plan(
     ws: &Workspace,
     system: &str,
-    version: &str,
-    edit: &PlanEdit,
+    shown: &str,
+    c: plans::PlanChange,
     as_json: bool,
 ) -> Result<(), String> {
-    let c = plans::edit(ws, system, version, edit)?;
-    let saved = plans::save(ws, system, &c)?;
+    let saved = plans::save(ws, system, &c).map_err(|e| e.to_string())?;
     if let Some(w) = &saved.warning {
         eprintln!("warning: {w}");
     }
-    let shown = edit.rename.as_deref().map_or(version, str::trim);
+    let shown = shown.trim();
     let ws = Workspace::open(&ws.root).map_err(|e| e.to_string())?;
     let review = plans::review(&ws, system, shown)?;
     if !as_json {

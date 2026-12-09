@@ -1345,6 +1345,194 @@ fn release_view() {
     assert!(body.contains("no unreleased changes"), "{body}");
 }
 
+// WEB-011, WEB-012, REL-015, REL-016, REL-019, REL-020: planned releases through the API: a plan
+// is made, tickets are planned into it from Planning, it is reviewed, renamed and released, and a
+// milestone is promoted to one.
+#[test]
+fn planned_releases_through_the_api() {
+    let r = milestones();
+    let d = r.path();
+    write(
+        d,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\ntag = \"v{version}\"\n",
+    );
+    write(
+        d,
+        "backlog/tasks/task-2 - Two.md",
+        &planned("TASK-2", "Done", "m-1"),
+    );
+    git(d, &["init", "-q"]);
+    git(d, &["config", "user.email", "t@example.com"]);
+    git(d, &["config", "user.name", "T"]);
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "start"]);
+    write(d, "src/a.rs", "a");
+    git(d, &["add", "-A"]);
+    git(
+        d,
+        &[
+            "commit",
+            "-q",
+            "-m",
+            "fix: two\n\nTask: TASK-2\nTask: TASK-1",
+        ],
+    );
+    let port = start(d);
+    let post = |path: &str, body: Value| call(port, "POST", path, Some(&body), &[]);
+    let put = |path: &str, body: Value| call(port, "PUT", path, Some(&body), &[]);
+
+    // New release: refused for a bad version, created otherwise.
+    let (s, body) = post("/api/plans/app", json!({"version": "1.2", "title": "x"}));
+    assert_eq!(s, 422, "{body}");
+    let (s, body) = post(
+        "/api/plans/app",
+        json!({"version": "0.2.0", "title": "Goal"}),
+    );
+    assert_eq!(s, 201, "{body}");
+    assert!(d.join("backlog/releases/0.2.0.md").is_file());
+    let list = get(port, "/api/release/app");
+    assert_eq!(list["planned"][0]["version"], "0.2.0");
+    assert_eq!(list["planned"][0]["title"], "Goal");
+    assert_eq!(list["versions"], json!([]));
+
+    // Planning by release: its own column, a drop is a ticket edit with `release`.
+    let p = get(port, "/api/planning?by=release");
+    assert_eq!(p["by"], "release");
+    let keys: Vec<&str> = p["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["", "0.2.0"]);
+    assert_eq!(p["columns"][0]["title"], "No release");
+    assert_eq!(p["columns"][1]["id"], "0.2.0");
+    for id in ["TASK-1", "TASK-2"] {
+        let t = get(port, &format!("/api/tickets/app/{id}"));
+        let edit = json!({"version": t["version"], "edit": {"release": "0.2.0"}});
+        let (s, body) = call(
+            port,
+            "PUT",
+            &format!("/api/tickets/app/{id}"),
+            Some(&edit),
+            &[],
+        );
+        assert_eq!(s, 200, "{body}");
+    }
+    let t = get(port, "/api/tickets/app/TASK-3");
+    let bad = json!({"version": t["version"], "edit": {"release": "9.9.9"}});
+    let (s, body) = call(port, "PUT", "/api/tickets/app/TASK-3", Some(&bad), &[]);
+    assert!(
+        s >= 400 && body.contains("no planned release"),
+        "{s} {body}"
+    );
+    let p = get(port, "/api/planning?by=release");
+    let ids = ["TASK-1", "TASK-2"].map(String::from).to_vec();
+    assert_eq!(columns(&p)[1], ("0.2.0".into(), 1, 2, ids));
+    assert_eq!(get(port, "/api/planning")["by"], "milestone");
+
+    // The plan page: review against the commits.
+    let v = get(port, "/api/release/app/0.2.0");
+    let plan = &v["plan"];
+    assert_eq!(plan["title"], "Goal");
+    assert_eq!(plan["ready"][0]["id"], "TASK-2");
+    assert_eq!(plan["unfinished"][0]["id"], "TASK-1");
+    assert!(plan["generated"].as_str().unwrap().contains("TASK-2"));
+    assert_eq!(plan["suggested_version"], "0.1.0");
+    let (s, body) = put(
+        "/api/plans/app/0.2.0",
+        json!({"notes": "Draft", "title": ""}),
+    );
+    assert_eq!(s, 200, "{body}");
+    let v = get(port, "/api/release/app/0.2.0");
+    assert_eq!(v["plan"]["notes"], "Draft");
+    assert!(v["plan"]["title"].is_null());
+    let (s, _) = put("/api/plans/app/7.7.7", json!({"notes": "x"}));
+    assert_eq!(s, 404, "a plan is not created by changing it");
+    let (s, _) = post("/api/plans/app", json!({"version": "0.2.0", "title": ""}));
+    assert_eq!(s, 409, "planning an existing release leaves it alone");
+    assert_eq!(
+        get(port, "/api/release/app/0.2.0")["plan"]["notes"],
+        "Draft"
+    );
+
+    // Rename moves the tickets; releasing tags and clears the unfinished one.
+    let (s, body) = put("/api/plans/app/0.2.0", json!({"rename": "0.3.0"}));
+    assert_eq!(s, 200, "{body}");
+    assert!(body.contains("0.3.0"));
+    assert!(d.join("backlog/releases/0.3.0.md").is_file());
+    let (s, body) = post(
+        "/api/release/app",
+        json!({"version": "0.3.0", "notes": "Draft"}),
+    );
+    assert_eq!(s, 201, "{body}");
+    let made: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(made["cleared"], json!(["TASK-1"]));
+    assert_eq!(get(port, "/api/release/app/0.3.0")["message"], "Draft");
+    assert!(
+        get(port, "/api/release/app")["planned"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let after = columns(&get(port, "/api/planning?by=release"));
+    assert_eq!(after.len(), 1, "a made release has no column: {after:?}");
+
+    let shown = columns(&get(port, "/api/planning?by=release&archived=1"));
+    assert!(
+        shown.iter().any(|c| c.0 == "0.3.0"),
+        "unless archived items are shown: {shown:?}"
+    );
+
+    // Promote m-1: TASK-3 and TASK-4 join, TASK-2 stays in the release that was made.
+    let (s, body) = post(
+        "/api/milestones/app/m-1/promote",
+        json!({"version": "0.5.0"}),
+    );
+    assert_eq!(s, 201, "{body}");
+    let p = get(port, "/api/planning?by=release");
+    let col = columns(&p).into_iter().find(|c| c.0 == "0.5.0").unwrap();
+    assert_eq!((col.1, col.2), (1, 2), "TASK-4 is completed and counted");
+    assert_eq!(col.3, ["TASK-3"]);
+    assert!(
+        fs::read_to_string(d.join("backlog/tasks/task-2 - Two.md"))
+            .unwrap()
+            .contains("release: 0.3.0")
+    );
+
+    // Promote milestone m-2 (no tickets) to a plan.
+    let (s, body) = post(
+        "/api/milestones/app/m-2/promote",
+        json!({"version": "0.4.0"}),
+    );
+    assert_eq!(s, 201, "{body}");
+    assert_eq!(
+        get(port, "/api/release/app/0.4.0")["plan"]["title"],
+        "Later"
+    );
+    let (s, _) = post(
+        "/api/milestones/app/m-2/promote",
+        json!({"version": "0.4.0"}),
+    );
+    assert_eq!(s, 422);
+    let (s, _) = post(
+        "/api/milestones/app/m-9/promote",
+        json!({"version": "0.5.0"}),
+    );
+    assert_eq!(s, 422);
+}
+
+// WEB-005: a plan file is watched like the item files.
+#[test]
+fn the_change_stamp_follows_plan_files() {
+    let r = repo();
+    let d = r.path();
+    let before = devkit_core::Workspace::change_stamp(d);
+    write(d, "backlog/releases/0.2.0.md", "---\nversion: 0.2.0\n---\n");
+    assert_ne!(devkit_core::Workspace::change_stamp(d), before);
+}
+
 // WEB-011, WEB-012: the nav and release sections keep the order planning-ux.md gives them.
 #[test]
 fn planning_order_in_the_page() {
@@ -1360,6 +1548,7 @@ fn planning_order_in_the_page() {
         at_js("...r.groups.map(") < at_js("\"Partly included\"")
             && at_js("\"Partly included\"") < at_js("\"Commits without a ticket\"")
     );
+    assert!(js.contains("const PLAN_SECTIONS = [\"Plan\", \"Review\", \"Release this plan\"];"));
     // WEB-012: the page says the new tag is not pushed, and how to push it.
     assert!(js.contains("Nothing is pushed: git push <remote> "));
     // Milestones and releases are unrelated: no column links to a release.

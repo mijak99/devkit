@@ -591,6 +591,11 @@ body[data-reader=full] #view { display: none; }
 }
 .release .notice { padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 .new-milestone { margin: var(--sp-2) var(--sp-4) 0; }
+.seg { display: flex; gap: 0; }
+.seg button { padding: 3px 12px; border: 1px solid var(--line); background: var(--surface); }
+.seg button.current { background: var(--line); font-weight: 600; }
+.new-milestone input { padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.promote { margin-top: 4px; font-size: var(--t-xs); }
 .new-milestone form { display: flex; gap: 6px; margin-top: 6px; }
 .all-done { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .release h1 { font-size: var(--t-xl); margin: 4px 0; }

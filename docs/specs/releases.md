@@ -102,3 +102,12 @@ Status: approved
 - GIVEN a plan `1.3.0` with a done ticket and an unfinished one
 - WHEN `release create app 1.3.0` is run
 - THEN the tag `v1.3.0` exists with the draft notes, the unfinished ticket has no `release` and the done one still names `1.3.0`
+
+### REL-020: Promoting a milestone
+Status: approved
+`release plan <system> <version> --from-milestone <milestone>` SHALL create the plan of `<version>` from an active milestone (by ID or title): the milestone's title as the plan's goal, its description as the draft notes (nothing when it is only the line devkit writes), and `release: <version>` on its active and completed tickets that have no release. It SHALL be refused, and write nothing, when a ticket is planned in a release that is not made, naming the tickets, or when the plan exists. Tickets that name a made release SHALL be left alone. The milestone and its tickets' `milestone` SHALL be unchanged and nothing SHALL link the plan to the milestone afterwards.
+
+#### Scenario: A ticket already planned elsewhere
+- GIVEN milestone `m-1` with `TASK-3`, which is planned in `1.2.0`
+- WHEN `release plan app 1.3.0 --from-milestone m-1` is run
+- THEN it is refused naming `TASK-3 (1.2.0)` and no file changes

@@ -1249,7 +1249,7 @@ fn tui_move_matches_task_edit() {
     assert_eq!(bytes(a.path()), bytes(b.path()));
 }
 
-// REL-010, REL-015, REL-016, REL-017, REL-018, REL-019 through the binary; JSON against the schema.
+// REL-010, REL-015, REL-016, REL-017, REL-018, REL-019, REL-020 through the binary; JSON against the schema.
 #[test]
 fn planned_releases() {
     let r = repo(&[("app", ".")]);
@@ -1377,4 +1377,40 @@ fn planned_releases() {
     let out = devkit(d, &["release", "plan", "app", "0.2.0", "--title", "x"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("is made"));
+
+    // REL-020: from a milestone
+    fs::create_dir_all(d.join("backlog/milestones")).unwrap();
+    fs::write(
+        d.join("backlog/milestones/m-0 - mvp.md"),
+        "---\nid: m-0\ntitle: \"MVP\"\n---\n\n## Description\n\nMilestone: MVP\n",
+    )
+    .unwrap();
+    ok(d, &["task", "edit", "3", "-m", "m-0"]);
+    let out = devkit(
+        d,
+        &[
+            "release",
+            "plan",
+            "app",
+            "0.3.0",
+            "--from-milestone",
+            "m-0",
+            "--title",
+            "x",
+        ],
+    );
+    assert!(!out.status.success(), "the flags conflict");
+    let promoted = ok(
+        d,
+        &["release", "plan", "app", "0.3.0", "--from-milestone", "m-0"],
+    );
+    assert!(
+        promoted.starts_with("Planned release 0.3.0 of app"),
+        "{promoted}"
+    );
+    assert!(
+        promoted.contains("# app 0.3.0 (planned, tag v0.3.0)\nMVP\n"),
+        "{promoted}"
+    );
+    assert!(ok(d, &["task", "3", "--plain"]).contains("Release: 0.3.0\n"));
 }

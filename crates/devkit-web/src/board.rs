@@ -1,6 +1,8 @@
 //! The board, planning and release views (WEB-002, WEB-006, WEB-012).
 
+use devkit_core::Workspace;
 use devkit_core::item::{Item, Kind, Location};
+use devkit_core::plans::{self, PlanEdit};
 use devkit_core::releases;
 use devkit_core::tickets;
 use serde::Deserialize;
@@ -61,7 +63,8 @@ pub(crate) fn card(i: &Item) -> Json {
 }
 
 /// A planning column: the value a drop writes (empty for none), the active
-/// milestone's ID and title, or the value as written when it names none.
+/// milestone's ID and title (or the planned release's version and goal), or the
+/// value as written when it names none.
 pub(crate) struct Column {
     key: String,
     id: Option<String>,
@@ -70,8 +73,9 @@ pub(crate) struct Column {
 
 /// WEB-011: one column for tickets without a milestone, one per active
 /// milestone in ID order, then one per milestone value naming no active
-/// milestone. Progress counts active and completed tickets whatever the
-/// filters show; done is the last configured status.
+/// milestone. With `by=release` the same for the `release` key: one column per
+/// planned release, lowest version first. Progress counts active and completed
+/// tickets whatever the filters show; done is the last configured status.
 pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
     let name = param(query, "system")
@@ -85,26 +89,58 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let (completed, archived) = (flag("completed"), flag("archived"));
     let filter = filter_from(query);
     let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    let by_release = param(query, "by").is_some_and(|b| b == "release");
     let mut columns = vec![Column {
         key: String::new(),
         id: None,
-        title: "No milestone".into(),
+        title: if by_release {
+            "No release"
+        } else {
+            "No milestone"
+        }
+        .into(),
     }];
-    columns.extend(active_milestones(&ws, &sys.name).iter().map(|m| Column {
-        key: m.id.clone(),
-        id: Some(m.id.clone()),
-        title: m.title.clone(),
-    }));
-    // A ticket's milestone names a column by its key, or by an active milestone's title.
+    // The releases whose tag exists: their tickets keep the value as a record.
+    let mut made: Vec<String> = Vec::new();
+    if by_release {
+        for p in plans::plans(&ws, &sys.name)
+            .map_err(|e| (422, e))?
+            .into_iter()
+            .rev()
+        {
+            if p.tagged {
+                made.push(p.version);
+            } else {
+                columns.push(Column {
+                    key: p.version.clone(),
+                    id: Some(p.version),
+                    title: p.title.unwrap_or_default(),
+                });
+            }
+        }
+    } else {
+        columns.extend(active_milestones(&ws, &sys.name).iter().map(|m| Column {
+            key: m.id.clone(),
+            id: Some(m.id.clone()),
+            title: m.title.clone(),
+        }));
+    }
+    // A ticket's value names a column by its key, or a milestone by its title.
     let column_of = |columns: &[Column], m: &str| {
         columns
             .iter()
-            .position(|c| same(&c.key, m) || c.id.is_some() && same(&c.title, m))
+            .position(|c| same(&c.key, m) || !by_release && c.id.is_some() && same(&c.title, m))
     };
     let milestone = |i: &Item| {
         i.ticket
             .as_ref()
-            .and_then(|t| t.milestone.as_deref())
+            .and_then(|t| {
+                if by_release {
+                    t.release.as_deref()
+                } else {
+                    t.milestone.as_deref()
+                }
+            })
             .unwrap_or("")
             .trim()
             .to_string()
@@ -126,7 +162,13 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         .items_of(&sys.name)
         .filter(|i| i.kind == Kind::Milestone && i.location == Location::Archived)
         .collect();
-    let is_closed = |m: &str| closed.iter().any(|c| same(&c.id, m) || same(&c.title, m));
+    let is_closed = |m: &str| {
+        if by_release {
+            made.iter().any(|v| same(v, m))
+        } else {
+            closed.iter().any(|c| same(&c.id, m) || same(&c.title, m))
+        }
+    };
     for i in &tickets {
         let m = milestone(i);
         if (counted(i) || shown(i))
@@ -168,11 +210,14 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         cards.sort_by_key(|i| (rank(i), tickets::order(i)));
         out.push(json!({
             "key": c.key, "id": c.id, "title": c.title, "done": finished, "total": total,
-            "all_done": c.id.is_some() && total > 0 && finished == total,
+            "all_done": !by_release && c.id.is_some() && total > 0 && finished == total,
             "tickets": cards.iter().map(|i| card(i)).collect::<Vec<_>>(),
         }));
     }
-    Ok(json!({"system": sys.name, "done_status": done, "columns": out}))
+    Ok(
+        json!({"system": sys.name, "by": if by_release { "release" } else { "milestone" },
+              "done_status": done, "columns": out}),
+    )
 }
 
 /// WEB-012: tags HEAD as a release, as `release create` does; the page shows the push command.
@@ -193,8 +238,104 @@ pub(crate) fn create_release(
     let c = releases::create(&ws, &sys.name, version, e.notes.as_deref()).map_err(|e| (422, e))?;
     Ok(
         json!({"system": sys.name, "version": version, "tag": c.tag, "commit": c.commit,
-              "warnings": c.warnings}),
+              "warnings": c.warnings, "cleared": c.cleared}),
     )
+}
+
+/// WEB-012: a planned release against what has happened, as `release notes` shows it, with
+/// the generated notes of the unreleased changes for the page to start a release from.
+fn plan_review(ws: &Workspace, system_name: &str, version: &str) -> Result<Json, (u16, String)> {
+    let review = plans::review(ws, system_name, version).map_err(|e| (422, e))?;
+    let unreleased = releases::release(ws, system_name, None).map_err(|e| (422, e))?;
+    let tickets = |l: &[usize]| -> Vec<Json> {
+        l.iter()
+            .map(|n| {
+                let i = &ws.items[*n];
+                let t = i.ticket.as_ref();
+                json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
+                       "status": t.and_then(|t| t.status.clone()),
+                       "release": t.and_then(|t| t.release.clone())})
+            })
+            .collect()
+    };
+    let p = &review.plan;
+    Ok(json!({"plan": {
+        "system": p.system, "version": p.version, "tag": p.tag, "title": p.title,
+        "notes": p.notes, "generated": unreleased.notes(ws),
+        "suggested_version": releases::suggest(ws, &unreleased),
+        "ready": tickets(&review.ready), "unfinished": tickets(&review.unfinished),
+        "not_planned": tickets(&review.not_planned), "no_commits": tickets(&review.no_commits),
+        "warnings": review.warnings,
+    }}))
+}
+
+/// WEB-012: plans a release (`version` from the body; refused when it is planned already) or
+/// changes the plan of `version` (404 when there is none).
+pub(crate) fn plan_write(
+    ctx: &Ctx,
+    system_name: &str,
+    version: Option<&str>,
+    body: &str,
+) -> Result<(u16, Json), (u16, String)> {
+    #[derive(Deserialize)]
+    struct In {
+        version: Option<String>,
+        title: Option<String>,
+        notes: Option<String>,
+        rename: Option<String>,
+    }
+    let e: In = parse(body)?;
+    let ws = open(ctx)?;
+    let sys = system(&ws, system_name)?;
+    let creating = version.is_none();
+    let version = version
+        .map(String::from)
+        .or(e.version)
+        .map(|v| v.trim().to_string())
+        .ok_or((400, "bad request: no version".to_string()))?;
+    let exists = plans::plan(&ws, &sys.name, &version)
+        .map_err(|e| (422, e))?
+        .is_some();
+    match (creating, exists) {
+        (true, true) => return Err((409, format!("release `{version}` is planned already"))),
+        (false, false) => {
+            let msg = format!("system `{}` has no planned release `{version}`", sys.name);
+            return Err((404, msg));
+        }
+        _ => {}
+    }
+    let edit = PlanEdit {
+        title: e.title,
+        notes: e.notes,
+        rename: e.rename,
+    };
+    let c = plans::edit(&ws, &sys.name, &version, &edit).map_err(|e| (422, e))?;
+    let saved = plans::save(&ws, &sys.name, &c).map_err(crate::config::stale)?;
+    let now = edit.rename.as_deref().map_or(version.as_str(), str::trim);
+    Ok((
+        if c.created { 201 } else { 200 },
+        json!({"system": sys.name, "version": now, "warning": saved.warning}),
+    ))
+}
+
+/// WEB-011: promotes milestone `id` to the plan of the version in the body.
+pub(crate) fn promote_milestone(
+    ctx: &Ctx,
+    system_name: &str,
+    id: &str,
+    body: &str,
+) -> Result<Json, (u16, String)> {
+    #[derive(Deserialize)]
+    struct In {
+        version: String,
+    }
+    let e: In = parse(body)?;
+    let ws = open(ctx)?;
+    let sys = system(&ws, system_name)?;
+    let version = e.version.trim();
+    let c = plans::promote(&ws, &sys.name, id, version).map_err(|e| (422, e))?;
+    let saved = plans::save(&ws, &sys.name, &c).map_err(crate::config::stale)?;
+    Ok(json!({"system": sys.name, "version": version, "warning": saved.warning}))
 }
 
 /// WEB-012: without a version, the system's releases, newest first; with
@@ -212,9 +353,33 @@ pub(crate) fn release(
             Ok(v) => (v, None),
             Err(e) => (Vec::new(), Some(e)),
         };
-        return Ok(json!({"system": sys.name, "versions": versions, "error": error}));
+        // The plans whose tag does not exist yet, lowest version first.
+        let (plans_found, planned_error) = match plans::plans(&ws, &sys.name) {
+            Ok(p) => (p, None),
+            Err(e) => (Vec::new(), Some(e)),
+        };
+        let planned: Vec<Json> = plans_found
+            .into_iter()
+            .rev()
+            .filter(|p| !p.tagged)
+            .map(|p| {
+                let (done, total) = plans::progress(&ws, &sys.name, &p.version);
+                json!({"version": p.version, "title": p.title, "done": done, "total": total})
+            })
+            .collect();
+        return Ok(
+            json!({"system": sys.name, "versions": versions, "planned": planned,
+                         "error": error.or(planned_error)}),
+        );
     };
     let version = Some(version).filter(|v| *v != "-");
+    if let Some(v) = version
+        && plans::plan(&ws, &sys.name, v)
+            .map_err(|e| (422, e))?
+            .is_some_and(|p| !p.tagged)
+    {
+        return plan_review(&ws, &sys.name, v);
+    }
     let r = releases::release(&ws, &sys.name, version).map_err(|e| (422, e))?;
     let item = |n: usize| {
         let i = &ws.items[n];

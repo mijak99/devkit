@@ -110,7 +110,7 @@ pub(crate) fn milestone_action(
     Ok(json!({"system": sys.name}))
 }
 
-fn stale(e: devkit_core::Error) -> (u16, String) {
+pub(crate) fn stale(e: devkit_core::Error) -> (u16, String) {
     match e {
         devkit_core::Error::Changed(_) | devkit_core::Error::Exists(_) => (409, STALE.to_string()),
         e => (500, e.to_string()),

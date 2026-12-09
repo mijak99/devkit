@@ -1,4 +1,4 @@
-//! Planned releases (REL-015, REL-016, REL-017, REL-019) over a temporary git repository.
+//! Planned releases (REL-015, REL-016, REL-017, REL-019, REL-020) over a temporary git repository.
 
 use devkit_core::Workspace;
 use devkit_core::plans::{self, PlanEdit};
@@ -384,4 +384,86 @@ fn renaming_and_releasing_a_plan() {
             .contains("is made")
     );
     assert!(assign(r, 2, "1.3.0").unwrap_err().contains("made already"));
+}
+
+// REL-020: a milestone becomes a plan; its tickets without a release join it.
+#[test]
+fn promoting_a_milestone() {
+    let dir = repo();
+    let r = dir.path();
+    write(
+        r,
+        "backlog/milestones/m-1 - mvp.md",
+        "---\nid: m-1\ntitle: \"MVP\"\n---\n\n## Description\n\nFirst release goals.\n",
+    );
+    write(
+        r,
+        "backlog/milestones/m-2 - later.md",
+        "---\nid: m-2\ntitle: \"Later\"\n---\n\n## Description\n\nMilestone: Later\n",
+    );
+    for (n, milestone) in [(1, "m-1"), (2, "MVP"), (3, "m-1")] {
+        let text = ticket(n, if n == 2 { "To Do" } else { "Done" }).replace(
+            "labels: []\n",
+            &format!("labels: []\nmilestone: {milestone}\n"),
+        );
+        write(r, &format!("backlog/tasks/task-{n} - T.md"), &text);
+    }
+    // TASK-4 was released in 1.0.0 and keeps that
+    write(r, "backlog/releases/1.0.0.md", "---\nversion: 1.0.0\n---\n");
+    let text = ticket(4, "Done").replace(
+        "labels: []\n",
+        "labels: []\nmilestone: m-1\nrelease: 1.0.0\n",
+    );
+    write(r, "backlog/tasks/task-4 - T.md", &text);
+    plan(r, "1.2.0", PlanEdit::default()).unwrap();
+    assign(r, 3, "1.2.0").unwrap();
+
+    let ws = open(r);
+    let err = plans::promote(&ws, "app", "m-1", "1.3.0").unwrap_err();
+    assert!(err.contains("TASK-3 (1.2.0)"), "{err}");
+    assert!(
+        plans::plan(&ws, "app", "1.3.0").unwrap().is_none(),
+        "nothing was written"
+    );
+    assert!(
+        plans::promote(&ws, "app", "m-9", "1.3.0")
+            .unwrap_err()
+            .contains("no active milestone")
+    );
+
+    assign(r, 3, "").unwrap();
+    let ws = open(r);
+    let change = plans::promote(&ws, "app", "MVP", "1.3.0").unwrap();
+    plans::save(&ws, "app", &change).unwrap();
+    let ws = open(r);
+    let p = plans::plan(&ws, "app", "1.3.0").unwrap().unwrap();
+    assert_eq!(
+        (p.title.as_deref(), p.notes.as_str()),
+        (Some("MVP"), "First release goals.")
+    );
+    assert_eq!(
+        ids(&ws, &plans::tickets(&ws, "app", "1.3.0")),
+        ["TASK-1", "TASK-2", "TASK-3"]
+    );
+    assert_eq!(
+        ids(&ws, &plans::tickets(&ws, "app", "1.0.0")),
+        ["TASK-4"],
+        "a made release is left alone"
+    );
+    let log = git(r, &["log", "-1", "--format=%B"]);
+    assert!(
+        log.contains("promote milestone m-1 to release 1.3.0") && log.contains("Task: TASK-3"),
+        "{log}"
+    );
+    assert!(
+        plans::promote(&ws, "app", "m-1", "1.3.0")
+            .unwrap_err()
+            .contains("planned already")
+    );
+
+    // only the default description line: no draft notes
+    let change = plans::promote(&ws, "app", "m-2", "1.4.0").unwrap();
+    plans::save(&ws, "app", &change).unwrap();
+    let p = plans::plan(&open(r), "app", "1.4.0").unwrap().unwrap();
+    assert_eq!((p.title.as_deref(), p.notes.as_str()), (Some("Later"), ""));
 }

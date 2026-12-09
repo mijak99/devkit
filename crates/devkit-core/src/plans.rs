@@ -8,7 +8,7 @@ use crate::item::{Item, Kind, Location};
 use crate::releases::{self, Release};
 use crate::tickets::{self, Saved, TicketEdit};
 use crate::workspace::Change;
-use crate::{TicketDoc, Value, Workspace};
+use crate::{Section, TicketDoc, Value, Workspace};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -128,6 +128,17 @@ pub fn plan(ws: &Workspace, system_name: &str, version: &str) -> Result<Option<P
     Ok(plans(ws, system_name)?
         .into_iter()
         .find(|p| p.version == version))
+}
+
+/// How many of the tickets planned in `version` are done, and how many there are.
+pub fn progress(ws: &Workspace, system_name: &str, version: &str) -> (usize, usize) {
+    let done = ws.done_status(system_name).ok().flatten();
+    let all = tickets(ws, system_name, version);
+    let finished = all
+        .iter()
+        .filter(|t| is_done(ws, **t, done.as_deref()))
+        .count();
+    (finished, all.len())
 }
 
 /// The active and completed tickets of `system_name` planned in `version`, in ID order.
@@ -322,11 +333,103 @@ pub fn edit(
     })
 }
 
+/// A milestone file's description, trimmed.
+fn description(src: &str) -> String {
+    let text = TicketDoc::parse(src).body().section(Section::Description);
+    text.unwrap_or_default().trim().to_string()
+}
+
+/// REL-020: the plan of `version` made from active milestone `milestone` (its ID
+/// or title): its title is the plan's goal, its description (unless it is only
+/// the `Milestone: <title>` line devkit writes) the draft notes, and the
+/// milestone's active and completed tickets that are in no release take the
+/// version. Refused when one is planned in a release that is not made.
+pub fn promote(
+    ws: &Workspace,
+    system_name: &str,
+    milestone: &str,
+    version: &str,
+) -> Result<PlanChange, String> {
+    let sys = system(ws, system_name)?;
+    let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    let m = ws
+        .items_of(system_name)
+        .find(|i| {
+            i.kind == Kind::Milestone
+                && i.location == Location::Active
+                && (same(&i.id, milestone) || same(&i.title, milestone))
+        })
+        .ok_or_else(|| format!("system `{system_name}` has no active milestone `{milestone}`"))?;
+    let all = plans(ws, system_name)?;
+    if all.iter().any(|p| p.version == version) {
+        return Err(format!("release `{version}` is planned already"));
+    }
+    let text = description(&read(ws, &m.path)?);
+    let notes = Some(text).filter(|t| !t.is_empty() && *t != format!("Milestone: {}", m.title));
+    let mut out = edit(
+        ws,
+        system_name,
+        version,
+        &PlanEdit {
+            title: Some(m.title.clone()),
+            notes,
+            rename: None,
+        },
+    )?;
+    let mut elsewhere = Vec::new();
+    for t in ws.items.iter().filter(|i| {
+        i.system == system_name
+            && i.kind == Kind::Ticket
+            && i.location != Location::Archived
+            && i.ticket
+                .as_ref()
+                .and_then(|t| t.milestone.as_deref())
+                .is_some_and(|v| same(v, &m.id) || same(v, &m.title))
+    }) {
+        match release_of(t).filter(|r| !r.is_empty()) {
+            Some(r) if all.iter().any(|p| p.version == r && !p.tagged) => {
+                elsewhere.push(format!("{} ({r})", t.id));
+            }
+            Some(_) => {}
+            None => {
+                let old = read(ws, &t.path)?;
+                let text = tickets::edit_unchecked(
+                    ws,
+                    sys,
+                    &old,
+                    &TicketEdit {
+                        release: Some(version.to_string()),
+                        ..TicketEdit::default()
+                    },
+                )?;
+                out.tickets.push(t.id.clone());
+                out.changes.push(Change {
+                    path: t.path.clone(),
+                    expected: Some(old),
+                    text: Some(text),
+                });
+            }
+        }
+    }
+    if !elsewhere.is_empty() {
+        return Err(format!(
+            "tickets of milestone `{}` are planned in another release: {}",
+            m.id,
+            elsewhere.join(", ")
+        ));
+    }
+    out.what = format!("promote milestone {} to release {version}", m.id);
+    Ok(out)
+}
+
 /// Writes a plan change as one operation, committed as ticket changes are
 /// (ADR 0023).
-pub fn save(ws: &Workspace, system_name: &str, c: &PlanChange) -> Result<Saved, String> {
-    let sys = system(ws, system_name)?;
-    tickets::save_many(ws, sys, &c.changes, &c.what, &c.tickets).map_err(|e| e.to_string())
+pub fn save(ws: &Workspace, system_name: &str, c: &PlanChange) -> crate::Result<Saved> {
+    let sys = ws.system(system_name).ok_or_else(|| crate::Error::Config {
+        path: PathBuf::from(crate::config::FILE_NAME),
+        message: format!("unknown system `{system_name}`"),
+    })?;
+    tickets::save_many(ws, sys, &c.changes, &c.what, &c.tickets)
 }
 
 /// REL-017: the plan of `version` against the unreleased changes.
