@@ -3,12 +3,13 @@
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::releases;
 use devkit_core::tickets;
+use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::Ctx;
 use crate::config::active_milestones;
 use crate::find::filter_from;
-use crate::request::{location, open, param, system};
+use crate::request::{location, open, param, parse, system};
 
 pub(crate) fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
@@ -120,9 +121,18 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
             Location::Archived => archived,
         }) && filter.matches(i.ticket.as_ref())
     };
+    // A closed milestone's value gets no column unless archived items are shown.
+    let closed: Vec<&Item> = ws
+        .items_of(&sys.name)
+        .filter(|i| i.kind == Kind::Milestone && i.location == Location::Archived)
+        .collect();
+    let is_closed = |m: &str| closed.iter().any(|c| same(&c.id, m) || same(&c.title, m));
     for i in &tickets {
         let m = milestone(i);
-        if (counted(i) || shown(i)) && column_of(&columns, &m).is_none() {
+        if (counted(i) || shown(i))
+            && column_of(&columns, &m).is_none()
+            && (archived || !is_closed(&m))
+        {
             columns.push(Column {
                 key: m.clone(),
                 id: None,
@@ -158,10 +168,33 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         cards.sort_by_key(|i| (rank(i), tickets::order(i)));
         out.push(json!({
             "key": c.key, "id": c.id, "title": c.title, "done": finished, "total": total,
+            "all_done": c.id.is_some() && total > 0 && finished == total,
             "tickets": cards.iter().map(|i| card(i)).collect::<Vec<_>>(),
         }));
     }
     Ok(json!({"system": sys.name, "done_status": done, "columns": out}))
+}
+
+/// WEB-012: tags HEAD as a release, as `release create` does; the page shows the push command.
+pub(crate) fn create_release(
+    ctx: &Ctx,
+    system_name: &str,
+    body: &str,
+) -> Result<Json, (u16, String)> {
+    #[derive(Deserialize)]
+    struct New {
+        version: String,
+        notes: Option<String>,
+    }
+    let e: New = parse(body)?;
+    let ws = open(ctx)?;
+    let sys = system(&ws, system_name)?;
+    let version = e.version.trim();
+    let c = releases::create(&ws, &sys.name, version, e.notes.as_deref()).map_err(|e| (422, e))?;
+    Ok(
+        json!({"system": sys.name, "version": version, "tag": c.tag, "commit": c.commit,
+              "warnings": c.warnings}),
+    )
 }
 
 /// WEB-012: without a version, the system's releases, newest first; with
@@ -214,6 +247,7 @@ pub(crate) fn release(
     Ok(json!({
         "system": r.system, "version": r.version, "tag": r.tag, "previous": r.previous,
         "suggested_version": releases::suggest(&ws, &r), "message": message,
+        "generated": version.is_none().then(|| r.notes(&ws)),
         "groups": groups, "partly_included": partial, "commits": commits,
     }))
 }

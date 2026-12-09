@@ -188,7 +188,24 @@ pub fn milestones(
             return Err(format!("no active milestone `{m}`"));
         }
     }
-    // A ticket's milestone names one by ID or title; it must keep naming one.
+    // A ticket's milestone names one by ID or title; it must keep naming one. Archiving one
+    // leaves the finished tickets that name it alone (WEB-009).
+    let archiving = active.iter().any(|i| {
+        !new.iter().any(|m| {
+            m.id.as_deref()
+                .is_some_and(|id| id.eq_ignore_ascii_case(&i.id))
+        })
+    });
+    let done = match archiving {
+        true => ws.done_status(&sys.name).map_err(|e| e.to_string())?,
+        false => None,
+    };
+    let finished = |t: &Item| {
+        let status = t.ticket.as_ref().and_then(|f| f.status.as_deref());
+        status
+            .zip(done.as_deref())
+            .is_some_and(|(s, d)| s.trim().eq_ignore_ascii_case(d.trim()))
+    };
     let named = |id: &str, title: &str, v: &str| {
         id.eq_ignore_ascii_case(v.trim()) || title.eq_ignore_ascii_case(v.trim())
     };
@@ -205,15 +222,16 @@ pub fn milestones(
                     named(&i.id, &i.title, v)
                         && !kept.is_some_and(|k| named(&i.id, k.title.trim(), v))
                 })
+                && (kept.is_some() || !finished(t))
         });
         if let Some(ids) = users(used) {
             let what = if kept.is_some() {
-                "renamed"
+                "renamed while they name it"
             } else {
-                "archived"
+                "archived while unfinished tickets name it"
             };
             return Err(format!(
-                "milestone `{}` is used by {ids}; it cannot be {what} while they name it",
+                "milestone `{}` is used by {ids}; it cannot be {what}",
                 i.id
             ));
         }
@@ -270,6 +288,40 @@ pub fn milestones(
         });
     }
     Ok(changes)
+}
+
+/// The active milestones as they are, for an edit that adds or removes one.
+fn active_list(ws: &Workspace, sys: &SystemDecl) -> Vec<Milestone> {
+    ws.items_of(&sys.name)
+        .filter(|i| i.kind == Kind::Milestone && i.location == Location::Active)
+        .map(|i| Milestone {
+            id: Some(i.id.clone()),
+            title: i.title.clone(),
+        })
+        .collect()
+}
+
+/// The file changes that add an active milestone titled `title` (WEB-011).
+pub fn add_milestone(ws: &Workspace, sys: &SystemDecl, title: &str) -> Result<Vec<Change>, String> {
+    let mut list = active_list(ws, sys);
+    list.push(Milestone {
+        id: None,
+        title: title.into(),
+    });
+    milestones(ws, sys, &list)
+}
+
+/// The file changes that close milestone `id`: its file moves to
+/// `backlog/archive/milestones`, refused while unfinished tickets name it
+/// (WEB-011). Its tickets keep their `milestone` value.
+pub fn close_milestone(ws: &Workspace, sys: &SystemDecl, id: &str) -> Result<Vec<Change>, String> {
+    let mut list = active_list(ws, sys);
+    let at = list
+        .iter()
+        .position(|m| m.id.as_deref().is_some_and(|i| i.eq_ignore_ascii_case(id)))
+        .ok_or_else(|| format!("no active milestone `{id}`"))?;
+    list.remove(at);
+    milestones(ws, sys, &list)
 }
 
 /// `src` with its frontmatter `title:` line set to `title`.

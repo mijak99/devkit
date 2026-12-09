@@ -1,5 +1,5 @@
 # Planning: UX
-Specs: WEB-011, WEB-012
+Specs: WEB-009, WEB-011, WEB-012
 
 What a person sees and does in the web UI's planning view: milestones with their tickets and progress, and releases with what they shipped. The rest of the UI (rail, filters, ticket reader, settings) is in [web-ux.md](web-ux.md) and [web-workspace-ux.md](web-workspace-ux.md); the server side in [web.md](web.md).
 
@@ -10,12 +10,14 @@ What a person sees and does in the web UI's planning view: milestones with their
 ## Milestones
 
 - The view follows the system filter as the board does: one system gives one row of columns, several give a lane per system headed by its name. Cards move only within their own lane.
-- Columns, left to right: **No milestone**, then each active milestone in ID order (`m-0`, `m-1`, …), then one column per milestone value that names no active milestone (an archived milestone, a typo), headed by the value as written, so nothing disappears.
+- Columns, left to right: **No milestone**, then each active milestone in ID order (`m-0`, `m-1`, …), then one column per milestone value that names no active milestone (a typo, a value that names nothing), headed by the value as written, so nothing disappears. A value that names a closed milestone is the exception (see below).
 - A ticket is in a milestone's column when its `milestone` is the milestone's ID or title, ignoring case.
 - A milestone's column is headed by its ID and title, and below them its progress: `3 of 8 done` and a bar. Done means the system's last configured status (the board's rightmost column). The count covers the milestone's active and completed tickets whatever the filters and toggles show; archived tickets do not count.
 - Cards are the board's cards plus the ticket's status. Within a column they are ordered by status in board order, then as the board orders them, so finished work sinks to the bottom.
 - The ticket filters and **Show completed** / **Show archived** apply to the cards as on the board. With a filter set, a column's card count shows the shown cards; the progress line does not change.
-- A line above the columns says that milestones are added, renamed and archived in Settings, linking there.
+- A line above the columns says that milestones are renamed and archived in Settings, linking there. Above each system's columns, **New milestone** opens a one-field form for the title, which keeps its text and open state when the page refreshes; **Add** creates the milestone as Settings does, with the next free ID.
+- A milestone with at least one active or completed ticket and all of them in the last status shows **All done** under its progress, with a **Close** button. Closing asks first (it moves the milestone file to the archive; its tickets keep their `milestone` value) and is refused with the reason if an unfinished ticket names the milestone, which cannot happen from the button. A milestone with unfinished tickets has no Close: move those tickets to another milestone or clear them first, or archive an empty milestone in Settings.
+- A closed milestone has no column, and neither do the tickets that still name it, so a closed milestone's work leaves the view. **Show archived** brings them back as the columns of unknown values, headed by the value as written.
 
 ## Assigning and moving
 
@@ -31,7 +33,8 @@ What a person sees and does in the web UI's planning view: milestones with their
 - Below, **Release notes**: shipped tickets grouped under their class label (`feat`, `fix`, …, `other`), each with the requirements it added or changed, then **Partly included** (the named tickets that are not done, left out when there are none), then **Commits without a ticket**, as `release notes` lists them. A release whose tag has a message shows it first as **Saved notes**.
 - Every ticket and requirement links to its item page; a commit links to its commit page.
 - The view refreshes when files change, like the other views. A new tag shows on reload.
+- For the unreleased changes, when there are some, a last section **Create release** holds a form: **Version**, filled with the suggested version (empty when there is none), and **Notes, saved as the tag's message**, filled with the generated notes, and **Create release**. What was typed stays when the page refreshes (not the cursor position); fields left alone follow the repository, and a draft is dropped when another address is opened. A refusal is shown as a message with the reason and nothing is lost. On success the page opens the new release, where a notice says the tag was created on which commit, that nothing is pushed, and gives `git push <remote> <tag>`, followed by any warning (uncommitted changes).
 
 ## Out of scope
 
-Composite releases (`release show`, REL-006) are not shown here. Creating a release is not part of this view.
+Composite releases (`release show`, REL-006) are not shown here.

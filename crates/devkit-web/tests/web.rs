@@ -1166,6 +1166,69 @@ fn planning_columns_and_assigning() {
     assert_eq!(columns(&p)[2], ("m-2".into(), 0, 1, s(&["TASK-1"])));
 }
 
+// WEB-009, WEB-011: New milestone, All done and Close, and what a closed milestone leaves in the view.
+#[test]
+fn adding_and_closing_milestones() {
+    let r = milestones();
+    let d = r.path();
+    let port = start(d);
+    let post = |path: &str, body: Value| call(port, "POST", path, Some(&body), &[]);
+    let keys = |q: &str| {
+        get(port, &format!("/api/planning{q}"))["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["key"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let p = get(port, "/api/planning");
+    assert_eq!(p["columns"][1]["all_done"], false, "m-1 has open tickets");
+    assert_eq!(p["columns"][2]["all_done"], false, "m-2 has no tickets");
+    assert_eq!(
+        p["columns"][0]["all_done"], false,
+        "no milestone is no milestone"
+    );
+    let (s, body) = post("/api/milestones/app/m-1/close", json!({}));
+    assert_eq!(s, 422, "{body}");
+    assert!(body.contains("unfinished"), "{body}");
+    assert!(d.join("backlog/milestones/m-1 - mvp.md").is_file());
+
+    for (id, file) in [
+        ("TASK-2", "task-2 - Two.md"),
+        ("TASK-3", "task-3 - Three.md"),
+    ] {
+        let m = if id == "TASK-2" { "m-1" } else { "MVP" };
+        write(d, &format!("backlog/tasks/{file}"), &planned(id, "Done", m));
+    }
+    assert_eq!(get(port, "/api/planning")["columns"][1]["all_done"], true);
+    let (s, body) = post("/api/milestones/app/m-1/close", json!({}));
+    assert_eq!(s, 200, "{body}");
+    assert!(d.join("backlog/archive/milestones/m-1 - mvp.md").is_file());
+    assert!(!d.join("backlog/milestones/m-1 - mvp.md").exists());
+    assert!(
+        fs::read_to_string(d.join("backlog/tasks/task-2 - Two.md"))
+            .unwrap()
+            .contains("milestone: m-1"),
+        "its tickets keep their value"
+    );
+    assert_eq!(
+        keys(""),
+        ["", "m-2", "old"],
+        "a closed milestone has no column"
+    );
+    assert!(
+        keys("?archived=1").contains(&"m-1".to_string()),
+        "unless archived items are shown"
+    );
+
+    let (s, body) = post("/api/milestones/app", json!({"title": "Next"}));
+    assert_eq!(s, 201, "{body}");
+    assert!(d.join("backlog/milestones/m-3 - next.md").is_file());
+    assert_eq!(keys(""), ["", "m-2", "m-3", "old"]);
+    let (s, _) = post("/api/milestones/app", json!({"title": " "}));
+    assert_eq!(s, 422);
+}
+
 fn git(r: &Path, args: &[&str]) {
     let out = std::process::Command::new("git")
         .args(args)
@@ -1179,8 +1242,9 @@ fn git(r: &Path, args: &[&str]) {
     );
 }
 
-// WEB-012, REL-008, REL-009, REL-013, REL-014: the releases offered, the unreleased
-// changes, and a release with its saved message, as `release notes` gives them.
+// WEB-012, REL-008, REL-009, REL-011, REL-012, REL-013, REL-014: the releases offered, the
+// unreleased changes, a release with its saved message as `release notes` gives them, and
+// creating one.
 #[test]
 fn release_view() {
     let r = milestones();
@@ -1249,6 +1313,36 @@ fn release_view() {
     assert_eq!(tagged["commits"].as_array().unwrap().len(), 1);
     let (status, _) = call(port, "GET", "/api/release/app/9.9.9", None, &[]);
     assert_eq!(status, 422);
+
+    // Creating a release: the page edits the generated notes, the tag keeps them.
+    assert!(rel["generated"].as_str().unwrap().contains("TASK-2"));
+    assert!(tagged["generated"].is_null());
+    let post = |body: Value| call(port, "POST", "/api/release/app", Some(&body), &[]);
+    for (version, notes, said) in [
+        ("0.0.9", "x", "not higher"),
+        ("0.1.0", "x", "exists"),
+        ("one", "x", "not a version"),
+        ("0.2.0", "  ", "empty"),
+    ] {
+        let (s, body) = post(json!({"version": version, "notes": notes}));
+        assert_eq!(s, 422, "{body}");
+        assert!(body.contains(said), "{body}");
+    }
+    assert_eq!(get(port, "/api/release/app")["versions"], json!(["0.1.0"]));
+    let (s, body) = post(json!({"version": " 0.2.0 ", "notes": "Edited notes"}));
+    assert_eq!(s, 201, "{body}");
+    let made: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        (made["tag"].as_str(), made["version"].as_str()),
+        (Some("v0.2.0"), Some("0.2.0"))
+    );
+    assert!(made["warnings"].as_array().unwrap().is_empty(), "{made}");
+    let created = get(port, "/api/release/app/0.2.0");
+    assert_eq!(created["message"], "Edited notes");
+    assert_eq!(created["commits"].as_array().unwrap().len(), 2);
+    let (s, body) = post(json!({"version": "0.3.0", "notes": "x"}));
+    assert_eq!(s, 422, "{body}");
+    assert!(body.contains("no unreleased changes"), "{body}");
 }
 
 // WEB-011, WEB-012: the nav and release sections keep the order planning-ux.md gives them.
@@ -1257,13 +1351,17 @@ fn planning_order_in_the_page() {
     let r = repo();
     let port = start(r.path());
     let (_, js) = call(port, "GET", "/app.js", None, &[]);
-    assert!(js.contains("const RELEASE_SECTIONS = [\"Saved notes\", \"Release notes\"];"));
+    assert!(js.contains(
+        "const RELEASE_SECTIONS = [\"Saved notes\", \"Release notes\", \"Create release\"];"
+    ));
     // Partly included tickets follow the shipped groups, before loose commits.
     let at_js = |s: &str| js.find(s).unwrap_or_else(|| panic!("{s}"));
     assert!(
         at_js("...r.groups.map(") < at_js("\"Partly included\"")
             && at_js("\"Partly included\"") < at_js("\"Commits without a ticket\"")
     );
+    // WEB-012: the page says the new tag is not pushed, and how to push it.
+    assert!(js.contains("Nothing is pushed: git push <remote> "));
     // Milestones and releases are unrelated: no column links to a release.
     assert!(!js.contains("Release view"));
     let (_, html) = call(port, "GET", "/", None, &[]);

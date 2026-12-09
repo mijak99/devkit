@@ -52,12 +52,17 @@ Each item SHALL have a page showing its content and its relations in both direct
 
 ### WEB-009: Configuration
 Status: approved
-A user SHALL be able to view and edit statuses, labels, milestones, systems, relation types and tag patterns. A change that would leave the configuration invalid SHALL be refused with the reason. A change is invalid when the edited file would not load, or when it would change what existing files mean: a status, label or milestone that an active or completed ticket uses is removed, a relation type or name that a relation uses is removed, or an existing item would belong to another system.
+A user SHALL be able to view and edit statuses, labels, milestones, systems, relation types and tag patterns. A change that would leave the configuration invalid SHALL be refused with the reason. A change is invalid when the edited file would not load, or when it would change what existing files mean: a status or label that an active or completed ticket uses is removed, a milestone is renamed or archived while an active or completed ticket names it (archiving one is allowed when every such ticket has the system's last configured status), a relation type or name that a relation uses is removed, or an existing item would belong to another system.
 
 #### Scenario: Removing a status in use
 - GIVEN a ticket with status `Review`
 - WHEN `Review` is removed from the statuses
 - THEN the change is refused, naming the ticket, and no file is written
+
+#### Scenario: Archiving a milestone
+- GIVEN milestone `m-1` named by one ticket with the last configured status and by one with another status
+- WHEN `m-1` is archived
+- THEN the change is refused, naming the unfinished ticket; once that ticket also has the last status the change is accepted and the file moves to `backlog/archive/milestones`
 
 #### Scenario: Duplicate system path
 - GIVEN a system with path `worker`
@@ -80,12 +85,17 @@ An item page SHALL show a Markdown item's text rendered (headings, lists, checkl
 
 ### WEB-011: Milestone planning
 Status: approved
-A planning view SHALL show, for each selected system, one column per active milestone and one for tickets without a milestone, each with its tickets and its progress: how many of its active and completed tickets have the system's last configured status. A ticket whose milestone names no active milestone SHALL get a column of its own, so nothing disappears. Moving a ticket to another column SHALL change only its milestone, writing the same file content as `task edit --milestone`.
+A planning view SHALL show, for each selected system, one column per active milestone and one for tickets without a milestone, each with its tickets and its progress: how many of its active and completed tickets have the system's last configured status. A ticket whose milestone names no active milestone SHALL get a column of its own, so nothing disappears. Moving a ticket to another column SHALL change only its milestone, writing the same file content as `task edit --milestone`. The view SHALL offer **New milestone**, which adds an active milestone as Settings does. A milestone with at least one active or completed ticket, all with the last configured status, SHALL be marked *All done* and offer **Close**, which archives it (WEB-009) and leaves its tickets' `milestone` value as it is; nothing closes a milestone by itself. A closed milestone SHALL get no column, nor a column for the value tickets still carry for it, unless archived items are shown. Closing is refused with the reason while an unfinished ticket names the milestone.
 
 #### Scenario: Assigning a ticket
 - GIVEN a ticket without a milestone and an active milestone `m-2`
 - WHEN the ticket is moved to the `m-2` column
 - THEN its file gets `milestone: m-2` and no other change, and `m-2`'s progress counts it
+
+#### Scenario: Closing a finished milestone
+- GIVEN milestone `m-1` whose tickets all have the last configured status
+- WHEN `m-1` is closed
+- THEN its file is in `backlog/archive/milestones`, its tickets are unchanged, and the planning view has no `m-1` column
 
 #### Scenario: Milestone named by title
 - GIVEN milestone `m-1` titled `MVP` and a ticket with `milestone: MVP`
@@ -94,7 +104,12 @@ A planning view SHALL show, for each selected system, one column per active mile
 
 ### WEB-012: Release view
 Status: approved
-A user SHALL be able to view the unreleased changes of a system and each of its releases: the shipped tickets with their requirements grouped as in the release notes (REL-004), the partly included tickets (REL-008), the commits without a ticket, and, for the unreleased changes, the suggested version (REL-013), with the same content as `release notes`. The system's releases SHALL be offered for choosing one.
+A user SHALL be able to view the unreleased changes of a system and each of its releases: the shipped tickets with their requirements grouped as in the release notes (REL-004), the partly included tickets (REL-008), the commits without a ticket, and, for the unreleased changes, the suggested version (REL-013), with the same content as `release notes`. The system's releases SHALL be offered for choosing one. For the unreleased changes a user SHALL be able to create the release: choose the version (the suggested one is offered) and edit the notes (the generated ones are offered), which creates the tag as `release create` does (REL-011) and is refused for the same reasons (REL-012), with nothing written, committed or pushed besides the tag. The page SHALL say that the tag is not pushed and how to push it.
+
+#### Scenario: Creating a release
+- GIVEN unreleased changes and the latest release `0.1.0`
+- WHEN the user creates `0.2.0` with notes they edited
+- THEN the tag `v0.2.0` exists with those notes as its message, and the release page shows them as saved notes
 
 ### WEB-013: Diagrams
 Status: approved

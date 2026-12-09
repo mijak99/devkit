@@ -17,8 +17,8 @@ mod pages;
 mod request;
 mod writes;
 
-use board::{board, planning, release};
-use config::{config_view, save_config};
+use board::{board, create_release, planning, release};
+use config::{config_view, milestone_action, save_config};
 use find::{facets, search};
 use pages::{detail, href, page};
 use request::{decode, open, param, read, ticket};
@@ -179,6 +179,15 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         (tiny_http::Method::Get, ["api", "release", s]) => json_ok(200, release(ctx, s, None)?),
         (tiny_http::Method::Get, ["api", "release", s, v]) => {
             json_ok(200, release(ctx, s, Some(v))?)
+        }
+        (tiny_http::Method::Post, ["api", "release", s]) => {
+            json_ok(201, create_release(ctx, s, &body)?)
+        }
+        (tiny_http::Method::Post, ["api", "milestones", s]) => {
+            json_ok(201, milestone_action(ctx, s, None, &body)?)
+        }
+        (tiny_http::Method::Post, ["api", "milestones", s, id, "close"]) => {
+            json_ok(200, milestone_action(ctx, s, Some(id), &body)?)
         }
         (tiny_http::Method::Get, ["api", "changes"]) => json_ok(200, changes(ctx, query)),
         (tiny_http::Method::Get, ["api", "search"]) => json_ok(200, search(ctx, query)?),

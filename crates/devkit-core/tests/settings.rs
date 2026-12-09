@@ -136,6 +136,59 @@ fn milestones() {
     );
 }
 
+// WEB-009, WEB-011: a milestone is archived while only finished tickets name it, and not
+// while an unfinished one does; adding and closing one are the same edit as in the settings.
+#[test]
+fn closing_and_adding_milestones() {
+    let dir = repo();
+    let r = dir.path();
+    let ws = Workspace::open(r).unwrap();
+    let app = ws.system("app").unwrap();
+
+    let err = settings::close_milestone(&ws, app, "m-1").unwrap_err();
+    assert!(
+        err.contains("`m-1` is used by TASK-1") && err.contains("unfinished"),
+        "{err}"
+    );
+    assert!(settings::close_milestone(&ws, app, "m-9").is_err());
+
+    write(
+        r,
+        "backlog/tasks/task-1 - One.md",
+        "---\nid: TASK-1\ntitle: One\nstatus: done\nlabels: [fix]\nmilestone: MVP\ndependencies: [TASK-2]\n---\n",
+    );
+    let ws = Workspace::open(r).unwrap();
+    let app = ws.system("app").unwrap();
+    // A finished ticket does not hold an archive, but it still holds a rename.
+    let keep = |id: &str, title: &str| Milestone {
+        id: Some(id.into()),
+        title: title.into(),
+    };
+    let err =
+        settings::milestones(&ws, app, &[keep("m-1", "Other"), keep("m-2", "Later")]).unwrap_err();
+    assert!(err.contains("renamed") && err.contains("TASK-1"), "{err}");
+    ws.write_all(&settings::close_milestone(&ws, app, "m-1").unwrap())
+        .unwrap();
+    assert!(r.join("backlog/archive/milestones/m-1 - mvp.md").is_file());
+    assert!(!r.join("backlog/milestones/m-1 - mvp.md").exists());
+    assert!(
+        fs::read_to_string(r.join("backlog/tasks/task-1 - One.md"))
+            .unwrap()
+            .contains("milestone: MVP"),
+        "the ticket keeps its value"
+    );
+
+    let ws = Workspace::open(r).unwrap();
+    let app = ws.system("app").unwrap();
+    assert!(settings::add_milestone(&ws, app, "  ").is_err());
+    ws.write_all(&settings::add_milestone(&ws, app, "Next").unwrap())
+        .unwrap();
+    assert!(
+        r.join("backlog/milestones/m-3 - next.md").is_file(),
+        "the next ID counts the closed milestone"
+    );
+}
+
 fn systems(ws: &Workspace) -> Vec<System> {
     ws.config
         .systems

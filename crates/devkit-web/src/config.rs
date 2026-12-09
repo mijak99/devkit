@@ -87,6 +87,36 @@ pub(crate) struct DevkitEdit {
     relations: Vec<RelationType>,
 }
 
+/// WEB-011: adds a milestone (`{"title": ...}`) or closes one, without a form version: the
+/// writes check the files they replace.
+pub(crate) fn milestone_action(
+    ctx: &Ctx,
+    system_name: &str,
+    close: Option<&str>,
+    body: &str,
+) -> Result<Json, (u16, String)> {
+    #[derive(Deserialize)]
+    struct New {
+        title: String,
+    }
+    let ws = open(ctx)?;
+    let sys = system(&ws, system_name)?;
+    let changes = match close {
+        Some(id) => settings::close_milestone(&ws, sys, id),
+        None => settings::add_milestone(&ws, sys, &parse::<New>(body)?.title),
+    }
+    .map_err(|e| (422, e))?;
+    ws.write_all(&changes).map_err(stale)?;
+    Ok(json!({"system": sys.name}))
+}
+
+fn stale(e: devkit_core::Error) -> (u16, String) {
+    match e {
+        devkit_core::Error::Changed(_) | devkit_core::Error::Exists(_) => (409, STALE.to_string()),
+        e => (500, e.to_string()),
+    }
+}
+
 pub(crate) const STALE: &str = "the file changed on disk after it was shown; reload to see it";
 
 /// WEB-009: a section's save, refused with 409 when its file changed since
@@ -94,10 +124,7 @@ pub(crate) const STALE: &str = "the file changed on disk after it was shown; rel
 pub(crate) fn save_config(ctx: &Ctx, section: &[&str], body: &str) -> Result<(), (u16, String)> {
     let ws = open(ctx)?;
     let refused = |e: String| (422, e);
-    let changed = |e: devkit_core::Error| match e {
-        devkit_core::Error::Changed(_) | devkit_core::Error::Exists(_) => (409, STALE.to_string()),
-        e => (500, e.to_string()),
-    };
+    let changed = stale;
     match section {
         ["devkit"] => {
             let e: ConfigEdit<DevkitEdit> = parse(body)?;

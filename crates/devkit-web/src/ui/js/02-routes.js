@@ -4,6 +4,8 @@ const VIEW_TITLES = { board: "Board", planning: "Planning", release: "Releases",
   settings: "Settings", item: "Item" };
 
 function route() {
+  releaseDraft = null; // typed text lasts over refreshes, not over opening another address
+  for (const k of Object.keys(milestoneDraft)) delete milestoneDraft[k];
   const hash = location.hash.slice(1) || "/board";
   const [path, query] = hash.split("?");
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);

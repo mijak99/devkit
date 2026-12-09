@@ -1,10 +1,10 @@
 ---
 id: TASK-69
 title: Close achieved milestones from Planning
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29T18:35:00Z'
-updated_date: '2026-11-29T18:35:00Z'
+updated_date: '2026-12-09T19:02:00Z'
 labels:
   - feat
 dependencies: []

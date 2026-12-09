@@ -580,6 +580,19 @@ body[data-reader=full] #view { display: none; }
   border-radius: var(--radius);
   background: var(--surface);
 }
+.release form.create { flex-direction: column; align-items: stretch; }
+.release form.create label { display: flex; flex-direction: column; gap: 4px; }
+.release form.create textarea {
+  font: inherit;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.release .notice { padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.new-milestone { margin: var(--sp-2) var(--sp-4) 0; }
+.new-milestone form { display: flex; gap: 6px; margin-top: 6px; }
+.all-done { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .release h1 { font-size: var(--t-xl); margin: 4px 0; }
 .release h2 { font-size: var(--t-lg); margin: 18px 0 6px; }
 .release h3 { font-size: var(--t-md); margin: 10px 0 4px; }
