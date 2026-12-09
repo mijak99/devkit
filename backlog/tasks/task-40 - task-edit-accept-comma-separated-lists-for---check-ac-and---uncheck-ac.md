@@ -4,9 +4,10 @@ title: 'task edit: accept comma-separated lists for --check-ac and --uncheck-ac'
 status: Done
 assignee: []
 created_date: '2026-11-15T18:01:00Z'
-updated_date: '2026-11-15T18:01:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - fix
+milestone: m-1
 dependencies: []
 ---
 
