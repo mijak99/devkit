@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: Promote a milestone to a planned release
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-09T20:03:00Z'
+updated_date: '2026-12-09T20:14:00Z'
 labels:
   - feat
 dependencies:
@@ -24,3 +24,16 @@ A milestone can become a planned release (ADR 0026, proposed): Promote to releas
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Done: plans::promote and release plan --from-milestone (core, CLI), POST /api/milestones/<s>/<id>/promote and Promote to release on a milestone column. Deviation from ADR 0026's wording recorded as ADR 0027 (Proposed): the milestone's title is the goal and its description the draft notes, because the description is usually only 'Milestone: <title>'. Rejecting ADR 0027 means changing plans::promote and REL-020 only.
+A ticket naming a made release or a release without a plan is skipped; a ticket planned in an unmade release refuses the whole promotion naming the tickets.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A milestone can be promoted to a planned release from the CLI (release plan --from-milestone) and from Planning; the milestone stays and its tickets keep their milestone. ADR 0027 (proposed) records the goal/notes choice for you to accept or reject.
+<!-- SECTION:FINAL_SUMMARY:END -->
