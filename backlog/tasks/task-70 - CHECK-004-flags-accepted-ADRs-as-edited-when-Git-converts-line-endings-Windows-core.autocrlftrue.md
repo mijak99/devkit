@@ -4,9 +4,10 @@ title: CHECK-004 flags accepted ADRs as edited when Git converts line endings (W
 status: Review
 assignee: []
 created_date: '2026-12-09T18:57:00Z'
-updated_date: '2026-12-09T19:02:00Z'
+updated_date: '2026-12-09T19:17:00Z'
 labels:
   - fix
+milestone: m-1
 dependencies: []
 ---
 
