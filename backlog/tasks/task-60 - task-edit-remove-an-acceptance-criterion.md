@@ -4,9 +4,10 @@ title: 'task edit: remove an acceptance criterion'
 status: Done
 assignee: []
 created_date: '2026-11-23T15:16:00Z'
-updated_date: '2026-11-26T16:15:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - feat
+milestone: m-1
 dependencies: []
 ---
 
