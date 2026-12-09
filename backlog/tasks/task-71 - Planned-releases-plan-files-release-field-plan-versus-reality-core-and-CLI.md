@@ -1,10 +1,10 @@
 ---
 id: TASK-71
 title: 'Planned releases: plan files, release field, plan versus reality (core and CLI)'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-09T19:38:00Z'
+updated_date: '2026-12-09T19:52:00Z'
 labels:
   - feat
 dependencies: []
@@ -34,4 +34,15 @@ A release can be planned before it is tagged (ADR 0026, proposed). Agreed behavi
 
 <!-- SECTION:NOTES:BEGIN -->
 ADR 0026 approved by the user, with one change: making a release clears the release value of the planned tickets that are not done (no slipped state); done tickets keep it. The tag is created first, then the tickets are edited. Supersedes the 'stay assigned and show as slipped' line in this description.
+
+Delivered core and CLI: plans.rs (plan files, review, rename, clear_unfinished), TicketFields.release and TicketEdit.release with validation, releases::create uses the plan's notes and clears unfinished planned tickets after the tag, release plan/list/notes/create in the CLI, schema v1 release-plan, release-list.planned, release-created.cleared, task release.
+Decisions: plan files are read by the releases code, not as workspace items (no item page, search or check yet; ADR consequence reworded); a file is a plan only when its frontmatter has a valid version; plan writes are committed like ticket edits (auto_commit) with Task trailers for renamed tickets; not planned = named by unreleased commits and in no release at all; archived tickets keep the old version on a rename.
+Review: two blockers fixed (commit warning dropped when clearing; rename of an uncommitted plan failed to commit), plus hand-written plan robustness, no-op edits, tests and docs; one re-review, the last small fixes were not re-reviewed.
+Not done: the web refresh does not watch backlog/releases (TASK-72).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Releases can be planned: release plan creates/edits/renames a plan file (goal, draft notes, version), task edit --release puts tickets in it, release notes <planned version> reviews it against the commits, and release create tags with the draft notes and then clears the release of planned tickets that are not done. All checks pass; devkit check has only the SYS-003 warning. Follow-ups: TASK-72 (web), TASK-73 (promote a milestone).
+<!-- SECTION:FINAL_SUMMARY:END -->
