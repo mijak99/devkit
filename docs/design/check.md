@@ -27,7 +27,7 @@ How `devkit check` turns flow's rules and the relation graph into findings.
 
 Git is reached through the `git` command (`core::git`), run in the repository root. Outside a repository CHECK-004 is skipped with a warning.
 
-**CHECK-004.** For each ADR, the versions are: the file at `adr_baseline` if one is configured, each commit changing it after that (`git log --reverse -- path`, contents by `git show`), and the working tree when it differs from the last commit. From the first version reading `Status: Accepted`, each next version must equal the previous one apart from its `Status:` line, which must then read `Superseded by NNNN`, unless the commit carries a `Migration:` trailer.
+**CHECK-004.** For each ADR, the versions are: the file at `adr_baseline` if one is configured, each commit changing it after that (`git log --reverse -- path`, contents by `git show`), and the working tree when it differs from the last commit. From the first version reading `Status: Accepted`, each next version must equal the previous one apart from its `Status:` line, which must then read `Superseded by NNNN`, unless the commit carries a `Migration:` trailer. Every version is compared with CRLF read as LF, because Git checks files out with CRLF under `core.autocrlf`.
 
 **CHECK-008.** `git log <since>..HEAD --no-merges --name-only` lists each commit with its changed files, and `commits::references` resolves its message as the commit-msg hook does ([commits.md](commits.md)). Each reference's problem is an error, and so is a commit naming no ticket through a `Task:` trailer or a subject item.
 

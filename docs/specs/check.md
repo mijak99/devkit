@@ -22,7 +22,7 @@ Two items of the same kind with the same ID in one system SHALL be an error nami
 
 ### CHECK-004: Accepted ADRs are immutable
 Status: approved
-A change to an ADR after the commit that set it to `Accepted`, other than setting `Status: Superseded by NNNN` or a change made by a migration commit (MIGR-004), SHALL be an error. Uncommitted changes count. Changes in commits up to the revision named by `adr_baseline` in the `[check]` section of `devkit.toml` SHALL NOT be reported; an ADR accepted at that revision counts as accepted there.
+A change to an ADR after the commit that set it to `Accepted`, other than setting `Status: Superseded by NNNN` or a change made by a migration commit (MIGR-004), SHALL be an error. Uncommitted changes count. A difference in line endings alone is not a change. Changes in commits up to the revision named by `adr_baseline` in the `[check]` section of `devkit.toml` SHALL NOT be reported; an ADR accepted at that revision counts as accepted there.
 
 ### CHECK-005: Supersession consistency
 Status: approved

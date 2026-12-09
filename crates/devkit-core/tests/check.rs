@@ -213,6 +213,35 @@ fn accepted_adrs_change_only_by_supersession_or_migration() {
     assert!(of(d, "CHECK-004")[0].contains("not a commit"));
 }
 
+// CHECK-004: a CRLF checkout of committed LF text is not a change
+#[test]
+fn adr_line_endings_are_not_changes() {
+    let r = repo_with_git();
+    let d = r.path();
+    let adr = "docs/adr/0002-second.md";
+    let crlf = |s: &str| s.replace('\n', "\r\n");
+    let text = fs::read_to_string(d.join(adr)).unwrap();
+    write(d, adr, &crlf(&text));
+    assert!(of(d, "CHECK-004").is_empty());
+
+    // Superseding through a CRLF file is still the allowed change.
+    write(
+        d,
+        adr,
+        &crlf(&text.replace("Accepted", "Superseded by 0003")),
+    );
+    assert!(of(d, "CHECK-004").is_empty());
+
+    // CRLF committed in history is no change either.
+    write(d, adr, &crlf(&text));
+    commit(d, "chore: crlf\n\nTask: TASK-1");
+    assert!(of(d, "CHECK-004").is_empty());
+
+    // A content change in a CRLF file is still reported.
+    write(d, adr, &crlf(&text.replace("B.", "B, changed.")));
+    assert_eq!(of(d, "CHECK-004").len(), 1);
+}
+
 // CHECK-005
 #[test]
 fn supersession_both_ways() {

@@ -185,7 +185,9 @@ fn without_status(text: &str) -> String {
 /// CHECK-004: from the commit that set `Status: Accepted`, every later
 /// version (the working tree included) may differ only by `Status:
 /// Superseded by NNNN`, unless a migration commit made the change. With
-/// `[check] adr_baseline`, history starts at the baseline's version.
+/// `[check] adr_baseline`, history starts at the baseline's version. Line
+/// endings are not content: Git checks files out with CRLF under
+/// `core.autocrlf`, so every version is compared with LF endings.
 fn adr_immutable(ws: &Workspace, f: &mut Vec<Finding>) {
     let baseline = ws.config.adr_baseline.as_deref();
     if let Some(b) = baseline
@@ -218,13 +220,13 @@ fn adr_immutable(ws: &Workspace, f: &mut Vec<Finding>) {
             Some((
                 format!("baseline {b}"),
                 false,
-                git::show(&ws.root, b, &path).ok()?,
+                lf(git::show(&ws.root, b, &path).ok()?),
             ))
         });
         let mut versions: Vec<(String, bool, String)> = start
             .into_iter()
             .chain(history.iter().filter_map(|c| {
-                let text = git::show(&ws.root, &c.hash, &path).ok()?;
+                let text = lf(git::show(&ws.root, &c.hash, &path).ok()?);
                 Some((
                     c.hash[..c.hash.len().min(7)].to_string(),
                     git::is_migration(&c.message),
@@ -232,7 +234,7 @@ fn adr_immutable(ws: &Workspace, f: &mut Vec<Finding>) {
                 ))
             }))
             .collect();
-        if let Ok(now) = std::fs::read_to_string(ws.root.join(&item.path))
+        if let Ok(now) = std::fs::read_to_string(ws.root.join(&item.path)).map(lf)
             && versions.last().is_some_and(|(.., last)| *last != now)
         {
             versions.push(("uncommitted changes".into(), false, now));
@@ -262,6 +264,10 @@ fn adr_immutable(ws: &Workspace, f: &mut Vec<Finding>) {
             }
         }
     }
+}
+
+fn lf(text: String) -> String {
+    text.replace("\r\n", "\n")
 }
 
 /// CHECK-005
