@@ -1,0 +1,31 @@
+---
+id: TASK-71
+title: 'Planned releases: plan files, release field, plan versus reality (core and CLI)'
+status: To Do
+assignee: []
+created_date: '2026-12-09T19:36:00Z'
+updated_date: '2026-12-09T19:36:00Z'
+labels:
+  - feat
+dependencies: []
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+A release can be planned before it is tagged (ADR 0026, proposed). Agreed behaviour:
+- A planned release is a file backlog/releases/<version>.md: version, optional title/goal, and the draft release notes as its text. It is per system. Planned until its tag exists, released after; no status is stored.
+- A ticket joins a planned release with a release: <version> frontmatter key (task edit --release <version>; --release "" clears). One planned release per ticket; Backlog.md keeps the unknown key.
+- The version is editable until the tag exists: renaming rewrites the file and the tickets' release values. After the tag it is refused.
+- release plan <system> <version> creates a plan; release list shows planned and tagged releases; release notes <system> <version> on a planned version shows the plan against what the commits say: ready (planned, done), not finished (planned, not done), not planned (named by unreleased commits, assigned to no release), and a warning when the version is not higher than the latest tag.
+- release create <system> <version> uses the plan's draft notes as the tag message when there are some (else generated, as today), and still works without a plan. It writes nothing but the tag. Planned tickets that are not done stay assigned to the now tagged release and show as slipped; moving them is a Planning action.
+- Milestones are untouched; a ticket can have both a milestone and a release.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 cargo test passes
+- [ ] #2 cargo clippy -- -D warnings passes
+- [ ] #3 cargo fmt --check passes
+- [ ] #4 devkit check passes
+<!-- DOD:END -->
