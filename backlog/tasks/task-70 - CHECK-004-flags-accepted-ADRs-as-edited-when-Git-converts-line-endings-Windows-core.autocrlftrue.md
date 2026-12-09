@@ -4,8 +4,9 @@ title: CHECK-004 flags accepted ADRs as edited when Git converts line endings (W
 status: To Do
 assignee: []
 created_date: '2026-12-09T18:57:00Z'
-updated_date: '2026-12-09T18:58:00Z'
-labels: []
+updated_date: '2026-12-09T18:59:00Z'
+labels:
+  - fix
 dependencies: []
 ---
 
@@ -46,3 +47,9 @@ Impact: on Windows with Git's default settings, devkit check always fails as soo
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: fix. No new spec; violates CHECK-004 (docs/specs/check.md), whose intent (Git-reported edits only) is already written. Risk: ambiguity low, impact low, reversibility easy, UI none.
+<!-- SECTION:NOTES:END -->
