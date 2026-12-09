@@ -4,9 +4,10 @@ title: Release contents count commits that only change backlog files, and list u
 status: Review
 assignee: []
 created_date: '2026-11-29T18:35:00Z'
-updated_date: '2026-11-29T18:41:00Z'
+updated_date: '2026-12-09T19:17:00Z'
 labels:
   - fix
+milestone: m-1
 dependencies: []
 ---
 
