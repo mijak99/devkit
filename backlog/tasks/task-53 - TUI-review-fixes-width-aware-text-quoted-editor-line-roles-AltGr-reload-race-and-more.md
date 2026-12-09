@@ -4,9 +4,10 @@ title: 'TUI review fixes: width-aware text, quoted editor, line roles, AltGr, re
 status: Done
 assignee: []
 created_date: '2026-11-19T20:20:00Z'
-updated_date: '2026-11-19T20:37:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - fix
+milestone: m-1
 dependencies: []
 ---
 
