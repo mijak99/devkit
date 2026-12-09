@@ -4,10 +4,16 @@ title: New tickets default to first state
 status: To Do
 assignee: []
 created_date: '2026-12-09T20:09:00Z'
-updated_date: '2026-12-09T20:09:00Z'
+updated_date: '2026-12-09T20:11:00Z'
 labels: []
 dependencies: []
 ---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+currently a new ticket gets the state of the selected TUI column. A new ticket should always end up in the first column.
+<!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
