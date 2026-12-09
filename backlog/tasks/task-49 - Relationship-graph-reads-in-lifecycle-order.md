@@ -4,9 +4,10 @@ title: Relationship graph reads in lifecycle order
 status: Done
 assignee: []
 created_date: '2026-11-18T20:26:00Z'
-updated_date: '2026-11-19T20:37:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - feat
+milestone: m-1
 dependencies: []
 ---
 
