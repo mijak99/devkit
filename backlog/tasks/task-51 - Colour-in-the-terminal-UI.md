@@ -4,9 +4,10 @@ title: Colour in the terminal UI
 status: Done
 assignee: []
 created_date: '2026-11-19T19:38:00Z'
-updated_date: '2026-11-19T19:48:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - feat
+milestone: m-1
 dependencies:
   - TASK-50
 ---
