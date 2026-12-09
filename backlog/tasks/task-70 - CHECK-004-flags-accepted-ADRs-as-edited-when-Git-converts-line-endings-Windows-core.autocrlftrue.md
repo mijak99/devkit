@@ -1,7 +1,7 @@
 ---
 id: TASK-70
 title: CHECK-004 flags accepted ADRs as edited when Git converts line endings (Windows, core.autocrlf=true)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T18:57:00Z'
 updated_date: '2026-12-09T18:59:00Z'
