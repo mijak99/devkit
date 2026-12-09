@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: Promote a milestone to a planned release
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-09T19:36:00Z'
+updated_date: '2026-12-09T20:03:00Z'
 labels:
   - feat
 dependencies:
