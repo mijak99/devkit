@@ -4,9 +4,10 @@ title: Board shows a moved card and a busy indicator before the server replies
 status: Done
 assignee: []
 created_date: '2026-11-15T18:25:00Z'
-updated_date: '2026-11-16T08:00:00Z'
+updated_date: '2026-12-09T19:18:00Z'
 labels:
   - feat
+milestone: m-1
 dependencies:
   - TASK-41
 ---
