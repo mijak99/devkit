@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "devkit-core",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "tempfile",
@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-index"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "devkit-core",
  "rusqlite",
@@ -484,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-tui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "devkit-core",
  "devkit-index",
@@ -495,7 +495,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "devkit-core",
  "devkit-index",
