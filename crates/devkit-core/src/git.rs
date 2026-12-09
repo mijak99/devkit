@@ -59,8 +59,10 @@ pub fn is_repository(dir: &Path) -> bool {
 }
 
 /// Commits `paths` (relative to `dir`, created, changed or deleted) with
-/// `message`, leaving anything else staged or modified alone. `Ok(false)`
-/// when `dir` is not in a repository.
+/// `message`, leaving anything else staged or modified alone. A path that is
+/// neither in the working tree nor known to git (a deleted file that was never
+/// committed) is left out. `Ok(false)` when `dir` is not in a repository or
+/// nothing is left to commit.
 pub fn commit_paths(
     dir: &Path,
     paths: &[String],
@@ -70,15 +72,26 @@ pub fn commit_paths(
     if !is_repository(dir) {
         return Ok(false);
     }
+    let known: Vec<&str> = paths
+        .iter()
+        .map(String::as_str)
+        .filter(|p| {
+            dir.join(p).exists()
+                || git(dir, &["ls-files", "--", p]).is_ok_and(|o| !o.trim().is_empty())
+        })
+        .collect();
+    if known.is_empty() {
+        return Ok(false);
+    }
     let mut add = vec!["add", "-A", "--"];
-    add.extend(paths.iter().map(String::as_str));
+    add.extend(&known);
     git(dir, &add)?;
     let mut commit = vec!["commit", "-q", "-m", message];
     if no_verify {
         commit.push("--no-verify");
     }
     commit.push("--");
-    commit.extend(paths.iter().map(String::as_str));
+    commit.extend(&known);
     git(dir, &commit)?;
     Ok(true)
 }

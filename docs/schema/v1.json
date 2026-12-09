@@ -228,7 +228,7 @@
     },
     {
       "type": "object",
-      "description": "`release list <system>`: the system's releases, newest first.",
+      "description": "`release list <system>`: the system's planned releases, then its made ones, newest first.",
       "properties": {
         "schema": { "const": 1 },
         "kind": { "const": "release-list" },
@@ -239,9 +239,10 @@
             "type": "object",
             "properties": {
               "version": { "type": "string" },
-              "tag": { "type": "string" }
+              "tag": { "type": "string" },
+              "planned": { "type": "boolean", "description": "Planned, not made yet: the tag does not exist." }
             },
-            "required": ["version", "tag"],
+            "required": ["version", "tag", "planned"],
             "additionalProperties": false
           }
         }
@@ -262,9 +263,39 @@
             "version": { "type": "string" },
             "tag": { "type": "string" },
             "commit": { "type": "string" },
+            "warnings": { "$ref": "#/$defs/strings" },
+            "cleared": { "$ref": "#/$defs/strings", "description": "The planned tickets that were not done and lost their release." }
+          },
+          "required": ["system", "version", "tag", "commit", "warnings", "cleared"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "kind", "release"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "`release plan <system> <version>` and `release notes` of a planned version: the plan and its tickets against what the commits since the latest release say.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "release-plan" },
+        "release": {
+          "type": "object",
+          "properties": {
+            "system": { "type": "string" },
+            "version": { "type": "string" },
+            "tag": { "type": "string", "description": "The tag the version takes under the system's pattern." },
+            "title": { "$ref": "#/$defs/text", "description": "The plan's goal." },
+            "notes": { "type": "string", "description": "The draft release notes." },
+            "path": { "type": "string" },
+            "tagged": { "type": "boolean" },
+            "ready": { "$ref": "#/$defs/planned_tickets", "description": "Planned tickets that are done." },
+            "unfinished": { "$ref": "#/$defs/planned_tickets", "description": "Planned tickets that are not done." },
+            "not_planned": { "$ref": "#/$defs/planned_tickets", "description": "Tickets that commits since the latest release name and the plan does not hold." },
+            "no_commits": { "$ref": "#/$defs/planned_tickets", "description": "Ready tickets that no commit since the latest release names." },
             "warnings": { "$ref": "#/$defs/strings" }
           },
-          "required": ["system", "version", "tag", "commit", "warnings"],
+          "required": ["system", "version", "tag", "title", "notes", "path", "tagged", "ready", "unfinished", "not_planned", "no_commits", "warnings"],
           "additionalProperties": false
         }
       },
@@ -324,6 +355,23 @@
       "additionalProperties": false
     },
     "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
+    "planned_tickets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "system": { "type": "string" },
+          "kind": { "$ref": "#/$defs/kind" },
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "path": { "type": "string" },
+          "status": { "$ref": "#/$defs/text" },
+          "release": { "$ref": "#/$defs/text", "description": "The planned release the ticket is in." }
+        },
+        "required": ["system", "kind", "id", "title", "path", "status", "release"],
+        "additionalProperties": false
+      }
+    },
     "release": {
       "type": "object",
       "description": "A release of one system: its version and tag (null for the unreleased changes, whose range runs to HEAD), and the earlier tag the range starts after.",
@@ -373,6 +421,7 @@
         "labels": { "$ref": "#/$defs/strings" },
         "assignee": { "$ref": "#/$defs/strings" },
         "milestone": { "$ref": "#/$defs/text" },
+        "release": { "$ref": "#/$defs/text", "description": "The planned release the ticket is in." },
         "dependencies": { "$ref": "#/$defs/strings" },
         "priority": { "$ref": "#/$defs/text" },
         "created_date": { "$ref": "#/$defs/text", "description": "As written in the file." },
@@ -382,7 +431,7 @@
       },
       "required": [
         "system", "id", "title", "status", "location", "path", "labels", "assignee",
-        "milestone", "dependencies", "priority", "created_date", "updated_date", "ac_done", "ac_total"
+        "milestone", "release", "dependencies", "priority", "created_date", "updated_date", "ac_done", "ac_total"
       ]
     },
     "task": {

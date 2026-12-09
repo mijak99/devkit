@@ -76,6 +76,8 @@ pub struct TicketFields {
     pub status: Option<String>,
     pub priority: Option<String>,
     pub milestone: Option<String>,
+    /// The planned release the ticket is in (ADR 0026).
+    pub release: Option<String>,
     pub created_date: Option<String>,
     pub updated_date: Option<String>,
     pub labels: Vec<String>,

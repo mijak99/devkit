@@ -1248,3 +1248,133 @@ fn tui_move_matches_task_edit() {
     );
     assert_eq!(bytes(a.path()), bytes(b.path()));
 }
+
+// REL-010, REL-015, REL-016, REL-017, REL-018, REL-019 through the binary; JSON against the schema.
+#[test]
+fn planned_releases() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    let toml = fs::read_to_string(d.join("devkit.toml")).unwrap();
+    fs::write(
+        d.join("devkit.toml"),
+        toml.replace("path = \".\"\n", "path = \".\"\ntag = \"v{version}\"\n"),
+    )
+    .unwrap();
+    ok(d, &["task", "edit", "1", "-l", "feat", "-s", "Done"]);
+    ok(d, &["task", "create", "Half done", "-l", "feat"]);
+    ok(d, &["task", "create", "Late", "-l", "feat", "-s", "Done"]);
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(d)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}");
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "t@example.com"]);
+    git(&["config", "user.name", "T"]);
+    fs::write(d.join("a.rs"), "a").unwrap();
+    git(&["add", "-A"]);
+    git(&[
+        "commit",
+        "-q",
+        "-m",
+        "feat: a\n\nTask: TASK-1\nTask: TASK-3",
+    ]);
+    let v = validator();
+    let valid = |args: &[&str]| {
+        let out: serde_json::Value = serde_json::from_str(&ok(d, args)).unwrap();
+        let errors: Vec<_> = v.iter_errors(&out).map(|e| e.to_string()).collect();
+        assert!(errors.is_empty(), "{args:?}: {errors:?}");
+        out
+    };
+
+    let planned = ok(
+        d,
+        &[
+            "release",
+            "plan",
+            "app",
+            "0.1.0",
+            "--title",
+            "First",
+            "--notes",
+            "Draft notes",
+        ],
+    );
+    assert!(
+        planned.starts_with("Planned release 0.1.0 of app (backlog/releases/0.1.0.md)."),
+        "{planned}"
+    );
+    assert!(d.join("backlog/releases/0.1.0.md").is_file());
+    for id in ["1", "2"] {
+        ok(d, &["task", "edit", id, "--release", "0.1.0"]);
+    }
+    let out = devkit(d, &["task", "edit", "3", "--release", "9.9.9"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no planned release `9.9.9`"));
+    assert!(ok(d, &["task", "1", "--plain"]).contains("Release: 0.1.0\n"));
+    assert_eq!(
+        ok(d, &["release", "list", "app"]),
+        "0.1.0  v0.1.0  (planned)\n"
+    );
+    let j = valid(&["release", "list", "app", "--json"]);
+    assert_eq!(j["releases"][0]["planned"], true);
+
+    // REL-017: the plan against what the commits say.
+    let review = ok(d, &["release", "notes", "app", "0.1.0"]);
+    assert!(
+        review.starts_with("# app 0.1.0 (planned, tag v0.1.0)\nFirst\n"),
+        "{review}"
+    );
+    assert!(
+        review.contains("\n## Ready\n\n- TASK-1 app one\n"),
+        "{review}"
+    );
+    assert!(
+        review.contains("\n## Not finished\n\n- TASK-2 Half done [To Do]\n"),
+        "{review}"
+    );
+    assert!(
+        review.contains("\n## Not planned (named by unreleased commits)\n\n- TASK-3 Late [Done]\n"),
+        "{review}"
+    );
+    assert!(
+        review.ends_with("\n## Draft notes\n\nDraft notes\n"),
+        "{review}"
+    );
+    let j = valid(&["release", "notes", "app", "0.1.0", "--json"]);
+    assert_eq!(j["release"]["ready"][0]["id"], "TASK-1");
+    assert_eq!(
+        j["release"]["not_planned"][0]["release"],
+        serde_json::Value::Null
+    );
+
+    // The version changes until the release is made, with its tickets.
+    let renamed = ok(d, &["release", "plan", "app", "0.1.0", "--rename", "0.2.0"]);
+    assert!(
+        renamed.starts_with("Updated release 0.2.0 of app"),
+        "{renamed}"
+    );
+    assert!(
+        doc(&ticket(d))
+            .frontmatter()
+            .unwrap()
+            .get_str("release")
+            .unwrap()
+            .unwrap()
+            == "0.2.0"
+    );
+
+    // REL-019: the draft is the tag message; unfinished tickets lose their release.
+    let made = valid(&["release", "create", "app", "0.2.0", "--json"]);
+    assert_eq!(made["release"]["cleared"], serde_json::json!(["TASK-2"]));
+    assert!(ok(d, &["release", "notes", "app", "0.2.0"]).ends_with("\nDraft notes\n"));
+    assert!(ok(d, &["task", "1", "--plain"]).contains("Release: 0.2.0\n"));
+    assert!(!ok(d, &["task", "2", "--plain"]).contains("Release:"));
+    assert_eq!(ok(d, &["release", "list", "app"]), "0.2.0  v0.2.0\n");
+    let out = devkit(d, &["release", "plan", "app", "0.2.0", "--title", "x"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("is made"));
+}

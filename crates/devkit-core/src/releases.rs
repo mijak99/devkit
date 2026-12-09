@@ -45,7 +45,7 @@ pub struct Shipped {
 }
 
 /// The system's `tag` pattern, which must hold `{version}` (REL-001).
-fn pattern<'a>(ws: &'a Workspace, system: &str) -> Result<&'a str, String> {
+pub(crate) fn pattern<'a>(ws: &'a Workspace, system: &str) -> Result<&'a str, String> {
     let sys = ws
         .system(system)
         .ok_or_else(|| format!("unknown system `{system}`"))?;
@@ -62,7 +62,7 @@ fn pattern<'a>(ws: &'a Workspace, system: &str) -> Result<&'a str, String> {
 }
 
 /// The versions of the tags following `pattern`, newest first.
-fn tagged_versions(ws: &Workspace, pattern: &str) -> Result<Vec<String>, String> {
+pub(crate) fn tagged_versions(ws: &Workspace, pattern: &str) -> Result<Vec<String>, String> {
     let tags = git::git(&ws.root, &["tag", "--list"])?;
     let mut v: Vec<String> = tags
         .lines()
@@ -236,19 +236,12 @@ pub struct Created {
     pub tag: String,
     pub commit: String,
     pub warnings: Vec<String>,
+    /// The planned tickets that were not done and lost their `release` (REL-019).
+    pub cleared: Vec<String>,
 }
 
-/// REL-011, REL-012: tags `HEAD` as release `version` of `system`, with
-/// `notes` or else the unreleased changes' generated notes as the message.
-/// Nothing else is written, committed or pushed. A version is three
-/// numbers (REL-012); hand-made pre-release tags are ordered but not made here.
-pub fn create(
-    ws: &Workspace,
-    system: &str,
-    version: &str,
-    notes: Option<&str>,
-) -> Result<Created, String> {
-    let pattern = pattern(ws, system)?;
+/// REL-012: a version is three dot-separated numbers without leading zeros.
+pub(crate) fn check_version(version: &str) -> Result<(), String> {
     let numbers = version.split('.').collect::<Vec<_>>();
     if numbers.len() != 3
         || numbers.iter().any(|n| {
@@ -261,6 +254,23 @@ pub fn create(
             "`{version}` is not a version: use three dot-separated numbers without leading zeros, such as 1.4.0"
         ));
     }
+    Ok(())
+}
+
+/// REL-011, REL-012, REL-019: tags `HEAD` as release `version` of `system`,
+/// with `notes`, else the plan's draft notes, else the unreleased changes'
+/// generated notes as the message. Then the planned tickets that are not done
+/// lose their `release`; nothing else is written, and nothing is pushed. A
+/// version is three numbers (REL-012); hand-made pre-release tags are ordered
+/// but not made here.
+pub fn create(
+    ws: &Workspace,
+    system: &str,
+    version: &str,
+    notes: Option<&str>,
+) -> Result<Created, String> {
+    let pattern = pattern(ws, system)?;
+    check_version(version)?;
     let tag = pattern.replace("{version}", version);
     if !git::git(&ws.root, &["tag", "--list", &tag])?
         .trim()
@@ -279,7 +289,14 @@ pub fn create(
     if r.commits.is_empty() {
         return Err(format!("system `{system}` has no unreleased changes"));
     }
-    let text = notes.map_or_else(|| r.notes(ws), |n| n.trim().to_string());
+    let drafted = crate::plans::plan(ws, system, version)?
+        .map(|p| p.notes)
+        .filter(|n| !n.trim().is_empty());
+    let text = match (notes, drafted) {
+        (Some(n), _) => n.trim().to_string(),
+        (None, Some(d)) => d,
+        (None, None) => r.notes(ws),
+    };
     if text.trim().is_empty() {
         return Err("the release notes are empty".into());
     }
@@ -300,10 +317,24 @@ pub fn create(
     let commit = git::git(&ws.root, &["rev-parse", "--short", "HEAD"])?
         .trim()
         .to_string();
+    // The tag is made, so a failure here is a warning, not a refusal.
+    let cleared = match crate::plans::clear_unfinished(ws, system, version) {
+        Ok((ids, warning)) => {
+            warnings.extend(warning);
+            ids
+        }
+        Err(e) => {
+            warnings.push(format!(
+                "the tag is made, but clearing the release of unfinished tickets failed: {e}"
+            ));
+            Vec::new()
+        }
+    };
     Ok(Created {
         tag,
         commit,
         warnings,
+        cleared,
     })
 }
 
@@ -412,7 +443,7 @@ fn version_of<'a>(pattern: &str, tag: &'a str) -> Option<&'a str> {
 /// never counts as the latest release), then a version with a pre-release
 /// suffix below the same version without one, suffixes dot-separated part by
 /// part with numbers below words.
-fn compare(a: &str, b: &str) -> Ordering {
+pub(crate) fn compare(a: &str, b: &str) -> Ordering {
     fn split(s: &str) -> (&str, Option<&str>) {
         s.split_once('-').map_or((s, None), |(c, p)| (c, Some(p)))
     }

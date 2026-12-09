@@ -4,7 +4,7 @@ code: REL
 ---
 # Releases
 
-Purpose: what a system has shipped and what is waiting to ship, recorded as git tags that no milestone affects.
+Purpose: what a system has shipped and what is waiting to ship, recorded as git tags that no milestone affects, and the releases being planned before they are made.
 
 ## Requirements
 
@@ -44,11 +44,11 @@ The unreleased changes of a system SHALL be its commits, shipped tickets and par
 
 ### REL-010: Listing releases
 Status: approved
-`release list <system>` SHALL list the system's releases, newest first, with their tags.
+`release list <system>` SHALL list the system's planned releases (REL-015) that are not made yet, then its releases, newest first, with their tags, marking the planned ones.
 
 ### REL-011: Creating a release
 Status: approved
-`release create <system> <version>` SHALL create an annotated tag on `HEAD` named by the system's pattern, whose message is the notes given or else the unreleased changes' generated notes, and SHALL change nothing else: no file, ticket or milestone is written, nothing is committed, and nothing is pushed. It SHALL print the command that pushes the tag.
+`release create <system> <version>` SHALL create an annotated tag on `HEAD` named by the system's pattern, whose message is the notes given or else the unreleased changes' generated notes, and SHALL change nothing else but what REL-019 gives: no file or milestone is written, nothing is pushed, and without a plan no ticket is written either. It SHALL print the command that pushes the tag.
 
 ### REL-012: Refused releases
 Status: approved
@@ -67,3 +67,38 @@ The unreleased changes SHALL come with a suggested version: the next major versi
 ### REL-014: Saved notes
 Status: approved
 The notes of a release whose tag has a message SHALL be that message; a release without one SHALL have generated notes. The generated notes SHALL stay available beside a saved message.
+
+### REL-015: Planned releases
+Status: approved
+`release plan <system> <version>` SHALL create the plan of a release that is not made yet: the file `backlog/releases/<version>.md` of the system, holding the version, an optional title (the goal) and the draft release notes as its text. On an existing plan it SHALL change the title and notes given. `--rename <version>` SHALL change the plan's version, and the `release` of every active or completed ticket planned in it with it. A file in that folder is a plan when its frontmatter has a `version` in that form. A plan SHALL be refused, and nothing written, for a version that is not three dot-separated numbers without leading zeros, that has a tag, or that another plan has; and a plan whose tag exists SHALL be fixed, as a record of what was planned. A release is planned until its tag exists; no status is stored.
+
+#### Scenario: Renaming a plan
+- GIVEN a plan `1.1.0` and two tickets planned in it
+- WHEN it is renamed to `1.3.0`
+- THEN the file is `1.3.0.md` and both tickets name `1.3.0`
+
+### REL-016: Planning tickets into a release
+Status: approved
+A ticket SHALL be put in a planned release with `task edit --release <version>`, which writes its `release` frontmatter key (and `task create --release`); `--release ""` removes it. A ticket SHALL be in at most one release. The edit SHALL be refused, naming the reason, when no plan has that version or when its tag exists. `task` SHALL show the ticket's release, and its JSON `release`. The key is independent of the ticket's `milestone`.
+
+### REL-017: Reviewing a plan
+Status: approved
+`release notes <system> <version>` of a planned version SHALL show the plan against what has happened: the planned tickets that are done (ready) and those that are not, the tickets that commits since the latest release name and that are in no release (not planned), the ready tickets that no commit since the latest release names, the draft notes, and a warning when the version is not higher than the latest release or when there are no unreleased changes.
+
+#### Scenario: A commit for a ticket nobody planned
+- GIVEN a plan `1.1.0`, a ticket `TASK-3` in no release and a commit since the latest release naming it
+- WHEN `release notes app 1.1.0` is run
+- THEN `TASK-3` is listed as not planned
+
+### REL-018: Plan output
+Status: approved
+`release plan` and `release notes` of a planned version SHALL print the plan's review, or with `--json` the `release-plan` envelope; `release list --json` SHALL mark each release as planned or not.
+
+### REL-019: Releasing a plan
+Status: approved
+`release create <system> <version>` of a planned version SHALL use the plan's draft notes as the tag message when no notes are given and the plan has some, else the generated notes, and SHALL be allowed without a plan (REL-011, REL-012). After the tag exists, the tickets planned in the version that are not done SHALL lose their `release`, as one commit when the system's `auto_commit` is on; done tickets SHALL keep it. The tag SHALL be created first, so the tagged commit does not change, and a failure to clear the tickets SHALL be a warning, not a refusal. The output SHALL name the tickets that lost their release.
+
+#### Scenario: An unfinished ticket
+- GIVEN a plan `1.3.0` with a done ticket and an unfinished one
+- WHEN `release create app 1.3.0` is run
+- THEN the tag `v1.3.0` exists with the draft notes, the unfinished ticket has no `release` and the done one still names `1.3.0`

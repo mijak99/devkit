@@ -10,7 +10,7 @@ Purpose: the ticket commands the flow skills and people use, with output for bot
 
 ### CLI-001: Ticket commands
 Status: approved
-devkit SHALL provide `task create`, `task <id>` (view), `task list` and `task edit`, accepting Backlog.md's flags for the operations the flow skills use: status (`-s`), labels (`-l`), plan (`--plan`), notes (`--append-notes`, `--notes`), final summary (`--final-summary`), acceptance criteria (`--ac`, `--check-ac`, `--uncheck-ac`, `--remove-ac`), assignee (`-a`), milestone, priority (`--priority high|medium|low`, any case, written lowercase as Backlog.md does) and dependencies. An unknown priority SHALL be an error with nothing written; an empty one clears it.
+devkit SHALL provide `task create`, `task <id>` (view), `task list` and `task edit`, accepting Backlog.md's flags for the operations the flow skills use: status (`-s`), labels (`-l`), plan (`--plan`), notes (`--append-notes`, `--notes`), final summary (`--final-summary`), acceptance criteria (`--ac`, `--check-ac`, `--uncheck-ac`, `--remove-ac`), assignee (`-a`), milestone, release (REL-016), priority (`--priority high|medium|low`, any case, written lowercase as Backlog.md does) and dependencies. An unknown priority SHALL be an error with nothing written; an empty one clears it.
 
 ### CLI-002: Append never overwrites
 Status: approved

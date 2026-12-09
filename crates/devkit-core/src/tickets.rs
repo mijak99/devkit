@@ -25,6 +25,8 @@ pub struct TicketEdit {
     pub assignee: Option<Vec<String>>,
     /// Sets the milestone; empty removes it.
     pub milestone: Option<String>,
+    /// Sets the planned release (ADR 0026), which must exist and not be tagged; empty removes it.
+    pub release: Option<String>,
     /// Sets the priority (`high`, `medium` or `low`, any case); empty removes it.
     pub priority: Option<String>,
     /// Replaces the blockers (LINK-003); empty clears them.
@@ -69,6 +71,7 @@ pub fn create(
     fm.set("updated_date", &now);
     fm.set("labels", &Value::List(vec![]));
     fm.set("dependencies", &Value::List(vec![]));
+    check_release(ws, sys, edit)?;
     let edit = TicketEdit {
         title: None,
         ..edit.clone()
@@ -85,6 +88,38 @@ pub fn create(
 /// unless the edit only places the ticket on the board (an ordinal alone).
 /// Fails, changing nothing, when any part of the edit cannot be made.
 pub fn edit(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    src: &str,
+    edit: &TicketEdit,
+) -> Result<String, String> {
+    check_release(ws, sys, edit)?;
+    edit_unchecked(ws, sys, src, edit)
+}
+
+/// A planned release a ticket is put in must exist and not be made yet (ADR 0026).
+fn check_release(ws: &Workspace, sys: &SystemDecl, edit: &TicketEdit) -> Result<(), String> {
+    let Some(v) = edit
+        .release
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    else {
+        return Ok(());
+    };
+    match crate::plans::plan(ws, &sys.name, v)? {
+        None => Err(format!(
+            "system `{}` has no planned release `{v}`; plan it with `release plan`",
+            sys.name
+        )),
+        Some(p) if p.tagged => Err(format!("release `{v}` is made already; plan a new one")),
+        Some(_) => Ok(()),
+    }
+}
+
+/// `edit` without the check of the planned release, for the edits that
+/// rename or release a plan.
+pub(crate) fn edit_unchecked(
     ws: &Workspace,
     sys: &SystemDecl,
     src: &str,
@@ -164,6 +199,13 @@ fn apply(
             fm.remove("milestone");
         }
         Some(m) => fm.set("milestone", &Value::Str(m.to_string())),
+        None => {}
+    }
+    match e.release.as_deref().map(str::trim) {
+        Some("") => {
+            fm.remove("release");
+        }
+        Some(r) => fm.set("release", &Value::Str(r.to_string())),
         None => {}
     }
     match e.priority.as_deref().map(|p| p.trim().to_lowercase()) {
@@ -308,6 +350,21 @@ pub fn save(
     what: &str,
     id: &str,
 ) -> crate::Result<Saved> {
+    save_many(ws, sys, changes, what, &[id.to_string()])
+}
+
+/// `save` for changes to several tickets: one commit with a `Task:` trailer for each (none
+/// when `ids` is empty).
+pub fn save_many(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    changes: &[Change],
+    what: &str,
+    ids: &[String],
+) -> crate::Result<Saved> {
+    if changes.is_empty() {
+        return Ok(Saved::default());
+    }
     ws.write_all(changes)?;
     let Ok(cfg) = ws.backlog_config(sys) else {
         return Ok(Saved::default());
@@ -320,7 +377,12 @@ pub fn save(
         .map(|c| c.path.to_string_lossy().replace('\\', "/"))
         .collect();
     let subject = format!("chore(backlog): {what}");
-    let message = format!("{subject}\n\nTask: {id}");
+    let trailers: Vec<String> = ids.iter().map(|id| format!("Task: {id}")).collect();
+    let message = if trailers.is_empty() {
+        subject.clone()
+    } else {
+        format!("{subject}\n\n{}", trailers.join("\n"))
+    };
     Ok(
         match crate::git::commit_paths(&ws.root, &paths, &message, cfg.bypass_git_hooks) {
             Ok(made) => Saved {

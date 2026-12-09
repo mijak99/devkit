@@ -1,6 +1,6 @@
 # Releases
-Specs: REL-001, REL-003, REL-004, REL-006, REL-008, REL-009, REL-010, REL-011, REL-012, REL-013, REL-014
-ADR: 0025
+Specs: REL-001, REL-003, REL-004, REL-006, REL-008, REL-009, REL-010, REL-011, REL-012, REL-013, REL-014, REL-015, REL-016, REL-017, REL-018, REL-019
+ADR: 0025, 0026
 
 How devkit works out what a system has shipped and is about to ship, and creates releases. A release is a git tag; milestones play no part ([ADR 0025](../adr/0025-releases-are-tags-independent-of-milestones.md)).
 
@@ -33,9 +33,19 @@ A composite release is `releases/<name>.toml` in a system's folder, one `system 
 
 ## Output
 
-`release list`, `release notes`, `release create` and `release show` print markdown-style text, or JSON with `--json` (`release-list`, `release-notes`, `release-created`, `release` in `docs/schema/v1.json`). The unreleased changes have `version` and `tag` null and a `suggested_version`.
+`release list`, `release plan`, `release notes`, `release create` and `release show` print markdown-style text, or JSON with `--json` (`release-list`, `release-plan`, `release-notes`, `release-created`, `release` in `docs/schema/v1.json`). `release notes` of a version that is planned and not tagged is a plan review (`release-plan`). The unreleased changes have `version` and `tag` null and a `suggested_version`.
+
+## Planned releases
+
+`plans.rs` reads and writes the plans of [ADR 0026](../adr/0026-planned-releases.md). They are read straight from `backlog/releases/*.md` of the system, not as workspace items: a plan has no item page and is not searched or checked, and the web refresh does not watch the folder (the web ticket adds that).
+
+- **A plan.** `Plan` is a file whose frontmatter has a `version` in the form REL-012 gives (other files in the folder are ignored), its `title` and the text as the draft notes, with its `tag` under the system's pattern and `tagged`, whether that tag exists. Plans are listed newest version first. The version is edited with `PlanEdit.rename`, which also rewrites the tickets that name it (active and completed ones; archived tickets keep the old version); once `tagged` the plan is fixed. An edit that changes nothing writes nothing.
+- **Edits.** `plans::edit` returns file changes (`PlanChange`), `plans::save` writes them as one operation and commits them as ticket changes are, with a `Task:` trailer for each ticket whose file changed (a rename), through `tickets::save_many`.
+- **Tickets.** A ticket's `release` frontmatter key is read into `TicketFields.release` and written by `TicketEdit.release`. `tickets::edit` and `create` refuse a version without a plan or with a tag; `edit_unchecked` is for the edits that rename or release a plan. `plans::tickets` are the active and completed tickets naming a version.
+- **Review.** `plans::review` takes the planned tickets (ready when done, as `Workspace::done_status` says, else unfinished), the tickets that the unreleased changes name (`Release::shipped` and `partial`) and that name no release, and the ready tickets no unreleased commit names. The warnings are the version not being above the latest tag and there being no unreleased changes.
+- **Releasing.** `releases::create` takes the notes given, else the plan's, else the generated ones. After `git tag` it calls `plans::clear_unfinished`, which edits the planned tickets that are not done (`release` removed) and saves them as one commit; a failure is a warning in `Created.warnings`, and `Created.cleared` lists the tickets.
 
 ## Where to look
 
-- `crates/devkit-core/src/releases.rs`; `crates/devkit-cli/src/release.rs`; `crates/devkit-web/src/board.rs` (`release`)
-- `crates/devkit-core/tests/releases.rs`; `crates/devkit-cli/tests/cli.rs` (`release_commands`)
+- `crates/devkit-core/src/releases.rs`, `crates/devkit-core/src/plans.rs`; `crates/devkit-cli/src/release.rs`; `crates/devkit-web/src/board.rs` (`release`)
+- `crates/devkit-core/tests/releases.rs`, `crates/devkit-core/tests/plans.rs`; `crates/devkit-cli/tests/cli.rs` (`release_commands`)

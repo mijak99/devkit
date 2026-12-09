@@ -11,7 +11,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 /// Bumped when `FileRecord` or the tables change shape.
-const FORMAT: u32 = 4;
+const FORMAT: u32 = 5;
 
 /// Opens the workspace at `root`, reading only the files that changed since
 /// the index last saw them. If the index cannot be used, every file is read

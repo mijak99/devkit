@@ -101,6 +101,7 @@ impl FileRecord {
             status: s("status"),
             priority: s("priority"),
             milestone: s("milestone"),
+            release: s("release"),
             created_date: s("created_date"),
             updated_date: s("updated_date"),
             labels: l("labels"),

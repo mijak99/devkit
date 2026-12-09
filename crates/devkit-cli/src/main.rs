@@ -195,6 +195,9 @@ struct Fields {
     /// Set the milestone; `-m ""` clears it.
     #[arg(short, long)]
     milestone: Option<String>,
+    /// Put the ticket in a planned release (see `release plan`); `--release ""` clears it.
+    #[arg(long)]
+    release: Option<String>,
     /// Set the priority (high, medium, low); `--priority ""` clears it.
     #[arg(long)]
     priority: Option<String>,

@@ -1,23 +1,45 @@
-//! `release list`, `release notes`, `release create` and `release show`
-//! (REL-004, REL-006, REL-008..REL-014).
+//! `release list`, `release plan`, `release notes`, `release create` and
+//! `release show` (REL-004, REL-006, REL-008..REL-019).
 
 use crate::common::{print_json, slash};
 use crate::{Out, SCHEMA};
 use clap::Subcommand;
 use devkit_core::Workspace;
+use devkit_core::plans::{self, PlanEdit, Review};
 use devkit_core::releases::{self, Release};
 use serde_json::{Value as Json, json};
 use std::collections::BTreeSet;
 
 #[derive(Subcommand)]
 pub enum ReleaseCmd {
-    /// The system's releases (git tags), newest first.
+    /// The system's planned releases, then its releases (git tags), newest first.
     List {
         system: String,
         #[command(flatten)]
         out: Out,
     },
-    /// A release's notes, or without a version the unreleased changes.
+    /// Plan a release, or change its plan: the goal, the draft notes and the version
+    /// (until it is made). Tickets join it with `task edit --release`.
+    Plan {
+        system: String,
+        version: String,
+        /// The goal; `--title ""` removes it.
+        #[arg(long)]
+        title: Option<String>,
+        /// The draft release notes.
+        #[arg(long, conflicts_with = "notes_file")]
+        notes: Option<String>,
+        /// Read the draft notes from a file, or `-` for standard input.
+        #[arg(long)]
+        notes_file: Option<String>,
+        /// Change the version of the plan.
+        #[arg(long)]
+        rename: Option<String>,
+        #[command(flatten)]
+        out: Out,
+    },
+    /// A release's notes, or without a version the unreleased changes; a planned
+    /// version shows its plan against what has happened.
     Notes {
         system: String,
         version: Option<String>,
@@ -27,7 +49,8 @@ pub enum ReleaseCmd {
         #[command(flatten)]
         out: Out,
     },
-    /// Tag HEAD as a release. Writes, commits and pushes nothing else.
+    /// Tag HEAD as a release. The planned tickets that are not done lose their release;
+    /// nothing else is written, and nothing is pushed.
     Create {
         system: String,
         version: String,
@@ -53,6 +76,23 @@ pub enum ReleaseCmd {
 pub fn run(ws: &Workspace, cmd: &ReleaseCmd) -> Result<(), String> {
     match cmd {
         ReleaseCmd::List { system, out } => list(ws, system, out.json),
+        ReleaseCmd::Plan {
+            system,
+            version,
+            title,
+            notes,
+            notes_file,
+            rename,
+            out,
+        } => {
+            let notes = read_notes(notes.as_deref(), notes_file.as_deref())?;
+            let edit = PlanEdit {
+                title: title.clone(),
+                notes,
+                rename: rename.clone(),
+            };
+            plan(ws, system, version, &edit, out.json)
+        }
         ReleaseCmd::Notes {
             system,
             version,
@@ -83,24 +123,148 @@ fn tag_of(ws: &Workspace, system: &str, version: &str) -> String {
         .map_or_else(String::new, |p| p.replace("{version}", version))
 }
 
-/// REL-010
+/// REL-010, REL-018: the planned releases, then the made ones.
 fn list(ws: &Workspace, system: &str, as_json: bool) -> Result<(), String> {
     let versions = releases::versions(ws, system)?;
+    let planned: Vec<String> = plans::plans(ws, system)?
+        .into_iter()
+        .filter(|p| !p.tagged)
+        .map(|p| p.version)
+        .collect();
+    let all: Vec<(&String, bool)> = planned
+        .iter()
+        .map(|v| (v, true))
+        .chain(versions.iter().map(|v| (v, false)))
+        .collect();
     if as_json {
-        let releases: Vec<Json> = versions
+        let releases: Vec<Json> = all
             .iter()
-            .map(|v| json!({"version": v, "tag": tag_of(ws, system, v)}))
+            .map(|(v, p)| json!({"version": v, "tag": tag_of(ws, system, v), "planned": p}))
             .collect();
         return print_json(
             &json!({"schema": SCHEMA, "kind": "release-list", "system": system, "releases": releases}),
         );
     }
-    if versions.is_empty() {
+    if all.is_empty() {
         println!("(no releases)");
     }
-    for v in &versions {
-        println!("{v}  {}", tag_of(ws, system, v));
+    for (v, p) in all {
+        let note = if p { "  (planned)" } else { "" };
+        println!("{v}  {}{note}", tag_of(ws, system, v));
     }
+    Ok(())
+}
+
+/// The notes text given by flag or file; `-` reads standard input.
+fn read_notes(notes: Option<&str>, file: Option<&str>) -> Result<Option<String>, String> {
+    Ok(match file {
+        Some("-") => Some(std::io::read_to_string(std::io::stdin()).map_err(|e| e.to_string())?),
+        Some(f) => Some(std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?),
+        None => notes.map(String::from),
+    })
+}
+
+/// REL-015: creates or changes a plan, then shows it as `release notes` would.
+fn plan(
+    ws: &Workspace,
+    system: &str,
+    version: &str,
+    edit: &PlanEdit,
+    as_json: bool,
+) -> Result<(), String> {
+    let c = plans::edit(ws, system, version, edit)?;
+    let saved = plans::save(ws, system, &c)?;
+    if let Some(w) = &saved.warning {
+        eprintln!("warning: {w}");
+    }
+    let shown = edit.rename.as_deref().map_or(version, str::trim);
+    let ws = Workspace::open(&ws.root).map_err(|e| e.to_string())?;
+    let review = plans::review(&ws, system, shown)?;
+    if !as_json {
+        let did = if c.created { "Planned" } else { "Updated" };
+        println!(
+            "{did} release {shown} of {system} ({}).\n",
+            slash(&review.plan.path)
+        );
+    }
+    print_review(&ws, &review, as_json)
+}
+
+fn status_of(ws: &Workspace, i: usize) -> String {
+    ws.items[i]
+        .ticket
+        .as_ref()
+        .and_then(|t| t.status.clone())
+        .unwrap_or_default()
+}
+
+/// REL-017: a planned release against what has happened.
+fn print_review(ws: &Workspace, r: &Review, as_json: bool) -> Result<(), String> {
+    if as_json {
+        let tickets = |l: &[usize]| -> Vec<Json> {
+            l.iter()
+                .map(|i| {
+                    let mut j = item(ws, *i);
+                    j["status"] = json!(status_of(ws, *i));
+                    j["release"] =
+                        json!(ws.items[*i].ticket.as_ref().and_then(|t| t.release.clone()));
+                    j
+                })
+                .collect()
+        };
+        let p = &r.plan;
+        return print_json(
+            &json!({"schema": SCHEMA, "kind": "release-plan", "release": {
+                "system": p.system, "version": p.version, "tag": p.tag, "title": p.title,
+                "notes": p.notes, "path": slash(&p.path), "tagged": p.tagged,
+                "ready": tickets(&r.ready), "unfinished": tickets(&r.unfinished),
+                "not_planned": tickets(&r.not_planned), "no_commits": tickets(&r.no_commits),
+                "warnings": r.warnings,
+            }}),
+        );
+    }
+    let p = &r.plan;
+    let mut s = format!("# {} {} (planned, tag {})\n", p.system, p.version, p.tag);
+    if let Some(t) = &p.title {
+        s += &format!("{t}\n");
+    }
+    for w in &r.warnings {
+        s += &format!("Warning: {w}\n");
+    }
+    let block = |title: &str, l: &[usize], show_status: bool| -> String {
+        if l.is_empty() {
+            return String::new();
+        }
+        let lines: String = l
+            .iter()
+            .map(|i| {
+                let it = &ws.items[*i];
+                let more = if show_status {
+                    format!(" [{}]", status_of(ws, *i))
+                } else {
+                    String::new()
+                };
+                format!("- {} {}{more}\n", it.id, it.title)
+            })
+            .collect();
+        format!("\n## {title}\n\n{lines}")
+    };
+    s += &block("Ready", &r.ready, false);
+    s += &block("Not finished", &r.unfinished, true);
+    s += &block(
+        "Not planned (named by unreleased commits)",
+        &r.not_planned,
+        true,
+    );
+    s += &block(
+        "Done, with no commits since the latest release",
+        &r.no_commits,
+        false,
+    );
+    if !p.notes.is_empty() {
+        s += &format!("\n## Draft notes\n\n{}\n", p.notes);
+    }
+    print!("{s}");
     Ok(())
 }
 
@@ -132,6 +296,12 @@ fn notes(
     generated: bool,
     as_json: bool,
 ) -> Result<(), String> {
+    if let Some(v) = version
+        && let Some(p) = plans::plan(ws, system, v)?
+        && !p.tagged
+    {
+        return print_review(ws, &plans::review(ws, system, v)?, as_json);
+    }
     let r = releases::release(ws, system, version)?;
     let saved = match version {
         Some(v) => releases::message(ws, system, v)?,
@@ -185,11 +355,7 @@ fn create(
     notes_file: Option<&str>,
     as_json: bool,
 ) -> Result<(), String> {
-    let from_file = match notes_file {
-        Some("-") => Some(std::io::read_to_string(std::io::stdin()).map_err(|e| e.to_string())?),
-        Some(f) => Some(std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?),
-        None => None,
-    };
+    let from_file = read_notes(None, notes_file)?;
     let c = releases::create(ws, system, version, notes.or(from_file.as_deref()))?;
     for w in &c.warnings {
         eprintln!("warning: {w}");
@@ -197,10 +363,17 @@ fn create(
     if as_json {
         return print_json(
             &json!({"schema": SCHEMA, "kind": "release-created", "release": {
-            "system": system, "version": version, "tag": c.tag, "commit": c.commit, "warnings": c.warnings}}),
+            "system": system, "version": version, "tag": c.tag, "commit": c.commit, "warnings": c.warnings,
+            "cleared": c.cleared}}),
         );
     }
     println!("Created tag {} on {}.", c.tag, c.commit);
+    if !c.cleared.is_empty() {
+        println!(
+            "Unfinished tickets lost their release: {}.",
+            c.cleared.join(", ")
+        );
+    }
     println!("Push it with: git push <remote> {}", c.tag);
     Ok(())
 }

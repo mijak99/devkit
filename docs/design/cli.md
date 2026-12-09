@@ -20,7 +20,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `renumber <ref> [--rewrite <file>]` | give an item the next ID and rewrite references to it |
 | `migrate [--dry-run]` | apply migrations and commit, or print their diff ([migrations.md](migrations.md)) |
 | `hook install`, `hook commit-msg <file>` | install and run the commit-msg hook ([commits.md](commits.md)) |
-| `release list <system>`, `release notes <system> [version]`, `release create <system> <version>`, `release show <system> <name>` | releases (git tags), their notes or the unreleased changes, creating a tag, composite releases ([releases.md](releases.md)) |
+| `release list <system>`, `release plan <system> <version>`, `release notes <system> [version]`, `release create <system> <version>`, `release show <system> <name>` | releases (git tags) and planned ones, their notes, a plan's review or the unreleased changes, creating a tag, composite releases ([releases.md](releases.md)) |
 | `serve [--port <n>] [--no-open]` | the web board on 127.0.0.1, printing its address ([web.md](web.md)) |
 | `tui [--serve [--port <n>] [--open]]` | the terminal board ([tui.md](tui.md)); with `--serve` also the web board, its address in the footer |
 | `instructions [topic]` | the agent usage guide, or one of its `##` sections |
