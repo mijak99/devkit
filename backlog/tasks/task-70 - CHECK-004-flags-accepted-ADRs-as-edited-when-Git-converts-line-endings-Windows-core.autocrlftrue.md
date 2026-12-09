@@ -1,7 +1,7 @@
 ---
 id: TASK-70
 title: CHECK-004 flags accepted ADRs as edited when Git converts line endings (Windows, core.autocrlf=true)
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-09T18:57:00Z'
 updated_date: '2026-12-09T19:02:00Z'
@@ -42,10 +42,10 @@ Impact: on Windows with Git's default settings, devkit check always fails as soo
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [x] #1 cargo test passes
+- [x] #2 cargo clippy -- -D warnings passes
+- [x] #3 cargo fmt --check passes
+- [x] #4 devkit check passes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -53,7 +53,7 @@ Impact: on Windows with Git's default settings, devkit check always fails as soo
 <!-- SECTION:NOTES:BEGIN -->
 Triage: fix. No new spec; violates CHECK-004 (docs/specs/check.md), whose intent (Git-reported edits only) is already written. Risk: ambiguity low, impact low, reversibility easy, UI none.
 
-Fix: CHECK-004 compares every version (baseline, history, working tree) with CRLF read as LF (check.rs ). Spec CHECK-004 and design check.md state it. Bumped workspace and plugin version to 0.1.1. Review found no blockers; test extended to a CRLF blob in history. Follow-up candidate: workspace/history.rs:113 also uses raw ; may show the same CRLF noise.
+Fix: CHECK-004 compares every version (baseline, history, working tree) with CRLF read as LF (`lf` in check.rs). Spec CHECK-004 and design check.md state it. Bumped workspace and plugin version to 0.1.1. Review found no blockers; test extended to a CRLF blob in history. Follow-up candidate: workspace/history.rs:113 also uses a raw `git::show`; may show the same CRLF noise.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
