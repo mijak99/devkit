@@ -452,16 +452,14 @@ fn a_value_the_core_refuses_writes_nothing() {
 
 // TUI-005
 #[test]
-fn a_new_ticket_takes_the_columns_status() {
+fn a_new_ticket_takes_the_default_status_from_any_column() {
     let dir = repo(true);
     let mut a = app(dir.path());
-    press(&mut a, "lnBrand new");
+    press(&mut a, "llnBrand new");
     code(&mut a, KeyCode::Enter);
     let t = file(dir.path(), "task-4");
     assert!(
-        t.contains("title: Brand new")
-            && t.contains("status: In Progress")
-            && t.contains("tests pass"),
+        t.contains("title: Brand new") && t.contains("status: To Do") && t.contains("tests pass"),
         "{t}"
     );
     assert_eq!(

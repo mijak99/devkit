@@ -268,7 +268,6 @@ impl App {
         };
         let edit = TicketEdit {
             title: Some(title),
-            status: self.cols.get(self.col).map(|c| c.status.clone()),
             ..TicketEdit::default()
         };
         match tickets::create(&self.ws, sys, &edit) {

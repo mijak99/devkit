@@ -19,7 +19,7 @@ const HELP: &[&str] = &[
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
     "  K J          move up / down in the column",
-    "  n            new ticket in this column",
+    "  n            new ticket",
     "  / f Esc      search / filter / clear both",
     "  Tab          next system      q  quit",
     "Edit (board or ticket)",

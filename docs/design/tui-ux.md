@@ -33,7 +33,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 | board | `Enter` | open the ticket |
 | board | `H` `L` | move the ticket to the previous, next column |
 | board | `K` `J` | move the ticket up, down in its column |
-| board | `n` | new ticket in this column's status |
+| board | `n` | new ticket |
 | board | `/` | type search words |
 | board | `f` | set a filter |
 | board | `Esc` | clear words and filters |
@@ -56,7 +56,7 @@ The editing keys and `E` also work on the board, on the selected card; labels us
 
 - A one-line prompt shows the field name and the current value, editable with the usual keys: characters, Backspace, ← →, Home, End. Enter saves, Esc discards. Lists (labels, assignees) are comma-separated; an empty value clears.
 - **Status** and **priority** show the allowed values as a list: ↑ ↓ and Enter choose, Esc discards. Status lists the configured statuses; priority lists high, medium, low and none.
-- `n` asks for a title and creates the ticket in the selected column's status, with the Definition of Done items `task create` adds, then selects it.
+- `n` asks for a title and creates the ticket in the default status, whichever column is selected, with the Definition of Done items `task create` adds, then selects it.
 - `E` hands the terminal to the editor on the description; closing it saves. Unchanged text saves nothing.
 - A refused value shows the core's message ("unknown status `Bogus`; statuses: …") and writes nothing.
 
