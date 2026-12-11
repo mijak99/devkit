@@ -4,7 +4,7 @@ title: Honour or reject unsupported backlog/config.yml keys (auto_commit first)
 status: In Progress
 assignee: []
 created_date: '2026-11-14T20:56:00Z'
-updated_date: '2026-12-11T17:54:00Z'
+updated_date: '2026-12-11T19:46:00Z'
 labels:
   - feat
 dependencies: []
@@ -36,4 +36,6 @@ backlog/config.yml sets auto_commit: true, but devkit never reads it. BacklogCon
 
 <!-- SECTION:NOTES:BEGIN -->
 auto_commit and bypass_git_hooks implemented for the CLI ticket commands (CLI-010, design/cli.md Writing). Defaults are false, so existing repositories behave as before. Web writes do not commit. The other ignored keys (remote_operations, check_active_branches, active_branch_days, date_format, max_column_width, project_name) are still open: ACs 2 and 3.
+
+Decision 2026-12-11 (ACs 2 and 3): remote_operations, check_active_branches, active_branch_days, date_format, max_column_width and project_name are unsupported; record that in an ADR. devkit check warns once per config.yml key devkit does not read (new rule, warning only). Remove those keys from this repo's backlog/config.yml.
 <!-- SECTION:NOTES:END -->
