@@ -4,10 +4,11 @@ title: 'Planned releases: plan files, release field, plan versus reality (core a
 status: Review
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-11T17:54:00Z'
+updated_date: '2026-12-11T17:55:00Z'
 labels:
   - feat
 dependencies: []
+release: 0.2.0
 ---
 
 ## Description
