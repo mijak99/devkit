@@ -4,7 +4,7 @@ title: 'TUI: search results across tickets, requirements, ADRs and design'
 status: To Do
 assignee: []
 created_date: '2026-11-22T19:09:00Z'
-updated_date: '2026-11-22T19:09:00Z'
+updated_date: '2026-12-11T19:46:00Z'
 labels:
   - feat
 dependencies: []
@@ -21,6 +21,7 @@ The board's / search narrows tickets only, so a requirement, ADR or design doc n
 - [ ] #1 A search from the terminal board lists tickets, requirements, ADRs and design docs, the item named by the words first
 - [ ] #2 Choosing a result shows that item's text
 - [ ] #3 TUI spec updated (TUI-006) and covered by a test
+- [ ] #4 A word written as an ID without its dash (WEB006) finds that ID; the matching lives in devkit-core search, so CLI, web and terminal agree, and CLI-009 says so
 <!-- AC:END -->
 
 ## Definition of Done
