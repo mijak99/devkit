@@ -4,7 +4,7 @@ title: 'Web: tick checklist items on ticket pages'
 status: To Do
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-11-14T17:27:00Z'
+updated_date: '2026-12-11T19:46:00Z'
 labels:
   - feat
 dependencies:
@@ -32,3 +32,9 @@ A ticket's page shows its Acceptance Criteria and Definition of Done checklists 
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decision 2026-12-11: the terminal board does not get ticking in this ticket; follow-up ticket for it.
+<!-- SECTION:NOTES:END -->
