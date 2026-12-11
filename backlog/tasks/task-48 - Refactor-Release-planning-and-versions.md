@@ -4,11 +4,12 @@ title: 'Separate releases from milestones: releases are annotated git tags, list
 status: Review
 assignee: []
 created_date: '2026-11-16T08:02:00Z'
-updated_date: '2026-12-11T17:54:00Z'
+updated_date: '2026-12-11T17:55:00Z'
 labels:
   - feat
 dependencies:
   - TASK-67
+release: 0.2.0
 ---
 
 ## Description
