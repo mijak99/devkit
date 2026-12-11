@@ -4,10 +4,9 @@ title: Web Releases page, and New milestone in Planning
 status: Review
 assignee: []
 created_date: '2026-11-29T18:35:00Z'
-updated_date: '2026-12-11T17:47:00Z'
+updated_date: '2026-12-11T17:54:00Z'
 labels:
   - feat
-milestone: m-1
 dependencies:
   - TASK-48
 ---
