@@ -4,9 +4,10 @@ title: New tickets default to first state
 status: Review
 assignee: []
 created_date: '2026-12-09T20:09:00Z'
-updated_date: '2026-12-10T07:31:00Z'
+updated_date: '2026-12-11T17:47:00Z'
 labels:
   - fix
+milestone: m-1
 dependencies: []
 ---
 
