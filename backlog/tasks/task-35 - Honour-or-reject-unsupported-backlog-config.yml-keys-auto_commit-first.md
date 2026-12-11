@@ -4,10 +4,9 @@ title: Honour or reject unsupported backlog/config.yml keys (auto_commit first)
 status: In Progress
 assignee: []
 created_date: '2026-11-14T20:56:00Z'
-updated_date: '2026-11-15T15:13:00Z'
+updated_date: '2026-12-11T17:54:00Z'
 labels:
   - feat
-milestone: m-1
 dependencies: []
 priority: medium
 ---
