@@ -9,6 +9,12 @@ labels: []
 dependencies: []
 ---
 
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Tasks already released in previous versions should not show up in release planning for a later release
+<!-- SECTION:DESCRIPTION:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 cargo test passes
