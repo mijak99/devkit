@@ -4,7 +4,7 @@ title: task edit cannot remove an acceptance criterion
 status: To Do
 assignee: []
 created_date: '2026-11-15T18:30:00Z'
-updated_date: '2026-11-15T18:30:00Z'
+updated_date: '2026-12-11T19:46:00Z'
 labels:
   - feat
 dependencies: []
@@ -36,4 +36,6 @@ dependencies: []
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: class feat. Spec required (flow:spec). Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
+
+Duplicate of TASK-60 (Done), which added --remove-ac. Archived 2026-12-11.
 <!-- SECTION:NOTES:END -->
