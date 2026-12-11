@@ -4,10 +4,9 @@ title: Promote a milestone to a planned release
 status: Review
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-11T17:47:00Z'
+updated_date: '2026-12-11T17:54:00Z'
 labels:
   - feat
-milestone: m-1
 dependencies:
   - TASK-71
 ---
