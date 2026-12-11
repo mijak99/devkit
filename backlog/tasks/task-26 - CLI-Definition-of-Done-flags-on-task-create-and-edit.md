@@ -4,7 +4,7 @@ title: 'CLI: Definition of Done flags on task create and edit'
 status: To Do
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-11-14T17:27:00Z'
+updated_date: '2026-12-11T19:46:00Z'
 labels:
   - feat
 dependencies: []
@@ -13,7 +13,7 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Tickets carry a Definition of Done checklist (between DOD:BEGIN and DOD:END), and devkit reads and prints it, but no command changes it, so a ticket can reach Done with every DoD box unticked. Backlog.md 1.55.3 has --dod (add, on create and edit), --remove-dod, --check-dod and --uncheck-dod by index; devkit should take the same flags and write the same bytes. (Backlog.md's --remove-ac and --clear-ac are missing from devkit too; out of scope here.)
+Tickets carry a Definition of Done checklist (between DOD:BEGIN and DOD:END), and devkit reads and prints it, but no command changes it, so a ticket can reach Done with every DoD box unticked. Backlog.md 1.55.3 has --dod (add, on create and edit), --remove-dod, --check-dod and --uncheck-dod by index; devkit should take the same flags and write the same bytes. Golden files come from running Backlog.md 1.55.3 in a scratch repository, never on this backlog.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
