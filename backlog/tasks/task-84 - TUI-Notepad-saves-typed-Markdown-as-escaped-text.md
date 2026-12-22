@@ -14,8 +14,6 @@ dependencies: []
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 With VISUAL and EDITOR unset, E in the terminal board opens the description in Windows Notepad as a .md file. Notepad shows it formatted and saves typed Markdown symbols escaped (\*word\*) with a blank line between lines, so a typed table is not a table and the ticket view shows the symbols instead of rendering them.
-
-This is added as a ~~test line~~. It can be ignored.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
