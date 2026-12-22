@@ -144,12 +144,22 @@ fn editor_command() -> std::process::Command {
     cmd
 }
 
+/// The description file's suffix for `program`. Notepad shows a `.md` file
+/// formatted and saves typed Markdown symbols escaped, so it gets plain text.
+fn description_suffix(program: &std::ffi::OsStr) -> &'static str {
+    match Path::new(program).file_stem() {
+        Some(s) if s.eq_ignore_ascii_case("notepad") => ".txt",
+        _ => ".md",
+    }
+}
+
 fn edit(terminal: &mut DefaultTerminal, app: &mut App, req: EditRequest) {
     // A file with a name no one can guess, made for this edit alone and kept
     // until it is known whether the text was saved.
+    let mut editor = editor_command();
     let made = tempfile::Builder::new()
         .prefix(&format!("devkit-{}-", req.id))
-        .suffix(".md")
+        .suffix(description_suffix(editor.get_program()))
         .tempfile()
         .and_then(|f| f.keep().map_err(|e| e.error));
     let (file, tmp) = match made {
@@ -162,7 +172,7 @@ fn edit(terminal: &mut DefaultTerminal, app: &mut App, req: EditRequest) {
         return app.fail(format!("{}: {e}", tmp.display()));
     }
     ratatui::restore();
-    let ran = editor_command().arg(&tmp).status();
+    let ran = editor.arg(&tmp).status();
     *terminal = ratatui::init();
     match (ran, std::fs::read_to_string(&tmp)) {
         (Ok(s), Ok(text)) if s.success() => {
@@ -205,6 +215,18 @@ mod tests {
             [name],
             "an existing file is the program alone"
         );
+    }
+
+    // TUI-005: Notepad would save the Markdown of a .md file escaped.
+    #[test]
+    fn notepad_gets_the_description_as_plain_text() {
+        let suffix = |p: &str| description_suffix(p.as_ref());
+        for notepad in ["notepad", "NOTEPAD.EXE", "C:/Windows/notepad.exe"] {
+            assert_eq!(suffix(notepad), ".txt", "{notepad}");
+        }
+        for other in ["vi", "code", "notepad++.exe"] {
+            assert_eq!(suffix(other), ".md", "{other}");
+        }
     }
 
     // TUI-007: the stamp arrives from its own thread and is the repository's.
