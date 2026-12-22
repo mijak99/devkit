@@ -4,7 +4,7 @@ title: Markdown rendering in tui
 status: In Progress
 assignee: []
 created_date: '2026-12-22T07:23:00Z'
-updated_date: '2026-12-22T07:27:00Z'
+updated_date: '2026-12-22T07:33:00Z'
 labels:
   - feat
 dependencies: []
@@ -23,6 +23,12 @@ Render tables and basic markdown in ticket details
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+ticket_lines returns width-independent parts; a new devkit-tui/src/markdown.rs renders the free-text sections with pulldown-cmark and wraps them to the screen on each draw. is_comment moves to core so the web and terminal boards share it.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
