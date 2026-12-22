@@ -4,10 +4,16 @@ title: Markdown rendering in tui
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:23:00Z'
-updated_date: '2026-12-22T07:23:00Z'
+updated_date: '2026-12-22T07:24:00Z'
 labels: []
 dependencies: []
 ---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Render tables and basic markdown in ticket details
+<!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
