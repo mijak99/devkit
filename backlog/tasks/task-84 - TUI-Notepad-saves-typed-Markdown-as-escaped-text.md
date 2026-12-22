@@ -4,7 +4,7 @@ title: 'TUI: Notepad saves typed Markdown as escaped text'
 status: In Progress
 assignee: []
 created_date: '2026-12-22T07:50:00Z'
-updated_date: '2026-12-22T07:53:00Z'
+updated_date: '2026-12-22T07:54:00Z'
 labels:
   - fix
 dependencies: []
@@ -15,7 +15,7 @@ dependencies: []
 <!-- SECTION:DESCRIPTION:BEGIN -->
 With VISUAL and EDITOR unset, E in the terminal board opens the description in Windows Notepad as a .md file. Notepad shows it formatted and saves typed Markdown symbols escaped (\*word\*) with a blank line between lines, so a typed table is not a table and the ticket view shows the symbols instead of rendering them.
 
-This is added as a **test line**. It can be ignored.
+This is added as a ~~test line~~. It can be ignored.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
