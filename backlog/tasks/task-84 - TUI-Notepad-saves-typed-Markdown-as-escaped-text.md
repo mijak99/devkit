@@ -4,7 +4,7 @@ title: 'TUI: Notepad saves typed Markdown as escaped text'
 status: In Progress
 assignee: []
 created_date: '2026-12-22T07:50:00Z'
-updated_date: '2026-12-22T07:50:00Z'
+updated_date: '2026-12-22T07:53:00Z'
 labels:
   - fix
 dependencies: []
@@ -18,7 +18,7 @@ With VISUAL and EDITOR unset, E in the terminal board opens the description in W
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Notepad is given the description as a plain text file; other editors get a Markdown file
+- [x] #1 Notepad is given the description as a plain text file; other editors get a Markdown file
 - [ ] #2 Markdown typed in Notepad is saved as typed (checked by hand on Windows 11)
 <!-- AC:END -->
 
@@ -29,3 +29,9 @@ With VISUAL and EDITOR unset, E in the terminal board opens the description in W
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Review: no blockers or should-fixes. Nit left: a wrapper such as VISUAL="cmd /c notepad" still gets .md. Open: AC #2 needs a hand check in Notepad before Review; whether Notepad saves a .txt as typed is not verified by any test. Descriptions already saved escaped are not repaired.
+<!-- SECTION:NOTES:END -->
