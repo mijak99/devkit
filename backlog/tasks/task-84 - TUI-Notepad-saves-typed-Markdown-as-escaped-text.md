@@ -1,10 +1,10 @@
 ---
 id: TASK-84
 title: 'TUI: Notepad saves typed Markdown as escaped text'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-22T07:50:00Z'
-updated_date: '2026-12-22T07:54:00Z'
+updated_date: '2026-12-22T07:55:00Z'
 labels:
   - fix
 dependencies: []
@@ -19,7 +19,7 @@ With VISUAL and EDITOR unset, E in the terminal board opens the description in W
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Notepad is given the description as a plain text file; other editors get a Markdown file
-- [ ] #2 Markdown typed in Notepad is saved as typed (checked by hand on Windows 11)
+- [x] #2 Markdown typed in Notepad is saved as typed (checked by hand on Windows 11)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -35,3 +35,11 @@ With VISUAL and EDITOR unset, E in the terminal board opens the description in W
 <!-- SECTION:NOTES:BEGIN -->
 Review: no blockers or should-fixes. Nit left: a wrapper such as VISUAL="cmd /c notepad" still gets .md. Open: AC #2 needs a hand check in Notepad before Review; whether Notepad saves a .txt as typed is not verified by any test. Descriptions already saved escaped are not repaired.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+E in the terminal board gives Windows Notepad the description as a .txt file, so typed Markdown is saved as typed; other editors get a .md file (TUI-005). The user confirmed by hand in Notepad that it works. fmt, clippy and cargo test --all pass. Descriptions saved escaped before this fix are not repaired.
+
+Decisions: the choice goes by the program name 'notepad', so it applies to the default and to VISUAL/EDITOR alike; a wrapper such as 'cmd /c notepad' still gets .md.
+<!-- SECTION:FINAL_SUMMARY:END -->
