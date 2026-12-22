@@ -4,7 +4,7 @@ title: Released tasks shall not be visible in release planning
 status: To Do
 assignee: []
 created_date: '2026-12-11T17:57:00Z'
-updated_date: '2026-12-20T19:56:00Z'
+updated_date: '2026-12-22T07:30:00Z'
 labels: []
 dependencies: []
 ---
@@ -16,7 +16,9 @@ Tasks already released in previous versions should not show up in release planni
 
 
 
-Tickets have a Version property. (a separate PlannedVersion vs ReleasedVersion? or is state inferred from the release state. discuss and decide)
+Tickets have a Release property to track their planned/released version. 
+
+The planned/released state of the release is inferred from the release state.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
