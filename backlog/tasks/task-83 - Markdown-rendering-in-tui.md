@@ -4,7 +4,7 @@ title: Markdown rendering in tui
 status: Review
 assignee: []
 created_date: '2026-12-22T07:23:00Z'
-updated_date: '2026-12-22T07:39:00Z'
+updated_date: '2026-12-22T07:40:00Z'
 labels:
   - feat
 dependencies: []
@@ -44,5 +44,9 @@ Known limits left: cells beyond the header's column count are dropped (as on web
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The terminal ticket view renders Markdown in the description, plan, notes and final summary (TUI-004), using pulldown-cmark, which the web board already uses; no show-source toggle. Narrow tables wrap inside their cells. fmt, clippy and cargo test --all pass. devkit check fails only on TASK-81 (Done without a final summary), which this change does not touch.
+The terminal ticket view renders Markdown in the description, plan, notes and final summary (TUI-004), using pulldown-cmark, which the web board already uses. Narrow tables wrap inside their cells. fmt, clippy and cargo test --all pass. devkit check fails only on TASK-81 (Done without a final summary), which predates this change, so DoD #4 is not met as written.
+
+Decisions: no show-source toggle; single line breaks are kept, unlike on the web; table cells beyond the header's column count are not shown (an unescaped | in a cell splits it, also inside code), as on the web, and TUI-004 is worded to allow it.
+
+Follow-up candidates: '<!-- a --> trailing' still shows the comment on both boards, against the 'comments hidden' wording of TUI-004 and WEB-010; TASK-81 needs a final summary.
 <!-- SECTION:FINAL_SUMMARY:END -->
