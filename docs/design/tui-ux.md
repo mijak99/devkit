@@ -48,6 +48,23 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 
 The editing keys and `E` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
 
+## Ticket view
+
+The fields come first, then each section under its bold heading. The description, plan, notes and final summary are rendered:
+
+| Markdown | Shows as |
+|---|---|
+| heading | bold and underlined, without the `#` |
+| bold, italic, struck | the terminal's bold, italic and strikethrough |
+| list | `•` or the number, wrapped lines under the text; a task has `[x]` or `[ ]` |
+| table | columns separated by `│`, a rule under the header, long cells wrapped |
+| code | in its own colour; a block indented two cells. Without colour, inline code keeps its backticks |
+| quote | `│` at the left |
+| link, image | the text underlined, then the address dim in brackets when it differs |
+| HTML | as written; comments are hidden |
+
+Line breaks are kept as written. Acceptance criteria and Definition of Done show their items' text as written.
+
 ## Moving
 
 `L` moves the selected ticket to the next column and `H` to the previous: its status changes, it takes its natural place there (priority, then ID) and the selection goes with it. `K` and `J` place it above or below its neighbour. With words or filters set, the neighbour is the card shown above or below. Pressing a move that cannot happen (first card up, last column right) does nothing and says nothing.
@@ -101,7 +118,7 @@ Colour uses the terminal's named colours, so a theme changes it, and every meani
 | Selected card | reverse video, without other colours |
 | Top line | system cyan, search words and filters yellow |
 | Messages | errors red and bold, confirmations green; the key list dim |
-| Ticket view | the ticket's ID and title bold, section headings bold cyan, field names dim, a checked item green |
+| Ticket view | the ticket's ID and title bold, section headings bold cyan, field names dim, a checked item green, code magenta, link addresses dim |
 | Prompts and lists | border cyan, the chosen entry bold with `▶` |
 
 `NO_COLOR` set to anything but the empty string turns every colour off; bold and reverse video stay.

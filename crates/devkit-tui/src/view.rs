@@ -1,7 +1,8 @@
 //! Draws the model (TUI-002, TUI-004). No state of its own.
 
-use crate::app::{App, Modal, Role, Then, View};
+use crate::app::{App, Modal, Then, View};
 use crate::graph::Tone;
+use crate::markdown::{Face, Ink};
 use crate::text::{cut, tail, width as cells};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
@@ -297,7 +298,13 @@ fn reader(app: &App, f: &mut Frame, area: Rect) {
             .into_iter()
             .skip(*scroll)
             .take(usize::from(inner.height))
-            .map(|(l, role)| role_line(app, l, role))
+            .map(|row| {
+                Line::from(
+                    row.into_iter()
+                        .map(|(s, f)| Span::styled(s, face(app, f)))
+                        .collect::<Vec<_>>(),
+                )
+            })
             .collect()
     };
     f.render_widget(Paragraph::new(lines), inner);
@@ -314,22 +321,28 @@ fn tone(app: &App, t: Tone) -> Style {
     }
 }
 
-/// A line of the ticket view in the style of its role.
-fn role_line(app: &App, l: String, role: Role) -> Line<'static> {
-    match role {
-        Role::Plain => Line::raw(l),
-        Role::Title => Line::styled(l, bold()),
-        Role::Section => Line::styled(l, fg(app, Color::Cyan).patch(bold())),
-        Role::Checked => Line::styled(l, fg(app, Color::Green)),
-        Role::Field(n) if l.is_char_boundary(n) => {
-            let (name, rest) = l.split_at(n);
-            Line::from(vec![
-                Span::styled(name.to_string(), dim()),
-                Span::raw(rest.to_string()),
-            ])
+/// The style of a piece of the ticket view.
+fn face(app: &App, f: Face) -> Style {
+    let mut style = match f.ink {
+        Ink::Plain => Style::new(),
+        Ink::Title => bold(),
+        Ink::Section => fg(app, Color::Cyan).patch(bold()),
+        Ink::Name | Ink::Faint => dim(),
+        Ink::Checked => fg(app, Color::Green),
+        Ink::Heading => bold().add_modifier(Modifier::UNDERLINED),
+        Ink::Code => fg(app, Color::Magenta),
+    };
+    for (on, m) in [
+        (f.bold, Modifier::BOLD),
+        (f.italic, Modifier::ITALIC),
+        (f.underline, Modifier::UNDERLINED),
+        (f.struck, Modifier::CROSSED_OUT),
+    ] {
+        if on {
+            style = style.add_modifier(m);
         }
-        Role::Field(_) => Line::raw(l),
     }
+    style
 }
 
 fn centered(area: Rect, width: u16, height: u16) -> Rect {

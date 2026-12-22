@@ -7,6 +7,18 @@
 
 use crate::{Error, Result};
 
+/// Whether `h` holds nothing but HTML comments, which a rendered view hides.
+pub fn is_comment(h: &str) -> bool {
+    let mut rest = h.trim();
+    while let Some(after) = rest.strip_prefix("<!--") {
+        let Some(end) = after.find("-->") else {
+            return false;
+        };
+        rest = after[end + 3..].trim_start();
+    }
+    rest.is_empty()
+}
+
 /// Free-text sections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {

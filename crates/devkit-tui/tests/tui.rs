@@ -869,7 +869,7 @@ fn filter_values_cover_every_ticket_of_the_system() {
 
 // TUI-004
 #[test]
-fn the_ticket_view_keeps_the_indentation_of_the_file() {
+fn the_ticket_view_indents_nested_lists() {
     let dir = repo(true);
     let t = file(dir.path(), "task-1")
         .replace("Lock accounts", "Lock accounts\n  - indented\n    - deeper");
@@ -878,7 +878,7 @@ fn the_ticket_view_keeps_the_indentation_of_the_file() {
     code(&mut a, KeyCode::Enter);
     let s = screen(&mut a, 80, 40);
     assert!(
-        s.contains("│  - indented") && s.contains("│    - deeper"),
+        s.contains("│• indented") && s.contains("│  • deeper"),
         "{s}"
     );
 }
@@ -1186,4 +1186,161 @@ fn bypass_git_hooks_skips_the_hook() {
     let mut a = app(r);
     press(&mut a, "L");
     assert_eq!(commits(r), 2);
+}
+
+/// The ticket view of TASK-1 with `desc` as its description.
+fn reading(desc: &str) -> (tempfile::TempDir, App) {
+    let dir = repo(true);
+    let t = file(dir.path(), "task-1").replace("Lock accounts", desc);
+    write(dir.path(), "backlog/tasks/task-1 - One.md", &t);
+    let mut a = app(dir.path());
+    code(&mut a, KeyCode::Enter);
+    (dir, a)
+}
+
+/// The rows of the description at `width` columns, trailing spaces cut.
+fn rendered(desc: &str, width: usize) -> Vec<String> {
+    devkit_tui::markdown::render(desc, width, true)
+        .iter()
+        .map(|row| {
+            let line: String = row.iter().map(|(s, _)| s.as_str()).collect();
+            line.trim_end().to_string()
+        })
+        .collect()
+}
+
+// TUI-004
+#[test]
+fn markdown_is_rendered_in_the_ticket_view() {
+    let (_dir, mut a) = reading(
+        "# Head\n\nSome **bold**, *slanted* and ~~gone~~ `code`.\n\n| a | b |\n|---|---|\n| 1 | 2 |",
+    );
+    let s = screen(&mut a, 80, 40);
+    for want in [
+        "│Head ",
+        "Some bold, slanted and gone code.",
+        "a │ b",
+        "──┼──",
+        "1 │ 2",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+    assert!(!s.contains("**") && !s.contains("# Head") && !s.contains('`'));
+    a.color = false;
+    assert!(screen(&mut a, 80, 40).contains("`code`"));
+}
+
+// TUI-004
+#[test]
+fn lists_quotes_code_links_and_breaks() {
+    assert_eq!(
+        rendered(
+            "one\ntwo\n\n3. three four five\n4. [x] six\n\n> quoted words here\n\n```\n\tlet a;\n```\n\n---",
+            12
+        ),
+        [
+            "one",
+            "two",
+            "",
+            "3. three",
+            "   four five",
+            "4. [x] six",
+            "",
+            "│ quoted",
+            "│ words here",
+            "",
+            "      let a;",
+            "",
+            "────────────",
+        ]
+    );
+    assert_eq!(
+        rendered(
+            "[site](https://e.com/x) <https://e.com> ![pic](a.png) <a@b.c>",
+            80
+        ),
+        ["site (https://e.com/x) https://e.com pic (a.png) a@b.c"]
+    );
+    assert_eq!(
+        rendered("- a\n  - > b\n- ```\n  c\n  ```", 40),
+        ["• a", "  • │ b", "•   c"]
+    );
+}
+
+// TUI-004
+#[test]
+fn html_is_text_and_comments_are_hidden() {
+    assert_eq!(
+        rendered(
+            "run task edit <id> <!-- no -->\n\n<!-- gone -->\n\n<details>\nx",
+            40
+        ),
+        ["run task edit <id>", "", "  <details>", "  x"]
+    );
+}
+
+// TUI-004
+#[test]
+fn a_wide_table_wraps_in_its_cells_and_keeps_its_text() {
+    let table = "| Name | What it does |\n|---|---:|\n| 你好 | alpha beta gamma delta |";
+    assert_eq!(
+        rendered(table, 80),
+        [
+            "Name │           What it does",
+            "─────┼───────────────────────",
+            "你好 │ alpha beta gamma delta",
+        ]
+    );
+    assert_eq!(
+        rendered(table, 20),
+        [
+            "Name │  What it does",
+            "─────┼──────────────",
+            "你好 │    alpha beta",
+            "     │   gamma delta",
+        ]
+    );
+    // Too many columns for the width: the source, with nothing cut.
+    let many = "> | aaaaaa | bbbbbb | cccccc |\n> |---|---|---|\n> | 1 | 2 | 3 |";
+    let shown = rendered(many, 16).join(" ");
+    for want in ["aaaaaa", "bbbbbb", "cccccc", "1", "2", "3", "|---|---|---|"] {
+        assert!(shown.contains(want), "{want}\n{shown}");
+    }
+}
+
+// TUI-004
+#[test]
+fn a_resize_lays_the_ticket_out_again_and_scrolls_to_its_end() {
+    let rows = "| row | a long cell that has to wrap when narrow |\n".repeat(12);
+    let (_dir, mut a) = reading(&format!("| h | i |\n|---|---|\n{rows}"));
+    screen(&mut a, 80, 20);
+    let wide = a.wrapped().len();
+    screen(&mut a, 40, 20);
+    assert!(a.wrapped().len() > wide);
+    press(&mut a, "G");
+    let s = screen(&mut a, 40, 20);
+    assert!(s.contains("[ ] #1 Works"), "{s}");
+}
+
+// TUI-004
+#[test]
+fn headings_in_lists_control_characters_and_comments_in_quotes() {
+    assert_eq!(rendered("- a\n  # h", 40), ["• a", "  h"]);
+    assert_eq!(
+        rendered("a\tb <span\nclass=y> z", 40),
+        ["a b <span class=y> z"]
+    );
+    assert_eq!(
+        rendered("> a\n>\n> <!-- c -->\n>\n> b", 40),
+        ["│ a", "│", "│ b"]
+    );
+}
+
+// TUI-004
+#[test]
+fn a_section_that_renders_to_nothing() {
+    let (_dir, mut a) = reading("<!-- only a comment -->");
+    assert!(!screen(&mut a, 80, 40).contains("Description"));
+    let (_dir, mut a) = reading("[WIP]: refactoring");
+    assert!(screen(&mut a, 80, 40).contains("[WIP]: refactoring"));
 }

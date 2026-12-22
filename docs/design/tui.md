@@ -45,7 +45,9 @@ For a description edit the terminal is restored, the ticket's description is wri
 
 ## Ticket view lines
 
-`ticket_lines` returns each line with a role (title, section heading, field, checked item, plain text), which `view.rs` maps to a style. The style comes from where the line was made, not from what it says, so text in a description never looks like a heading.
+`ticket_lines` returns parts that do not depend on the width: a line of styled pieces (title, field, section heading, checklist item), or the Markdown of a free-text section. `wrapped` lays them out to the width of the screen on each draw, so a resize needs no reload. `view.rs` maps a piece's face to a style; the face comes from how the piece was made, not from what it says, so text in a description never looks like a section heading.
+
+`markdown.rs` turns `pulldown-cmark` events (the parser of the web board, [ADR 0018](../adr/0018-markdown-rendered-on-the-server.md)) into wrapped rows: a container (list item, quote) adds to the prefix of the lines in it, a soft line break ends the line, and a table gets columns as wide as their text, the widest shrunk until they fit, or its source lines when a column would get under 5 cells.
 
 ## Relationships
 

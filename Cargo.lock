@@ -488,6 +488,7 @@ version = "0.1.1"
 dependencies = [
  "devkit-core",
  "devkit-index",
+ "pulldown-cmark",
  "ratatui",
  "tempfile",
  "unicode-width",

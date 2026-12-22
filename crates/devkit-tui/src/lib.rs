@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 pub mod app;
 pub mod graph;
+pub mod markdown;
 pub mod text;
 pub mod view;
 

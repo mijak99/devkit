@@ -1,15 +1,16 @@
 //! The ticket page as lines, wrapped to the width.
 
-use super::{App, Role, View};
+use super::{App, Part, View};
 use crate::graph;
-use crate::text;
+use crate::markdown::{self, Face, Ink, Row};
+use devkit_core::body::is_comment;
 use devkit_core::relations::End;
 use devkit_core::star;
 use devkit_core::{Checklist, Section, TicketDoc};
 
 impl App {
     // ---- the ticket view (TUI-004) ----
-    pub(super) fn ticket_lines(&self, n: usize) -> Vec<(String, Role)> {
+    pub(super) fn ticket_lines(&self, n: usize) -> Vec<Part> {
         let item = &self.ws.items[n];
         let text = std::fs::read_to_string(self.root.join(&item.path)).unwrap_or_default();
         let doc = TicketDoc::parse(&text);
@@ -29,11 +30,16 @@ impl App {
                 End::Missing(r) => r.clone(),
             })
             .collect();
-        let field =
-            |name: &str, value: String| (format!("{name:<12}{value}"), Role::Field(name.len()));
+        let line = |s: String, ink: Ink| Part::Line(vec![(s, ink.into())]);
+        let field = |name: &str, value: String| {
+            Part::Line(vec![
+                (format!("{name:<12}"), Ink::Name.into()),
+                (value, Face::default()),
+            ])
+        };
         let mut out = vec![
-            (format!("{}  {}", item.id, s("title")), Role::Title),
-            (String::new(), Role::Plain),
+            line(format!("{}  {}", item.id, s("title")), Ink::Title),
+            line(String::new(), Ink::Plain),
             field("Status:", s("status")),
             field("Priority:", s("priority")),
             field("Labels:", l("labels").join(", ")),
@@ -42,18 +48,25 @@ impl App {
             field("Blocked by:", blockers.join(", ")),
         ];
         let body = doc.body();
-        let mut section = |title: &str, lines: Vec<(String, Role)>| {
-            if lines.iter().any(|(l, _)| !l.trim().is_empty()) {
-                out.push((String::new(), Role::Plain));
-                out.push((title.to_string(), Role::Section));
-                out.extend(lines);
+        let mut section = |title: &str, parts: Vec<Part>| {
+            if !parts.is_empty() {
+                out.push(line(String::new(), Ink::Plain));
+                out.push(line(title.to_string(), Ink::Section));
+                out.extend(parts);
             }
         };
-        let prose = |t: Option<String>| -> Vec<(String, Role)> {
-            t.unwrap_or_default()
-                .lines()
-                .map(|l| (l.to_string(), Role::Plain))
-                .collect()
+        let prose = |t: Option<String>| -> Vec<Part> {
+            match t {
+                // Empty, or nothing but comments.
+                Some(t) if is_comment(&t) => Vec::new(),
+                // Text that renders to nothing, such as a lone link
+                // definition, is shown as written.
+                Some(t) if markdown::render(&t, 80, true).is_empty() => {
+                    t.lines().map(|l| line(l.to_string(), Ink::Plain)).collect()
+                }
+                Some(t) => vec![Part::Markdown(t)],
+                None => Vec::new(),
+            }
         };
         section("Description", prose(body.section(Section::Description)));
         for (title, list) in [
@@ -63,12 +76,8 @@ impl App {
             let checklist = body.checklist(list);
             let items = checklist.iter().map(|i| {
                 let mark = if i.checked { "x" } else { " " };
-                let role = if i.checked {
-                    Role::Checked
-                } else {
-                    Role::Plain
-                };
-                (format!("[{mark}] #{} {}", i.index, i.text), role)
+                let ink = if i.checked { Ink::Checked } else { Ink::Plain };
+                line(format!("[{mark}] #{} {}", i.index, i.text), ink)
             });
             section(title, items.collect());
         }
@@ -79,23 +88,23 @@ impl App {
     }
 
     /// The ticket view's lines wrapped to the screen.
-    pub fn wrapped(&self) -> Vec<(String, Role)> {
+    pub fn wrapped(&self) -> Vec<Row> {
         let View::Ticket { lines, graph, .. } = &self.view else {
             return Vec::new();
         };
         if *graph {
             let rows = graph::plain(&self.graph_rows());
-            return rows.into_iter().map(|r| (r, Role::Plain)).collect();
+            return rows
+                .into_iter()
+                .map(|r| vec![(r, Face::default())])
+                .collect();
         }
         let width = usize::from(self.width.saturating_sub(2));
         lines
             .iter()
-            .flat_map(|(l, role)| {
-                let mut parts = text::wrap(l, width).into_iter();
-                let first = parts.next().map(|p| (p, *role));
-                first
-                    .into_iter()
-                    .chain(parts.map(|p| (p, role.continued())))
+            .flat_map(|part| match part {
+                Part::Line(row) => markdown::wrap(row, "", "", width),
+                Part::Markdown(text) => markdown::render(text, width, self.color),
             })
             .collect()
     }

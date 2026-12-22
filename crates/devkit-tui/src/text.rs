@@ -108,7 +108,7 @@ mod tests {
         );
     }
 
-    // TUI-004: text is shown as written, so indentation survives wrapping.
+    // TUI-004: indentation survives wrapping.
     #[test]
     fn wrapping_keeps_indentation_and_breaks_long_words() {
         assert_eq!(

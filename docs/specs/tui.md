@@ -62,7 +62,17 @@ Moving the selected ticket to the next or previous column SHALL change its statu
 
 ### TUI-004: Ticket view
 Status: approved
-Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, as written in the file, with the indentation of its lines kept when they wrap, until it is closed.
+Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, until it is closed. The description, plan, notes and final summary SHALL be shown as rendered Markdown: headings, bold, italic and struck text, bulleted, numbered and task lists, tables, code, block quotes, rules and links, with a link's or image's address after its text when the two differ. A line break in the text SHALL stay a line break. HTML SHALL be shown as text and HTML comments hidden. A list item, quote or code line that wraps SHALL keep its indentation. A table wider than the view SHALL wrap the text within its cells, and one with too many columns for that SHALL be shown as written, so that a narrow view cuts no cell's text. A section holding only comments SHALL be left out, and one whose Markdown shows nothing else SHALL be shown as written.
+
+#### Scenario: Table
+- GIVEN a description holding a table whose cells are longer than a 40-column terminal can show on one line
+- WHEN the ticket is opened
+- THEN the columns stay aligned and each cell's text continues below within its column
+
+#### Scenario: HTML in the text
+- GIVEN a description holding `task edit <id>` and an HTML comment
+- WHEN the ticket is opened
+- THEN `<id>` is shown and the comment is not
 
 ### TUI-005: Edit and create
 Status: approved

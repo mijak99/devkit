@@ -7,6 +7,7 @@ mod board;
 mod keys;
 mod lines;
 
+use crate::markdown::Row;
 use devkit_core::Workspace;
 use devkit_core::search::Filter;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -19,28 +20,11 @@ pub struct Column {
     pub cards: Vec<usize>,
 }
 
-/// How a line of the ticket view is drawn (TUI-004).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Role {
-    Plain,
-    /// The ticket's ID and title.
-    Title,
-    /// A section heading.
-    Section,
-    /// A field line; the first `n` bytes are its name.
-    Field(usize),
-    /// A checked checklist item.
-    Checked,
-}
-
-impl Role {
-    /// The role of the lines a wrapped line continues on.
-    fn continued(self) -> Role {
-        match self {
-            Role::Field(_) => Role::Plain,
-            r => r,
-        }
-    }
+/// A part of the ticket view, not yet laid out to the width (TUI-004).
+pub enum Part {
+    Line(Row),
+    /// The text of a free-text section.
+    Markdown(String),
 }
 
 pub enum View {
@@ -48,7 +32,7 @@ pub enum View {
     Ticket {
         id: String,
         scroll: usize,
-        lines: Vec<(String, Role)>,
+        lines: Vec<Part>,
         /// Showing the relationship picture instead of the text (TUI-009).
         graph: bool,
     },

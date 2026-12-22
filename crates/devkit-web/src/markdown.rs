@@ -2,6 +2,7 @@
 //! HTML or scripts, with item IDs and links to item files leading to their
 //! pages (ADR 0018).
 
+use devkit_core::body::is_comment;
 use pulldown_cmark::{
     CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd, TextMergeStream, html,
 };
@@ -106,18 +107,6 @@ pub fn render(
     let mut s = String::new();
     html::push_html(&mut s, out.into_iter());
     s
-}
-
-/// Whether `h` holds nothing but HTML comments.
-fn is_comment(h: &str) -> bool {
-    let mut rest = h.trim();
-    while let Some(after) = rest.strip_prefix("<!--") {
-        let Some(end) = after.find("-->") else {
-            return false;
-        };
-        rest = after[end + 3..].trim_start();
-    }
-    rest.is_empty()
 }
 
 /// Where a link to `url` may lead: `http`, `https` and `mailto` as written,
