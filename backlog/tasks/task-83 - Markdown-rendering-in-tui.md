@@ -4,7 +4,7 @@ title: Markdown rendering in tui
 status: Review
 assignee: []
 created_date: '2026-12-22T07:23:00Z'
-updated_date: '2026-12-22T07:40:00Z'
+updated_date: '2026-12-22T07:42:00Z'
 labels:
   - feat
 dependencies: []
@@ -13,7 +13,15 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Render tables and basic markdown in ticket details
+Render \*tables\* and \*\*basic markdown\*\* in \~\~ticket\~\~ details
+
+
+
+| table | field
+
+|----|----|
+
+| value | another|
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
