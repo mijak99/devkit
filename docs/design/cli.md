@@ -1,5 +1,5 @@
 # Command line
-Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
+Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, CLI-012, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -15,6 +15,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `trace <ref>` | an item's relations to `--depth` ([index.md](index.md)) |
 | `matrix <from> <to>` | items of one kind against the items of another they reach |
 | `search <words> [--kind <k>] [-s\|-l\|-m\|-a <v>] [--priority <p>] [--limit <n>]` | tickets, requirements, ADRs and design documents holding every word; `devkit_core::search` ([web.md](web.md#search)) |
+| `adr list` | ADRs with title and status, read from their files |
 | `check [--since <rev>]` | findings for flow's rules; exit 1 on errors ([check.md](check.md)) |
 | `next task\|adr\|req <CODE>` | the next free ID in the current system ([ids.md](ids.md)) |
 | `renumber <ref> [--rewrite <file>]` | give an item the next ID and rewrite references to it |
@@ -38,7 +39,7 @@ The system a command acts on is, in order: the system in a `system:ID` reference
 
 ## Reading
 
-Each command opens the workspace through the index ([index.md](index.md)). `task list` takes its fields from the discovered items and reads no ticket file; `task <id>` reads the one it shows. Output is plain text by default (`--plain` is accepted and changes nothing), or JSON with `--json` following `docs/schema/v1.json`: an envelope `{schema, kind, ...}` holding a `task`, a `tasks` list, a `trace` or a `matrix`. `trace` and `matrix` also print markdown tables with `--markdown`. Fields are read as written in the file; a field that fails to parse is reported as missing.
+Each command opens the workspace through the index ([index.md](index.md)). `task list` takes its fields from the discovered items and reads no ticket file; `task <id>` reads the one it shows. Output is plain text by default (`--plain` is accepted and changes nothing), or JSON with `--json` following `docs/schema/v1.json`: an envelope `{schema, kind, ...}` holding, by command, a `task`, `tasks`, `results`, `adrs`, a `trace`, a `matrix`, findings or a release. `trace` and `matrix` also print markdown tables with `--markdown`. Fields are read as written in the file; a field that fails to parse is reported as missing.
 
 ## Writing
 

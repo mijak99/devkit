@@ -56,6 +56,31 @@
     },
     {
       "type": "object",
+      "description": "`adr list`: the ADRs, system by system in number order.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "adr-list" },
+        "adrs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "system": { "type": "string" },
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "status": { "type": ["string", "null"], "description": "The `Status:` line as written, null when there is none." },
+              "path": { "type": "string" }
+            },
+            "required": ["system", "id", "title", "status", "path"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "adrs"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
       "description": "`trace <ref>`: the item's relations followed to `depth`, depth-first.",
       "properties": {
         "schema": { "const": 1 },

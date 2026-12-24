@@ -50,6 +50,10 @@ Status: approved
 - WHEN `search -s "In Progress"` runs
 - THEN only the tickets in progress are listed
 
+### CLI-012: ADR list
+Status: approved
+`adr list` SHALL list the ADRs in number order, each with its title and its `Status:` as written. It SHALL cover the system given by `--system` or containing the working directory, else every system, one after the other.
+
 ### CLI-011: Remove an acceptance criterion
 Status: approved
 `task edit --remove-ac <n>` SHALL delete acceptance criterion `n` and renumber the criteria after it, so they run from 1 without a gap. Several numbers, comma-separated or repeated, SHALL all refer to the numbering before the edit. A number with no criterion SHALL be an error with nothing written (CLI-004). The web UI SHALL offer the same removal.

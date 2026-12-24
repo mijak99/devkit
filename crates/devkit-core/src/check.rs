@@ -169,6 +169,14 @@ fn duplicates(ws: &Workspace, f: &mut Vec<Finding>) {
     }
 }
 
+/// The `Status:` of an ADR, as written; `None` when it has none or an empty one.
+pub fn adr_status(ws: &Workspace, adr: &Item) -> Option<String> {
+    let text = std::fs::read_to_string(ws.root.join(&adr.path)).ok()?;
+    status_line(&text)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+}
+
 fn status_line(text: &str) -> Option<&str> {
     text.lines()
         .find_map(|l| l.strip_prefix("Status:"))
@@ -272,12 +280,7 @@ fn lf(text: String) -> String {
 
 /// CHECK-005
 fn supersession(ws: &Workspace, f: &mut Vec<Finding>) {
-    let status = |i: usize| {
-        std::fs::read_to_string(ws.root.join(&ws.items[i].path))
-            .ok()
-            .and_then(|t| status_line(&t).map(String::from))
-            .unwrap_or_default()
-    };
+    let status = |i: usize| adr_status(ws, &ws.items[i]).unwrap_or_default();
     let supersedes: Vec<(usize, usize, &crate::Relation)> = ws
         .relations
         .iter()

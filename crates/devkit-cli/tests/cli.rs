@@ -315,6 +315,55 @@ fn search_lists_matches_and_validates_json() {
     assert_eq!(out["results"][0]["location"], "active");
 }
 
+// CLI-012
+#[test]
+fn adr_list_shows_number_title_and_status() {
+    let r = repo(&[("app", "."), ("worker", "worker")]);
+    let d = r.path();
+    assert_eq!(ok(d, &["adr", "list"]), "");
+    for (path, text) in [
+        ("docs/adr/0002-b.md", "# 0002. B\nStatus: Accepted\n"),
+        (
+            "docs/adr/0001-a.md",
+            "# 0001. A\nStatus: Superseded by 0002\n",
+        ),
+        ("worker/docs/adr/0001-w.md", "# 0001. W\n"),
+    ] {
+        fs::create_dir_all(d.join(path).parent().unwrap()).unwrap();
+        fs::write(d.join(path), text).unwrap();
+    }
+    assert_eq!(
+        ok(d, &["--system", "app", "adr", "list"]),
+        "0001 A [Superseded by 0002]\n0002 B [Accepted]\n"
+    );
+    assert_eq!(ok(d, &["--system", "worker", "adr", "list"]), "0001 W\n");
+    let out: serde_json::Value =
+        serde_json::from_str(&ok(d, &["--system", "app", "adr", "list", "--json"])).unwrap();
+    let errors: Vec<_> = validator()
+        .iter_errors(&out)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(out["adrs"][0]["status"], "Superseded by 0002");
+    assert_eq!(out["adrs"][1]["path"], "docs/adr/0002-b.md");
+
+    // Outside every system: all of them, one after the other.
+    let r = repo(&[("one", "one"), ("two", "two")]);
+    let d = r.path();
+    for path in [
+        "two/docs/adr/0001-c.md",
+        "one/docs/adr/0002-b.md",
+        "one/docs/adr/0001-a.md",
+    ] {
+        fs::create_dir_all(d.join(path).parent().unwrap()).unwrap();
+        fs::write(d.join(path), "# T\nStatus:\n").unwrap();
+    }
+    assert_eq!(
+        ok(d, &["adr", "list"]),
+        "one:0001 T\none:0002 T\ntwo:0001 T\n"
+    );
+}
+
 // CLI-011
 #[test]
 fn remove_ac_deletes_and_renumbers() {

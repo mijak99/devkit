@@ -17,6 +17,7 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit task edit <id> [flags]` | change a ticket; nothing is written if any flag fails |
 | `devkit task archive <id>`, `task unarchive <id>` | move a ticket to or from the archive |
 | `devkit search <words> [--kind <k>] [-s <status>] [-l <label>] [--limit <n>]` | tickets, requirements, ADRs and design documents holding every word |
+| `devkit adr list` | ADRs with their status |
 | `devkit trace <ref> [--depth n]` | an item's incoming and outgoing relations |
 | `devkit matrix <from-kind> <to-kind>` | items of one kind against the items of another they reach |
 | `devkit check [--since <rev>]` | flow's rules and broken references; exit 1 on errors |
@@ -36,7 +37,7 @@ In a repository with several systems, a command acts on `--system <name>`, else 
 
 ## Output
 
-Plain text by default (`--plain` is accepted). `--json` prints an envelope `{"schema": 1, "kind": ..., ...}` holding a `task`, `tasks`, `search`, `trace` or `matrix`; prefer it when parsing. `trace` and `matrix` also take `--markdown`. Errors go to stderr with exit code 1; usage errors exit 2.
+Plain text by default (`--plain` is accepted). `--json` prints an envelope `{"schema": 1, "kind": ..., ...}` holding a `task`, `tasks`, `search`, `adrs`, `trace` or `matrix`; prefer it when parsing. `trace` and `matrix` also take `--markdown`. Errors go to stderr with exit code 1; usage errors exit 2.
 
 ## References
 

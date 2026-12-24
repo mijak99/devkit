@@ -4,6 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use devkit_core::Workspace;
 use std::process::ExitCode;
 
+mod adr;
 mod agents;
 mod common;
 mod graph;
@@ -43,6 +44,9 @@ enum Cmd {
     Task(Box<TaskArgs>),
     /// Find tickets, requirements, ADRs and design documents by their text.
     Search(search::SearchArgs),
+    /// The ADRs with their status: `adr list`.
+    #[command(subcommand)]
+    Adr(adr::AdrCmd),
     /// An item's incoming and outgoing relations, followed to --depth.
     Trace(graph::TraceArgs),
     /// Items of one kind against the items of another kind they reach.
@@ -334,6 +338,7 @@ fn run(cli: Cli) -> Result<(), String> {
     };
     let t = match cli.cmd {
         Cmd::Task(t) => *t,
+        Cmd::Adr(c) => return adr::run(&ws, scope, &c),
         Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
         Cmd::Search(a) => return search::run(&ws, scope, &a),
