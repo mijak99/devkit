@@ -1,10 +1,10 @@
 ---
 id: TASK-72
 title: 'Web: plan releases like milestones, and release a plan'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-09T19:36:00Z'
-updated_date: '2026-12-11T17:55:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - feat
 dependencies:
