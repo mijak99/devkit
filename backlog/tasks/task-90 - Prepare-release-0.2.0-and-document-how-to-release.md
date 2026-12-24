@@ -1,10 +1,10 @@
 ---
 id: TASK-90
 title: Prepare release 0.2.0 and document how to release
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-24T21:36:00Z'
-updated_date: '2026-12-24T21:36:00Z'
+updated_date: '2026-12-24T21:52:00Z'
 labels:
   - docs
 dependencies: []
