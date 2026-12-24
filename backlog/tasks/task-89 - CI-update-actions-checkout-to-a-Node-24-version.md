@@ -1,10 +1,10 @@
 ---
 id: TASK-89
 title: 'CI: update actions/checkout to a Node 24 version'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-24T21:26:00Z'
-updated_date: '2026-12-24T21:28:00Z'
+updated_date: '2026-12-24T21:29:00Z'
 labels:
   - ci
 dependencies: []
