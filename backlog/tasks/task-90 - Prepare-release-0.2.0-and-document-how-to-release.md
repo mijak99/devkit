@@ -1,7 +1,7 @@
 ---
 id: TASK-90
 title: Prepare release 0.2.0 and document how to release
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-24T21:36:00Z'
 updated_date: '2026-12-24T21:36:00Z'
@@ -19,8 +19,8 @@ Bump the version to 0.2.0, write the release notes in the plan, and describe in 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The README describes every step of a release, from plan to pushed tag
-- [ ] #2 The crate and plugin versions are 0.2.0
+- [x] #1 The README describes every step of a release, from plan to pushed tag
+- [x] #2 The crate and plugin versions are 0.2.0
 <!-- AC:END -->
 
 ## Definition of Done
@@ -36,3 +36,9 @@ Bump the version to 0.2.0, write the release notes in the plan, and describe in 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: docs, no spec. Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Version 0.2.0 in Cargo.toml, Cargo.lock and the plugin; release notes are in the plan; the README has a Releasing section.
+<!-- SECTION:FINAL_SUMMARY:END -->
