@@ -70,3 +70,17 @@ cargo run -q -p devkit-cli -- check
 `devkit check` exits non-zero on errors; warnings (requirements without tests) do not fail it. The timing test for 5,000 tickets is skipped by default: `cargo test --release -p devkit-cli -- --ignored`.
 
 To run the workflow file itself in a Linux container, use [act](https://github.com/nektos/act) with Docker: `act push`.
+
+## Releasing
+
+A release is a git tag on `main`; devkit makes it from a plan (`backlog/releases/<version>.md`). Every step also works from the web board, under **Planning** and **Releases**, except the version bump and the pushes. With `1.2.0` as the version:
+
+1. **Plan it.** `devkit release plan devkit 1.2.0 --title "Goal" --notes "Draft notes"`, and put tickets in it with `devkit task edit <id> --release 1.2.0`.
+2. **Finish the tickets.** `devkit release notes devkit 1.2.0` shows what is ready, not finished or not planned. Set finished tickets to Done first: making the release takes the unfinished ones out of it, and adds the Done ones it ships that nobody planned.
+3. **Write the notes.** The plan's notes become the tag's message, instead of the generated list of tickets that `devkit release notes devkit` prints. `release plan ... --notes` replaces them.
+4. **Bump the version** in `Cargo.toml` and `plugin/.claude-plugin/plugin.json` (a test fails when they differ), run the checks above, which also update `Cargo.lock`, and commit it all.
+5. **Push `main`** and wait for CI to pass.
+6. **Make the release** with everything committed: `devkit release create devkit 1.2.0`. It tags `HEAD` and then commits the tickets it changed, if any. It pushes nothing.
+7. **Push both:** `git push origin main v1.2.0`.
+
+A tag can be deleted and made again until it is pushed. After that, make a new release instead.

@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-cli"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "devkit-core",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "pulldown-cmark",
  "serde",
@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-index"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "devkit-core",
  "rusqlite",
@@ -485,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-tui"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "devkit-core",
  "devkit-index",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "devkit-web"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "devkit-core",
  "devkit-index",
