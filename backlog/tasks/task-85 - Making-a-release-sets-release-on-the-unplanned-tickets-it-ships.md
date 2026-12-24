@@ -1,10 +1,10 @@
 ---
 id: TASK-85
 title: Making a release sets release on the unplanned tickets it ships
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-24T20:06:00Z'
-updated_date: '2026-12-24T20:20:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - feat
 dependencies:
