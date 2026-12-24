@@ -1,10 +1,10 @@
 ---
 id: TASK-89
 title: 'CI: update actions/checkout to a Node 24 version'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-24T21:26:00Z'
-updated_date: '2026-12-24T21:26:00Z'
+updated_date: '2026-12-24T21:28:00Z'
 labels:
   - ci
 dependencies: []
@@ -18,7 +18,7 @@ GitHub warns that actions/checkout@v4 targets the deprecated Node.js 20 and is f
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 CI passes on main with no Node.js deprecation warning
+- [x] #1 CI passes on main with no Node.js deprecation warning
 <!-- AC:END -->
 
 ## Definition of Done
@@ -33,4 +33,12 @@ GitHub warns that actions/checkout@v4 targets the deprecated Node.js 20 and is f
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: ci, no spec. Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
+
+CI run 51669927846 on main passed without annotations. No separate review was run for this one-line change.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+CI checks out the repository with actions/checkout@v7, which runs on Node 24, so GitHub's Node.js 20 deprecation warning is gone. The other actions needed no change.
+<!-- SECTION:FINAL_SUMMARY:END -->
