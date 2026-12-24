@@ -4,10 +4,11 @@ title: 'CI: update actions/checkout to a Node 24 version'
 status: Done
 assignee: []
 created_date: '2026-12-24T21:26:00Z'
-updated_date: '2026-12-24T21:29:00Z'
+updated_date: '2026-12-24T21:34:00Z'
 labels:
   - ci
 dependencies: []
+release: 0.2.0
 ---
 
 ## Description
