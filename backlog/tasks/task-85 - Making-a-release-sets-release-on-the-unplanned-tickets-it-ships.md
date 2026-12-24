@@ -4,11 +4,12 @@ title: Making a release sets release on the unplanned tickets it ships
 status: Done
 assignee: []
 created_date: '2026-12-24T20:06:00Z'
-updated_date: '2026-12-24T20:28:00Z'
+updated_date: '2026-12-24T20:29:00Z'
 labels:
   - feat
 dependencies:
   - TASK-75
+release: 0.2.0
 ---
 
 ## Description
