@@ -1,10 +1,10 @@
 ---
 id: TASK-86
 title: Trace design documents from the ADRs they link to
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-24T20:49:00Z'
-updated_date: '2026-12-24T21:00:00Z'
+updated_date: '2026-12-24T21:31:00Z'
 labels:
   - feat
 dependencies: []
