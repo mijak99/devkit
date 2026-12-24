@@ -53,8 +53,8 @@ pub enum ReleaseCmd {
         #[command(flatten)]
         out: Out,
     },
-    /// Tag HEAD as a release. The planned tickets that are not done lose their release;
-    /// nothing else is written, and nothing is pushed.
+    /// Tag HEAD as a release. The planned tickets that are not done lose their release,
+    /// and the shipped tickets in no release get this one; nothing else is written, and nothing is pushed.
     Create {
         system: String,
         version: String,
@@ -379,7 +379,7 @@ fn create(
         return print_json(
             &json!({"schema": SCHEMA, "kind": "release-created", "release": {
             "system": system, "version": version, "tag": c.tag, "commit": c.commit, "warnings": c.warnings,
-            "cleared": c.cleared}}),
+            "cleared": c.cleared, "added": c.added}}),
         );
     }
     println!("Created tag {} on {}.", c.tag, c.commit);
@@ -387,6 +387,12 @@ fn create(
         println!(
             "Unfinished tickets lost their release: {}.",
             c.cleared.join(", ")
+        );
+    }
+    if !c.added.is_empty() {
+        println!(
+            "Shipped tickets in no release got {version}: {}.",
+            c.added.join(", ")
         );
     }
     println!("Push it with: git push <remote> {}", c.tag);

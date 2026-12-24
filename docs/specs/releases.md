@@ -48,7 +48,7 @@ Status: approved
 
 ### REL-011: Creating a release
 Status: approved
-`release create <system> <version>` SHALL create an annotated tag on `HEAD` named by the system's pattern, whose message is the notes given or else the unreleased changes' generated notes, and SHALL change nothing else but what REL-019 gives: no file or milestone is written, nothing is pushed, and without a plan no ticket is written either. It SHALL print the command that pushes the tag.
+`release create <system> <version>` SHALL create an annotated tag on `HEAD` named by the system's pattern, whose message is the notes given or else the unreleased changes' generated notes, and SHALL change nothing else but the tickets REL-019 names: no other file and no milestone is written, and nothing is pushed. It SHALL print the command that pushes the tag.
 
 ### REL-012: Refused releases
 Status: approved
@@ -96,12 +96,17 @@ Status: approved
 
 ### REL-019: Releasing a plan
 Status: approved
-`release create <system> <version>` of a planned version SHALL use the plan's draft notes as the tag message when no notes are given and the plan has some, else the generated notes, and SHALL be allowed without a plan (REL-011, REL-012). After the tag exists, the tickets planned in the version that are not done SHALL lose their `release`, as one commit when the system's `auto_commit` is on; done tickets SHALL keep it. The tag SHALL be created first, so the tagged commit does not change, and a failure to clear the tickets SHALL be a warning, not a refusal. The output SHALL name the tickets that lost their release.
+`release create <system> <version>` of a planned version SHALL use the plan's draft notes as the tag message when no notes are given and the plan has some, else the generated notes, and SHALL be allowed without a plan (REL-011, REL-012). After the tag exists, the tickets planned in the version that are not done SHALL lose their `release`, and done tickets SHALL keep it. With or without a plan, the release's shipped tickets (REL-003) that are active or completed tickets of the system and in no release SHALL get `release: <version>`; a ticket that names another release SHALL keep that. These edits SHALL be one commit when the system's `auto_commit` is on. The tag SHALL be created first, so the tagged commit does not change, and a failure to update the tickets SHALL be a warning, not a refusal. The output SHALL name the tickets that lost their release and those that got it.
 
 #### Scenario: An unfinished ticket
 - GIVEN a plan `1.3.0` with a done ticket and an unfinished one
 - WHEN `release create app 1.3.0` is run
 - THEN the tag `v1.3.0` exists with the draft notes, the unfinished ticket has no `release` and the done one still names `1.3.0`
+
+#### Scenario: A shipped ticket nobody planned
+- GIVEN a done ticket `TASK-3` in no release and a commit since the latest release naming it
+- WHEN `release create app 1.3.0` is run
+- THEN `TASK-3` has `release: 1.3.0`
 
 ### REL-020: Promoting a milestone
 Status: approved

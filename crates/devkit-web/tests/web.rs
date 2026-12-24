@@ -1362,6 +1362,11 @@ fn planned_releases_through_the_api() {
         "backlog/tasks/task-2 - Two.md",
         &planned("TASK-2", "Done", "m-1"),
     );
+    write(
+        d,
+        "backlog/tasks/task-9 - Nine.md",
+        &ticket("TASK-9", "Done", None),
+    );
     git(d, &["init", "-q"]);
     git(d, &["config", "user.email", "t@example.com"]);
     git(d, &["config", "user.name", "T"]);
@@ -1375,7 +1380,7 @@ fn planned_releases_through_the_api() {
             "commit",
             "-q",
             "-m",
-            "fix: two\n\nTask: TASK-2\nTask: TASK-1",
+            "fix: two\n\nTask: TASK-2\nTask: TASK-1\nTask: TASK-9",
         ],
     );
     let port = start(d);
@@ -1469,6 +1474,7 @@ fn planned_releases_through_the_api() {
     assert_eq!(s, 201, "{body}");
     let made: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(made["cleared"], json!(["TASK-1"]));
+    assert_eq!(made["added"], json!(["TASK-9"]));
     assert_eq!(get(port, "/api/release/app/0.3.0")["message"], "Draft");
     assert!(
         get(port, "/api/release/app")["planned"]

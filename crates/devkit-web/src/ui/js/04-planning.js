@@ -194,6 +194,8 @@ function createdNotice(c) {
     el("p", {}, `Created tag ${c.tag} on ${c.commit}. Nothing is pushed: git push <remote> ${c.tag}`),
     c.cleared && c.cleared.length ? el("p", {},
       `Unfinished tickets lost their release: ${c.cleared.join(", ")}.`) : null,
+    c.added && c.added.length ? el("p", {},
+      `Shipped tickets in no release got ${c.version}: ${c.added.join(", ")}.`) : null,
     c.warnings.map((w) => el("p", { class: "error" }, w)));
 }
 
@@ -217,6 +219,7 @@ function createForm(r) {
   } },
   el("label", {}, "Version ", version),
   el("label", {}, "Notes, saved as the tag's message", notes),
+  el("p", { class: "muted" }, "Shipped tickets in no release get this one. Nothing is pushed."),
   el("button", { type: "submit", class: "primary" }, "Create release"));
 }
 
@@ -275,7 +278,8 @@ function planBody(p) {
     "Review": review,
     "Release this plan": [el("p", { class: "muted" },
       `Tags HEAD as ${p.tag} with the notes above (the generated ones when there are none). ` +
-      "Planned tickets that are not done lose their release. Nothing is pushed."),
+      "Planned tickets that are not done lose their release; done ones listed as not planned get it. " +
+      "Nothing is pushed."),
     el("button", { type: "button", class: "primary", onclick: release }, `Release ${p.version}`)],
   };
   return PLAN_SECTIONS.map((s) => el("section", { "aria-label": s }, el("h2", {}, s), body[s]));

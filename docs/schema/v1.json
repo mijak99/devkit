@@ -264,9 +264,10 @@
             "tag": { "type": "string" },
             "commit": { "type": "string" },
             "warnings": { "$ref": "#/$defs/strings" },
-            "cleared": { "$ref": "#/$defs/strings", "description": "The planned tickets that were not done and lost their release." }
+            "cleared": { "$ref": "#/$defs/strings", "description": "The planned tickets that were not done and lost their release." },
+            "added": { "$ref": "#/$defs/strings", "description": "The shipped tickets that were in no release and got this one." }
           },
-          "required": ["system", "version", "tag", "commit", "warnings", "cleared"],
+          "required": ["system", "version", "tag", "commit", "warnings", "cleared", "added"],
           "additionalProperties": false
         }
       },

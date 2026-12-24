@@ -238,6 +238,8 @@ pub struct Created {
     pub warnings: Vec<String>,
     /// The planned tickets that were not done and lost their `release` (REL-019).
     pub cleared: Vec<String>,
+    /// The shipped tickets that were in no release and got this one (REL-019).
+    pub added: Vec<String>,
 }
 
 /// REL-012: a version is three dot-separated numbers without leading zeros.
@@ -260,7 +262,8 @@ pub(crate) fn check_version(version: &str) -> Result<(), String> {
 /// REL-011, REL-012, REL-019: tags `HEAD` as release `version` of `system`,
 /// with `notes`, else the plan's draft notes, else the unreleased changes'
 /// generated notes as the message. Then the planned tickets that are not done
-/// lose their `release`; nothing else is written, and nothing is pushed. A
+/// lose their `release` and the shipped ones that are in no release get
+/// `version`; nothing else is written, and nothing is pushed. A
 /// version is three numbers (REL-012); hand-made pre-release tags are ordered
 /// but not made here.
 pub fn create(
@@ -318,23 +321,20 @@ pub fn create(
         .trim()
         .to_string();
     // The tag is made, so a failure here is a warning, not a refusal.
-    let cleared = match crate::plans::clear_unfinished(ws, system, version) {
-        Ok((ids, warning)) => {
-            warnings.extend(warning);
-            ids
-        }
-        Err(e) => {
-            warnings.push(format!(
-                "the tag is made, but clearing the release of unfinished tickets failed: {e}"
-            ));
-            Vec::new()
-        }
-    };
+    let shipped = r.shipped.keys().copied();
+    let settled = crate::plans::settle(ws, system, version, shipped).unwrap_or_else(|e| {
+        warnings.push(format!(
+            "the tag is made, but updating the release of its tickets failed: {e}"
+        ));
+        Default::default()
+    });
+    warnings.extend(settled.warning);
     Ok(Created {
         tag,
         commit,
         warnings,
-        cleared,
+        cleared: settled.cleared,
+        added: settled.added,
     })
 }
 

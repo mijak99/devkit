@@ -1370,6 +1370,7 @@ fn planned_releases() {
     // REL-019: the draft is the tag message; unfinished tickets lose their release.
     let made = valid(&["release", "create", "app", "0.2.0", "--json"]);
     assert_eq!(made["release"]["cleared"], serde_json::json!(["TASK-2"]));
+    assert_eq!(made["release"]["added"], serde_json::json!(["TASK-3"]));
     assert!(ok(d, &["release", "notes", "app", "0.2.0"]).ends_with("\nDraft notes\n"));
     assert!(ok(d, &["task", "1", "--plain"]).contains("Release: 0.2.0\n"));
     assert!(!ok(d, &["task", "2", "--plain"]).contains("Release:"));
@@ -1385,7 +1386,8 @@ fn planned_releases() {
         "---\nid: m-0\ntitle: \"MVP\"\n---\n\n## Description\n\nMilestone: MVP\n",
     )
     .unwrap();
-    ok(d, &["task", "edit", "3", "-m", "m-0"]);
+    assert!(ok(d, &["task", "3", "--plain"]).contains("Release: 0.2.0\n"));
+    ok(d, &["task", "edit", "3", "-m", "m-0", "--release", ""]);
     let out = devkit(
         d,
         &[
@@ -1413,4 +1415,15 @@ fn planned_releases() {
         "{promoted}"
     );
     assert!(ok(d, &["task", "3", "--plain"]).contains("Release: 0.3.0\n"));
+
+    // REL-019: a shipped ticket nobody planned gets the version, and is named.
+    ok(d, &["task", "create", "Unplanned", "-s", "Done"]);
+    fs::write(d.join("a.rs"), "b").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "fix: b\n\nTask: TASK-4"]);
+    let made = ok(d, &["release", "create", "app", "0.3.0"]);
+    assert!(
+        made.contains("\nShipped tickets in no release got 0.3.0: TASK-4.\n"),
+        "{made}"
+    );
 }

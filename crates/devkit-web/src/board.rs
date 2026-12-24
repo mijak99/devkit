@@ -237,7 +237,7 @@ pub(crate) fn create_release(
     let c = releases::create(&ws, &sys.name, version, e.notes.as_deref()).map_err(|e| (422, e))?;
     Ok(
         json!({"system": sys.name, "version": version, "tag": c.tag, "commit": c.commit,
-              "warnings": c.warnings, "cleared": c.cleared}),
+              "warnings": c.warnings, "cleared": c.cleared, "added": c.added}),
     )
 }
 

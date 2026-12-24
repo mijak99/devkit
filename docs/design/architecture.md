@@ -71,3 +71,4 @@ One binary built from five crates, plus the agent plugin:
 - [0021 Terminal UI: ratatui over crossterm, one thread, shared move logic in core](../adr/0021-terminal-ui-on-ratatui.md)
 - [0022 The relationship graph is a model in core that each UI draws](../adr/0022-relationship-graph-model-in-core.md)
 - [0023 Behaviour belongs to the engine; settings configure the engine; a UI only presents](../adr/0023-behaviour-belongs-to-the-engine.md)
+- [0028 A release claims the unplanned tickets it ships](../adr/0028-a-release-claims-the-unplanned-tickets-it-ships.md)

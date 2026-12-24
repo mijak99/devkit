@@ -1,6 +1,6 @@
 # Releases
 Specs: REL-001, REL-003, REL-004, REL-006, REL-008, REL-009, REL-010, REL-011, REL-012, REL-013, REL-014, REL-015, REL-016, REL-017, REL-018, REL-019, REL-020
-ADR: 0025, 0026
+ADR: 0025, 0026, 0028
 
 How devkit works out what a system has shipped and is about to ship, and creates releases. A release is a git tag; milestones play no part ([ADR 0025](../adr/0025-releases-are-tags-independent-of-milestones.md)).
 
@@ -44,7 +44,7 @@ A composite release is `releases/<name>.toml` in a system's folder, one `system 
 - **Tickets.** A ticket's `release` frontmatter key is read into `TicketFields.release` and written by `TicketEdit.release`. `tickets::edit` and `create` refuse a version without a plan or with a tag; `edit_unchecked` is for the edits that rename or release a plan. `plans::tickets` are the active and completed tickets naming a version.
 - **Review.** `plans::review` takes the planned tickets (ready when done, as `Workspace::done_status` says, else unfinished), the tickets that the unreleased changes name (`Release::shipped` and `partial`) and that name no release, and the ready tickets no unreleased commit names. The warnings are the version not being above the latest tag and there being no unreleased changes.
 - **Promoting.** `plans::promote` builds the plan as `edit` would (version and tag checks included) with the milestone's title and description, and adds an edit of each of the milestone's active and completed tickets that name no release. A ticket in a planned release that is not made refuses the whole promotion, naming the tickets; one naming a release that is made, or that has no plan, is skipped. The milestone file is not touched.
-- **Releasing.** `releases::create` takes the notes given, else the plan's, else the generated ones. After `git tag` it calls `plans::clear_unfinished`, which edits the planned tickets that are not done (`release` removed) and saves them as one commit; a failure is a warning in `Created.warnings`, and `Created.cleared` lists the tickets.
+- **Releasing.** `releases::create` takes the notes given, else the plan's, else the generated ones. After `git tag` it calls `plans::settle` with the shipped tickets of the unreleased changes it has already read. That removes `release` from the planned tickets that are not done, sets it on the shipped tickets that have none ([ADR 0028](../adr/0028-a-release-claims-the-unplanned-tickets-it-ships.md)) and saves both as one commit; a failure is a warning in `Created.warnings`, and `Created.cleared` and `Created.added` list the tickets.
 
 ## Where to look
 

@@ -351,6 +351,7 @@ fn renaming_and_releasing_a_plan() {
     let made = releases::create(&ws, "app", "1.3.0", None).unwrap();
     assert!(made.warnings.is_empty(), "{:?}", made.warnings);
     assert_eq!(made.cleared, ["TASK-2"]);
+    assert_eq!(made.added, ["TASK-3"], "shipped, and in no release");
     assert_eq!(
         releases::message(&ws, "app", "1.3.0").unwrap().as_deref(),
         Some("Draft notes")
@@ -360,11 +361,11 @@ fn renaming_and_releasing_a_plan() {
     assert_ne!(tag_commit, head, "the ticket edit comes after the tag");
     let log = git(r, &["log", "-1", "--format=%B"]);
     assert!(
-        log.contains("chore(backlog): clear release 1.3.0 from unfinished tickets"),
+        log.contains("chore(backlog): update the tickets of release 1.3.0"),
         "{log}"
     );
     assert!(
-        log.contains("Task: TASK-2") && !log.contains("TASK-1"),
+        log.contains("Task: TASK-2") && log.contains("Task: TASK-3") && !log.contains("TASK-1"),
         "{log}"
     );
     let read =
@@ -374,6 +375,11 @@ fn renaming_and_releasing_a_plan() {
         "an unfinished ticket loses its release"
     );
     assert!(read(1).contains("release: 1.3.0"), "a done one keeps it");
+    assert!(
+        read(3).contains("release: 1.3.0"),
+        "an unplanned one gets it"
+    );
+    assert!(!read(4).contains("release:"), "no commit names TASK-4");
 
     // The plan is now a record: fixed, and no ticket joins it.
     let p = plans::plan(&open(r), "app", "1.3.0").unwrap().unwrap();
@@ -384,6 +390,34 @@ fn renaming_and_releasing_a_plan() {
             .contains("is made")
     );
     assert!(assign(r, 2, "1.3.0").unwrap_err().contains("made already"));
+}
+
+// REL-019: without a plan too, the shipped tickets in no release get the version;
+// unfinished and archived ones and those in another release are left alone.
+#[test]
+fn a_release_claims_the_unplanned_tickets_it_ships() {
+    let dir = repo();
+    let r = dir.path();
+    plan(r, "2.0.0", PlanEdit::default()).unwrap();
+    assign(r, 4, "2.0.0").unwrap();
+    write(r, "backlog/archive/tasks/task-5 - T.md", &ticket(5, "Done"));
+    write(r, "backlog/completed/task-6 - T.md", &ticket(6, "Done"));
+    commit(
+        r,
+        "src/c.rs",
+        "c",
+        "fix: more\n\nTask: TASK-2\nTask: TASK-4\nTask: TASK-5\nTask: TASK-6",
+    );
+    let made = releases::create(&open(r), "app", "1.1.0", None).unwrap();
+    assert!(made.warnings.is_empty(), "{:?}", made.warnings);
+    assert_eq!(made.added, ["TASK-1", "TASK-3", "TASK-6"]);
+    assert!(made.cleared.is_empty());
+    let read = |p: &str| fs::read_to_string(r.join("backlog").join(p)).unwrap();
+    assert!(read("tasks/task-1 - T.md").contains("release: 1.1.0"));
+    assert!(!read("tasks/task-2 - T.md").contains("release:"));
+    assert!(read("tasks/task-4 - T.md").contains("release: 2.0.0"));
+    assert!(!read("archive/tasks/task-5 - T.md").contains("release:"));
+    assert_eq!(git(r, &["status", "--porcelain", "backlog"]), "");
 }
 
 // REL-020: a milestone becomes a plan; its tickets without a release join it.

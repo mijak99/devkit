@@ -484,22 +484,44 @@ pub fn review(ws: &Workspace, system_name: &str, version: &str) -> Result<Review
     })
 }
 
+/// What making a release changed in the tickets (REL-019).
+#[derive(Debug, Default)]
+pub struct Settled {
+    /// The planned tickets that were not done and lost their `release`.
+    pub cleared: Vec<String>,
+    /// The shipped tickets that were in no release and got this one.
+    pub added: Vec<String>,
+    /// Set when the tickets were written but not committed.
+    pub warning: Option<String>,
+}
+
 /// REL-019: after the tag of `version` exists, the planned tickets that are
-/// not done lose their `release`; done ones keep it. Returns their IDs, and
-/// the warning when they were written but not committed.
-pub fn clear_unfinished(
+/// not done lose their `release`, and the system's active and completed
+/// tickets among `shipped` that are in no release get it.
+pub fn settle(
     ws: &Workspace,
     system_name: &str,
     version: &str,
-) -> Result<(Vec<String>, Option<String>), String> {
+    shipped: impl Iterator<Item = usize>,
+) -> Result<Settled, String> {
     let sys = system(ws, system_name)?;
     let done = ws.done_status(system_name).map_err(|e| e.to_string())?;
+    let unfinished = tickets(ws, system_name, version)
+        .into_iter()
+        .filter(|t| !is_done(ws, *t, done.as_deref()))
+        .map(|t| (t, ""));
+    let unplanned = shipped.filter(|t| {
+        let i = &ws.items[*t];
+        i.system == system_name
+            && i.location != Location::Archived
+            && release_of(i).is_none_or(str::is_empty)
+    });
+    let unplanned = releases::by_id(ws, unplanned)
+        .into_iter()
+        .map(|t| (t, version));
+    let mut out = Settled::default();
     let mut changes = Vec::new();
-    let mut ids = Vec::new();
-    for t in tickets(ws, system_name, version) {
-        if is_done(ws, t, done.as_deref()) {
-            continue;
-        }
+    for (t, release) in unfinished.chain(unplanned) {
         let item = &ws.items[t];
         let old = read(ws, &item.path)?;
         let text = tickets::edit_unchecked(
@@ -507,10 +529,15 @@ pub fn clear_unfinished(
             sys,
             &old,
             &TicketEdit {
-                release: Some(String::new()),
+                release: Some(release.to_string()),
                 ..TicketEdit::default()
             },
         )?;
+        let ids = if release.is_empty() {
+            &mut out.cleared
+        } else {
+            &mut out.added
+        };
         ids.push(item.id.clone());
         changes.push(Change {
             path: item.path.clone(),
@@ -518,7 +545,10 @@ pub fn clear_unfinished(
             text: Some(text),
         });
     }
-    let what = format!("clear release {version} from unfinished tickets");
-    let saved = tickets::save_many(ws, sys, &changes, &what, &ids).map_err(|e| e.to_string())?;
-    Ok((ids, saved.warning))
+    let what = format!("update the tickets of release {version}");
+    let ids = [&out.cleared[..], &out.added[..]].concat();
+    out.warning = tickets::save_many(ws, sys, &changes, &what, &ids)
+        .map_err(|e| e.to_string())?
+        .warning;
+    Ok(out)
 }

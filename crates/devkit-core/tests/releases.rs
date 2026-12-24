@@ -304,7 +304,7 @@ fn suggested_version() {
     assert_eq!(suggested(&["v1.9.0", "v1.10.0"], &["fix: a"]), s("1.10.1"));
 }
 
-// REL-011, REL-012, REL-014
+// REL-011, REL-012, REL-014, REL-019
 #[test]
 fn creating_releases() {
     let r = repo();
@@ -346,7 +346,13 @@ fn creating_releases() {
         .output()
         .unwrap()
         .stdout;
-    assert_eq!(before, after, "only the tag is made");
+    assert!(before.is_empty());
+    assert_eq!(made.added, ["TASK-3"]);
+    assert_eq!(
+        String::from_utf8(after).unwrap(),
+        " M \"backlog/tasks/task-3 - C.md\"\n",
+        "besides the tag only the shipped ticket in no release is written"
+    );
     let err = create(&ws, "app", "1.3.0", None).unwrap_err();
     assert!(err.contains("no unreleased changes"), "{err}");
 
