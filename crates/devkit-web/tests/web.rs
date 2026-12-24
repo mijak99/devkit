@@ -1478,6 +1478,10 @@ fn planned_releases_through_the_api() {
     );
     let after = columns(&get(port, "/api/planning?by=release"));
     assert_eq!(after.len(), 1, "a made release has no column: {after:?}");
+    // TASK-2 still names 0.3.0, which is a release by its tag alone.
+    fs::remove_file(d.join("backlog/releases/0.3.0.md")).unwrap();
+    let after = columns(&get(port, "/api/planning?by=release"));
+    assert_eq!(after.len(), 1, "nor one made without a plan: {after:?}");
 
     let shown = columns(&get(port, "/api/planning?by=release&archived=1"));
     assert!(

@@ -103,14 +103,13 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     // The releases whose tag exists: their tickets keep the value as a record.
     let mut made: Vec<String> = Vec::new();
     if by_release {
+        made = releases::versions(&ws, &sys.name).map_err(|e| (422, e))?;
         for p in plans::plans(&ws, &sys.name)
             .map_err(|e| (422, e))?
             .into_iter()
             .rev()
         {
-            if p.tagged {
-                made.push(p.version);
-            } else {
+            if !p.tagged {
                 columns.push(Column {
                     key: p.version.clone(),
                     id: Some(p.version),
