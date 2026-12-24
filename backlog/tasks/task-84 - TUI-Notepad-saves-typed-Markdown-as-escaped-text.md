@@ -4,10 +4,11 @@ title: 'TUI: Notepad saves typed Markdown as escaped text'
 status: Done
 assignee: []
 created_date: '2026-12-22T07:50:00Z'
-updated_date: '2026-12-24T20:28:00Z'
+updated_date: '2026-12-24T20:29:00Z'
 labels:
   - fix
 dependencies: []
+release: 0.2.0
 ---
 
 ## Description
