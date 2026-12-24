@@ -272,7 +272,7 @@ pub(crate) fn normalise(p: &str) -> Option<PathBuf> {
 
 /// `rel` taken from `base` (both relative to the root), normalised; `None`
 /// if absolute or leaving the repository. `..` may climb out of `base`.
-fn within(base: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn within(base: &Path, rel: &str) -> Option<PathBuf> {
     if Path::new(rel).has_root() {
         return None;
     }

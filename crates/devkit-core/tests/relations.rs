@@ -208,6 +208,64 @@ fn header_lines_create_relations() {
     );
 }
 
+// LINK-007
+#[test]
+fn design_documents_cite_the_adrs_they_link_to() {
+    let r = repo("");
+    let d = r.path();
+    write(
+        d,
+        "worker/docs/adr/0001-w.md",
+        "# 0001. W\nStatus: Accepted\n",
+    );
+    write(
+        d,
+        "docs/adr/0003-third.md",
+        "# 0003. Third\nStatus: Accepted\n",
+    );
+    write(
+        d,
+        "docs/adr/0004-fourth.md",
+        "# 0004. Fourth\nStatus: Accepted\n",
+    );
+    let doc = [
+        "# Links",
+        "Cites: 0003",
+        "",
+        "[ADR 0002](../../adr/0002-second.md) and [it](../../adr/0002-second.md#context),",
+        "[ADR 0003](../../adr/0003-third.md), [t](../../adr/0004-fourth.md \"Fourth\"),",
+        "[w](<../../../worker/docs/adr/0001-w.md>), [gone](../../adr/0009-gone.md).",
+        "",
+        // none of these is a link to an ADR's file
+        "[web](https://example.com/docs/adr/0001-first.md), [folder](../../adr/), [spec](../../specs/auth.md),",
+        "[figure](../../adr/0001-fig.svg), [nested](../../adr/old/0001-x.md), `[code](../../adr/0001-first.md)`",
+        "",
+        "~~~\n[ADR 0001](../../adr/0001-first.md)\n~~~",
+        "````\n```\n[ADR 0001](../../adr/0001-first.md)\n```\n````",
+        "",
+    ];
+    write(d, "docs/design/sub/links.md", &doc.join("\n"));
+    let ws = Workspace::open(d).unwrap();
+    let doc = ws.items.iter().position(|i| i.id == "sub/links").unwrap();
+    assert_eq!(
+        links_of(&ws, doc),
+        [
+            "cites ?docs/adr/0009-gone.md",
+            "cites app:0002",
+            "cites app:0003",
+            "cites app:0004",
+            "cites worker:0001"
+        ]
+    );
+    assert!(links(&ws, "app", "0002").contains(&"cited by app:sub/links".to_string()));
+    let gone: Vec<_> = devkit_core::check::check(&ws, &Default::default())
+        .into_iter()
+        .filter(|f| f.path == "docs/design/sub/links.md")
+        .collect();
+    assert_eq!(gone.len(), 1, "{gone:?}");
+    assert_eq!((gone[0].rule, gone[0].line), ("CHECK-002", 6));
+}
+
 // LINK-005
 #[test]
 fn test_files_verify_requirements_they_name() {

@@ -99,7 +99,7 @@ Line breaks are kept as written. Acceptance criteria and Definition of Done show
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Items that come before the ticket or point at it are on the left, right-aligned against their arrows, those after it or that it points at on the right, as on the item page: `implements`, `verifies`, `covers` and `supersedes` are drawn from the earlier artifact with the reverse name (`implemented by`). An item related both ways appears on both sides.
+- Items that come before the ticket or point at it are on the left, right-aligned against their arrows, those after it or that it points at on the right, as on the item page: `implements`, `verifies`, `covers`, `cites` and `supersedes` are drawn from the earlier artifact with the reverse name (`implemented by`). An item related both ways appears on both sides.
 - A label is the ID (`system:ID` across systems), the title cut to 40 characters and, for a ticket, `[status]`. A ticket in its system's last status is green, and so is the ticket's own box when it is done; a reference that names no item reads `ref (not found)` in red; arrows and their names are dim.
 - At most 25 related items are drawn; `N more not drawn` follows.
 - When either side would get less than 16 characters for labels, the relations are listed instead, `← blocks  APP-1 Parser [Done]` for those before the ticket and `→ implemented by  a1b2c3d …` for those after it.

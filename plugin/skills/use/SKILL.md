@@ -46,6 +46,7 @@ Relations are written in the files:
 
 - ticket frontmatter: `dependencies` (blocked by), and `relations:` entries `<type> <ref>`, such as `relates TASK-4`;
 - `Key: value` lines directly under a spec requirement heading or a document's `# Title`: the key names the type (`Specs: AUTH-001, AUTH-002` means covers), values are comma-separated;
+- links in a design document to an ADR's file (`[ADR 0007](../adr/0007-storage.md)`): the document cites that ADR, so link an ADR where it explains something and keep no list of ADRs; `devkit matrix adr design` shows the ADRs that reach no document;
 - test files: any `CODE-123` they mention verifies that requirement. Only files matched by the system's `tests` in `devkit.toml` are read, and the ID must stand alone as a word (`CODE-123_name` does not count); see `devkit instructions check`.
 
 ## Commits

@@ -208,6 +208,70 @@ fn renumber_adr() {
     assert!(read(d, "docs/adr/0003-first.md").contains("Status: Superseded by 0004\n"));
 }
 
+// IDS-003: every link to the ADR in a design document, also when another ADR
+// shares the number; links to that one stay.
+#[test]
+fn renumber_adr_rewrites_links() {
+    let theirs = "[ADR 0001](../adr/0001-other.md)";
+    let text = |cites: &str, n: &str| {
+        format!(
+            "# Links\nCites: {cites}\n\nSee [ADR {n}](../adr/{n}-first.md), {theirs}.\r\n\n\
+             [why {n} beat 10001](../adr/{n}-first.md#context \"T\"), 0001.\n"
+        )
+    };
+    for rewrite in [&[][..], &[PathBuf::from("docs/design/links.md")]] {
+        let r = repo();
+        let d = r.path();
+        write(
+            d,
+            "docs/adr/0001-other.md",
+            "# 0001. Other\nStatus: Accepted\n",
+        );
+        write(d, "docs/design/links.md", &text("0001", "0001"));
+        let ws = Workspace::open(d).unwrap();
+        let n = ws
+            .items
+            .iter()
+            .position(|i| i.path.ends_with("0001-first.md"))
+            .unwrap();
+        let p = plan(&ws, n, rewrite).unwrap();
+        ws.write_all(&p.changes).unwrap();
+        // only the header line cannot be told apart
+        let cites = if rewrite.is_empty() { "0001" } else { "0003" };
+        assert_eq!(read(d, "docs/design/links.md"), text(cites, "0003"));
+        assert_eq!(
+            p.updated.iter().filter(|f| f.ends_with("links.md")).count(),
+            1
+        );
+        let listed = p.ambiguous.iter().filter(|(f, _)| f.ends_with("links.md"));
+        assert_eq!(listed.count(), usize::from(rewrite.is_empty()));
+    }
+}
+
+// IDS-003, LINK-007: a link may percent-encode the file name.
+#[test]
+fn renumber_adr_rewrites_encoded_links() {
+    let r = repo();
+    let d = r.path();
+    write(
+        d,
+        "docs/adr/0003-min övrig.md",
+        "# 0003. Min\nStatus: Accepted\n",
+    );
+    let text = |n: &str| format!("# E\n\n[ADR {n}](../adr/{n}-min%20%C3%B6vrig.md)\n");
+    write(d, "docs/design/enc.md", &text("0003"));
+    write(
+        d,
+        "docs/adr/0004-last.md",
+        "# 0004. Last\nStatus: Accepted\n",
+    );
+    renumber(d, "app", "0003", &[]);
+    assert_eq!(read(d, "docs/design/enc.md"), text("0005"));
+    let ws = Workspace::open(d).unwrap();
+    let n = ws.indices("app", "0005").unwrap()[0];
+    assert_eq!(ws.links(n).len(), 1, "still cited");
+}
+
 // IDS-003 scenario: collision after merge; IDS-004: notes, commits untouched.
 #[test]
 fn collision_after_merge() {

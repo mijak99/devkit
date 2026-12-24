@@ -1,9 +1,12 @@
 //! Typed, directed relations between items, and where tickets and documents
 //! declare them.
 
+use crate::config::within;
 use crate::{Frontmatter, Result, Value};
+use pulldown_cmark::{Event, LinkType, Parser, Tag};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
 
 /// Item kinds a relation type may name at either end.
 pub const KINDS: &[&str] = &[
@@ -56,6 +59,7 @@ pub fn default_types() -> Vec<RelationType> {
             &["requirement", "adr", "design"],
         ),
         t("covers", "covered by", &["adr", "design"], &["requirement"]),
+        t("cites", "cited by", &["design"], &["adr"]),
     ]
 }
 
@@ -111,6 +115,58 @@ pub(crate) fn header_lines<'a>(
 pub(crate) fn header_relation(key: &str) -> String {
     let k = key.trim().to_lowercase();
     if k == "specs" { "covers".into() } else { k }
+}
+
+/// A Markdown link to a file of the repository.
+pub(crate) struct FileLink {
+    /// 1-based.
+    pub line: usize,
+    /// The bytes of `[text](target)` in the source.
+    pub span: Range<usize>,
+    /// The file it points at, relative to the root.
+    pub path: PathBuf,
+}
+
+/// The inline links in the Markdown `src`, the file at `doc`, whose target
+/// is a path; as CommonMark reads them, so none from code or images.
+pub(crate) fn file_links(doc: &Path, src: &str) -> Vec<FileLink> {
+    let base = doc.parent().unwrap_or(Path::new(""));
+    Parser::new(src)
+        .into_offset_iter()
+        .filter_map(|(event, span)| {
+            let Event::Start(Tag::Link {
+                link_type: LinkType::Inline,
+                dest_url,
+                ..
+            }) = event
+            else {
+                return None;
+            };
+            let target = percent_decode(dest_url.split('#').next()?);
+            Some(FileLink {
+                line: src[..span.start].matches('\n').count() + 1,
+                path: within(base, &target)?,
+                span,
+            })
+        })
+        .collect()
+}
+
+/// `%20` and the like as the characters they stand for.
+fn percent_decode(s: &str) -> String {
+    let mut out = Vec::with_capacity(s.len());
+    let mut rest = s.as_bytes();
+    while let Some((&b, tail)) = rest.split_first() {
+        let hex = |n: usize| tail.get(n).and_then(|c| char::from(*c).to_digit(16));
+        if let (b'%', Some(hi), Some(lo)) = (b, hex(0), hex(1)) {
+            out.push((hi * 16 + lo) as u8);
+            rest = &tail[2..];
+        } else {
+            out.push(b);
+            rest = tail;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// A `relations:` entry `<type> <ref>`: the type may contain spaces, the

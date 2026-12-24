@@ -1,5 +1,5 @@
 # Relations
-Specs: LINK-001, LINK-002, LINK-003, LINK-004, LINK-005, LINK-006
+Specs: LINK-001, LINK-002, LINK-003, LINK-004, LINK-005, LINK-006, LINK-007
 
 How core collects typed relations between items while opening a workspace, and how they are read from either end.
 
@@ -31,10 +31,15 @@ Parsing a file records each declaration in its `FileRecord` as (declaring item, 
 | ticket `parent_task_id` | `child` the parent |
 | ticket `relations:` entries `<type> <ref>` | that type; the reference is the last word, so names may contain spaces |
 | `Key: value` lines directly under a requirement heading or a document's `# Title` | the type the key names (`Specs` names `covers`), one per comma-separated reference |
+| links in a design document to a file in an ADR folder | `cites` that ADR |
 
 Header keys that name no type, such as `Status:` and `Date:`, are skipped. A `relations:` entry naming no type is a problem with file and line.
 
 Assembling resolves each reference from the declaring item's system, as `Workspace::resolve` does, and orients the relation: a declaration by reverse name makes the declaring item the target. A reference that resolves to nothing but is a capability code (`STORE`, `worker:API`) stands for every requirement of that capability; anything else becomes `End::Missing`. An ambiguous reference links to every match, so `check` can report the duplicate.
+
+## Links to ADRs
+
+`relations::file_links` reads a design document's inline links with `pulldown-cmark`, the parser of the web and terminal boards, so code and images give none. Those naming an ADR file (`NNNN-title.md` directly in some system's ADR folder) become one `cites` relation each, at the line of the first link. The ADR is found by its path, not its number, so two ADRs sharing a number are told apart, and a link to a missing file is an `End::Missing` that `check` reports. Documents carry no separate list of their ADRs: `matrix adr design` shows which documents rest on which ADR, and lists as gaps the ADRs that reach no document, neither by a link nor through another item such as the ADR superseding them.
 
 ## Tests
 

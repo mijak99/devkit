@@ -13,7 +13,7 @@ const LIMIT: usize = 25;
 /// a test verifies a requirement), drawn reversed so the graph reads in the
 /// order the work happens.
 // ponytail: names, not a field on the type; add one if custom types need it.
-const LATER_FIRST: &[&str] = &["implements", "verifies", "covers", "supersedes"];
+const LATER_FIRST: &[&str] = &["implements", "verifies", "covers", "cites", "supersedes"];
 /// Characters of a title kept in a label.
 const TITLE: usize = 40;
 

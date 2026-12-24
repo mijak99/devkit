@@ -497,6 +497,22 @@ fn trace_and_matrix_formats() {
             && m.ends_with("1 of 2 requirement items reach no test item.\n"),
         "{m}"
     );
+    // LINK-007: an ADR no document links to is a gap.
+    fs::create_dir_all(d.join("docs/adr")).unwrap();
+    fs::write(d.join("docs/adr/0008-linked.md"), "# 0008. Linked\n").unwrap();
+    fs::write(d.join("docs/adr/0009-alone.md"), "# 0009. Alone\n").unwrap();
+    fs::create_dir_all(d.join("docs/design")).unwrap();
+    fs::write(
+        d.join("docs/design/doc.md"),
+        "# Doc\n\n[ADR 0008](../adr/0008-linked.md)\n",
+    )
+    .unwrap();
+    let adrs = ok(d, &["matrix", "adr", "design"]);
+    assert!(
+        adrs.contains("app:0008 Linked\n  app:doc  via cited by app:doc\n"),
+        "{adrs}"
+    );
+    assert!(adrs.contains("app:0009 Alone\n  (none)\n"), "{adrs}");
     let mmd = ok(d, &["matrix", "requirement", "test", "--markdown"]);
     assert!(
         mmd.contains(

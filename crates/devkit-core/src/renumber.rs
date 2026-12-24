@@ -2,7 +2,7 @@
 
 use crate::backlog::now_utc;
 use crate::item::{Item, Kind};
-use crate::relations::{End, parse_entry};
+use crate::relations::{End, Relation, file_links, parse_entry};
 use crate::workspace::Change;
 use crate::{Section, TicketDoc, Value, Workspace};
 use std::collections::{BTreeMap, BTreeSet};
@@ -137,6 +137,9 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
             });
         }
     }
+    if it.kind == Kind::Adr {
+        relink(&ren, item, &mut plan)?;
+    }
     own_file(&ren, item, &mut plan)?;
     plan.updated.sort();
     Ok(plan)
@@ -151,7 +154,7 @@ fn references(
     let it = &ws.items[item];
     let mut refs: BTreeMap<PathBuf, BTreeSet<usize>> = BTreeMap::new();
     for r in &ws.relations {
-        if r.from == End::Item(item) || r.to == End::Item(item) {
+        if (r.from == End::Item(item) || r.to == End::Item(item)) && !is_link(ws, it, r)? {
             refs.entry(r.path.clone()).or_default().insert(r.line);
         }
     }
@@ -169,6 +172,61 @@ fn references(
         }
     }
     Ok(refs)
+}
+
+/// Whether `r` is a design document's link to the file of `adr` (LINK-007):
+/// `relink` rewrites those.
+fn is_link(ws: &Workspace, adr: &Item, r: &Relation) -> Result<bool, String> {
+    Ok(r.name == "cites"
+        && file_links(&r.path, &read(ws, &r.path)?)
+            .iter()
+            .any(|l| l.line == r.line && l.path == adr.path))
+}
+
+/// Points the design documents' links to ADR `item` at its new number and
+/// file. The link names the file, so this holds for a shared number too.
+fn relink(ren: &Rename, item: usize, plan: &mut Renumbering) -> Result<(), String> {
+    let ws = ren.ws;
+    let adr = &ws.items[item];
+    // An ADR's file name starts with its number, however a link encodes the rest.
+    let (old_name, new_name) = (format!("{}-", ren.old), format!("{}-", ren.new));
+    let docs: BTreeSet<&PathBuf> = ws
+        .relations
+        .iter()
+        .filter(|r| r.name == "cites" && r.to == End::Item(item))
+        .map(|r| &r.path)
+        .collect();
+    for path in docs {
+        let done = plan.changes.iter().position(|c| c.path == *path);
+        let orig = match done {
+            Some(n) => plan.changes[n].text.clone().unwrap_or_default(),
+            None => read(ws, path)?,
+        };
+        let mut text = orig.clone();
+        for l in file_links(path, &orig).iter().rev() {
+            if l.path == adr.path
+                && let Some((label, target)) = orig[l.span.clone()].rsplit_once("](")
+            {
+                // Read as a mention in the ADR's own system: the link says which ADR it is.
+                let label = ren.fix(label, &adr.path);
+                let target = target.replacen(&old_name, &new_name, 1);
+                text.replace_range(l.span.clone(), &format!("{label}]({target}"));
+            }
+        }
+        match done {
+            Some(n) => plan.changes[n].text = Some(text),
+            None if text != orig => {
+                plan.updated.push(path.clone());
+                plan.changes.push(Change {
+                    path: path.clone(),
+                    expected: Some(orig),
+                    text: Some(text),
+                });
+            }
+            None => {}
+        }
+    }
+    Ok(())
 }
 
 /// `orig`, the file at `path`, with the references on `lines` rewritten.

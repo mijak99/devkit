@@ -3,7 +3,7 @@
 use super::{Decl, FileRecord, Source, SourceFile, Workspace};
 use crate::config::{Config, SystemDecl};
 use crate::item::{Item, Kind, Location, Problem, ReqStatus, TicketFields};
-use crate::relations::{header_lines, header_relation, parse_entry};
+use crate::relations::{file_links, header_lines, header_relation, parse_entry};
 use crate::{Checklist, Frontmatter, Section, TicketDoc};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -224,18 +224,13 @@ impl FileRecord {
     }
 
     fn adr(&mut self, config: &Config, sys: &SystemDecl, path: PathBuf, src: &str) {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default();
-        let digits: String = name.chars().take_while(char::is_ascii_digit).collect();
-        if digits.len() != 4 || name.as_bytes().get(4) != Some(&b'-') {
+        let Some(digits) = adr_number(&path) else {
             return self.problem(
                 &path,
                 1,
                 "ADR file name must start with a 4-digit number and `-`".into(),
             );
-        }
+        };
         let title = first_heading(src)
             .map(|h| {
                 h.trim_start_matches(&digits)
@@ -270,13 +265,25 @@ impl FileRecord {
             kind: Kind::Design,
             id,
             title: first_heading(src).unwrap_or_default().to_string(),
-            path,
+            path: path.clone(),
             line: 1,
             location: Location::Active,
             req_status: None,
             ticket: None,
         });
         self.declare_doc_header(config, me, src);
+        for l in file_links(&path, src) {
+            // The files `sources` reads as ADRs, whether or not this one exists.
+            let adr = adr_number(&l.path).is_some()
+                && l.path.extension().is_some_and(|x| x == "md")
+                && config
+                    .systems
+                    .iter()
+                    .any(|s| l.path.parent() == Some(&s.locations.adr));
+            if adr && !self.cites.iter().any(|(p, _)| *p == l.path) {
+                self.cites.push((l.path, l.line));
+            }
+        }
     }
 
     /// Header lines under a document's `# Title`.
@@ -325,6 +332,13 @@ pub(super) fn requirement_heading(line: &str) -> Option<(&str, &str)> {
         && !num.is_empty()
         && num.chars().all(|c| c.is_ascii_digit());
     valid.then(|| (id, title.trim()))
+}
+
+/// The `0007` of an ADR file named `0007-title.md`.
+fn adr_number(path: &Path) -> Option<String> {
+    let (digits, _) = path.file_name()?.to_str()?.split_once('-')?;
+    let valid = digits.len() == 4 && digits.bytes().all(|b| b.is_ascii_digit());
+    valid.then(|| digits.to_string())
 }
 
 fn first_heading(src: &str) -> Option<&str> {

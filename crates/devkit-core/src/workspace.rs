@@ -93,6 +93,8 @@ pub struct FileRecord {
     /// Requirement-like tokens in a test file, with the line of their first
     /// mention.
     mentions: Vec<(String, usize)>,
+    /// ADR files a design document links to, with the line of the first link.
+    cites: Vec<(PathBuf, usize)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,6 +149,7 @@ impl Workspace {
         };
         let mut decls = Vec::new();
         let mut mentions = Vec::new();
+        let mut cites = Vec::new();
         for r in records {
             let base = ws.items.len();
             ws.items.extend(r.items);
@@ -156,6 +159,7 @@ impl Workspace {
                 ..d
             }));
             mentions.extend(r.mentions.into_iter().map(|(t, line)| (base, t, line)));
+            cites.extend(r.cites.into_iter().map(|(p, line)| (base, p, line)));
         }
         for (n, i) in ws.items.iter().enumerate() {
             ws.by_id
@@ -165,6 +169,7 @@ impl Workspace {
         }
         ws.link(decls);
         ws.verify(mentions);
+        ws.cite(cites);
         ws.index_relations();
         ws
     }
@@ -355,6 +360,39 @@ impl Workspace {
                     });
                 }
             }
+        }
+    }
+
+    /// A `cites` relation from a design document to each ADR it links to
+    /// (LINK-007). The file tells apart ADRs that share a number.
+    fn cite(&mut self, cites: Vec<(usize, PathBuf, usize)>) {
+        for (doc, path, line) in cites {
+            let adr = self
+                .items
+                .iter()
+                .position(|i| i.kind == Kind::Adr && i.path == path);
+            let (from, to) = (
+                End::Item(doc),
+                adr.map_or_else(
+                    || End::Missing(path.to_string_lossy().replace('\\', "/")),
+                    End::Item,
+                ),
+            );
+            // a `Cites:` header line may name it already
+            if self
+                .relations
+                .iter()
+                .any(|r| r.name == "cites" && r.from == from && r.to == to)
+            {
+                continue;
+            }
+            self.relations.push(Relation {
+                name: "cites".into(),
+                from,
+                to,
+                path: self.items[doc].path.clone(),
+                line,
+            });
         }
     }
 

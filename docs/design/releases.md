@@ -1,6 +1,5 @@
 # Releases
 Specs: REL-001, REL-003, REL-004, REL-006, REL-008, REL-009, REL-010, REL-011, REL-012, REL-013, REL-014, REL-015, REL-016, REL-017, REL-018, REL-019, REL-020
-ADR: 0025, 0026, 0028
 
 How devkit works out what a system has shipped and is about to ship, and creates releases. A release is a git tag; milestones play no part ([ADR 0025](../adr/0025-releases-are-tags-independent-of-milestones.md)).
 
