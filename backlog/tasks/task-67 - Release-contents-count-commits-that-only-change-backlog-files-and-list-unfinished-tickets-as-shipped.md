@@ -1,10 +1,10 @@
 ---
 id: TASK-67
 title: Release contents count commits that only change backlog files, and list unfinished tickets as shipped
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-29T18:35:00Z'
-updated_date: '2026-12-11T17:55:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - fix
 dependencies: []
