@@ -1,10 +1,10 @@
 ---
 id: TASK-84
 title: 'TUI: Notepad saves typed Markdown as escaped text'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-22T07:50:00Z'
-updated_date: '2026-12-22T07:55:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - fix
 dependencies: []
