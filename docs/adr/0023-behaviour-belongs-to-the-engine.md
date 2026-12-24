@@ -1,5 +1,5 @@
 # 0023. Behaviour belongs to the engine; settings configure the engine; a UI only presents
-Status: Proposed
+Status: Accepted
 Date: 2026-11-19
 Specs: CLI-010, TUI-010, WEB-018
 

@@ -1,5 +1,5 @@
 # 0027. A promoted milestone gives its title as the release's goal
-Status: Proposed
+Status: Accepted
 Date: 2026-12-09
 Specs: REL-020
 Amends: 0026
