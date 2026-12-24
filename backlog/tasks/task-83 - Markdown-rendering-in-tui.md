@@ -1,10 +1,10 @@
 ---
 id: TASK-83
 title: Markdown rendering in tui
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-22T07:23:00Z'
-updated_date: '2026-12-22T07:49:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - feat
 dependencies: []
