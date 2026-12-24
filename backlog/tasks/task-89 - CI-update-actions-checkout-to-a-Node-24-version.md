@@ -1,7 +1,7 @@
 ---
 id: TASK-89
 title: 'CI: update actions/checkout to a Node 24 version'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24T21:26:00Z'
 updated_date: '2026-12-24T21:26:00Z'
