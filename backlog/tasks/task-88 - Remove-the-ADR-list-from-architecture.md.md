@@ -4,12 +4,13 @@ title: Remove the ADR list from architecture.md
 status: Done
 assignee: []
 created_date: '2026-12-24T20:49:00Z'
-updated_date: '2026-12-24T21:31:00Z'
+updated_date: '2026-12-24T21:34:00Z'
 labels:
   - docs
 dependencies:
   - TASK-86
   - TASK-87
+release: 0.2.0
 ---
 
 ## Description
