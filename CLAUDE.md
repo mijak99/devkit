@@ -14,6 +14,8 @@ devkit is being built as flow's tool backend and may replace parts of flow. When
 - Say so, and record the deviation as an ADR.
 - Don't silently work around it.
 
+Do not keep a list of ADRs in `docs/design/architecture.md`, though `flow:adr` and `flow:design` ask for one: link an ADR in the text it explains, and use `devkit adr list` ([ADR 0029](docs/adr/0029-no-hand-kept-adr-list.md)).
+
 [ADR 0011](docs/adr/0011-tool-skill-with-tool-workflow-in-flow.md) currently keeps the workflow in flow, so moving workflow into devkit means superseding it.
 
 ## Branching

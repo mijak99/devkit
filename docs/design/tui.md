@@ -51,7 +51,7 @@ For a description edit the terminal is restored, the ticket's description is wri
 
 ## Relationships
 
-The picture is `devkit_core::star::star`, the model the web page's graph is also built from (WEB-014): which related items are drawn, the lifecycle direction and name of each arrow, the 25-item limit, and whether a ticket counts as done. `graph.rs` in this crate only lays it out: the rows of text with a tone per piece, in a three-part line (left label and arrow, box, arrow and right label) or, when a side would get under 16 characters, one line per relation. The view maps tones to styles, and the model counts the rows to bound scrolling, so the layout needs no terminal.
+The picture is `devkit_core::star::star`, the model the web page's graph is also built from (WEB-014, [ADR 0022](../adr/0022-relationship-graph-model-in-core.md)): which related items are drawn, the lifecycle direction and name of each arrow, the 25-item limit, and whether a ticket counts as done. `graph.rs` in this crate only lays it out: the rows of text with a tone per piece, in a three-part line (left label and arrow, box, arrow and right label) or, when a side would get under 16 characters, one line per relation. The view maps tones to styles, and the model counts the rows to bound scrolling, so the layout needs no terminal.
 
 ## Colour
 

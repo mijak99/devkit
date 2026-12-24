@@ -11,7 +11,7 @@ How `devkit check` turns flow's rules and the relation graph into findings.
 |---|---|---|
 | `read` | error | the workspace's problems: no `id`, bad YAML, unknown `relations:` type |
 | CHECK-002 | error | relations declared in files with an `End::Missing` end, at the declaring line |
-| CHECK-003 | error | a second item with the same system, kind and ID (case-insensitive), naming the first |
+| CHECK-003 | error | a second item with the same system, kind and ID (case-insensitive), naming the first; there is deliberately no hidden identifier ([ADR 0010](../adr/0010-duplicates-detected-from-files.md)) |
 | CHECK-004 | error | git history of each ADR |
 | CHECK-005 | error | `supersedes` relations against each ADR's `Status:` line, both ways |
 | CHECK-006 | warning | lines of spec and design files |

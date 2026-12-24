@@ -39,7 +39,7 @@ Assembling resolves each reference from the declaring item's system, as `Workspa
 
 ## Links to ADRs
 
-`relations::file_links` reads a design document's inline links with `pulldown-cmark`, the parser of the web and terminal boards, so code and images give none. Those naming an ADR file (`NNNN-title.md` directly in some system's ADR folder) become one `cites` relation each, at the line of the first link. The ADR is found by its path, not its number, so two ADRs sharing a number are told apart, and a link to a missing file is an `End::Missing` that `check` reports. Documents carry no separate list of their ADRs: `matrix adr design` shows which documents rest on which ADR, and lists as gaps the ADRs that reach no document, neither by a link nor through another item such as the ADR superseding them.
+`relations::file_links` reads a design document's inline links with `pulldown-cmark`, the parser of the web and terminal boards, so code and images give none. Those naming an ADR file (`NNNN-title.md` directly in some system's ADR folder) become one `cites` relation each, at the line of the first link. The ADR is found by its path, not its number, so two ADRs sharing a number are told apart, and a link to a missing file is an `End::Missing` that `check` reports. Documents carry no separate list of ADRs ([ADR 0029](../adr/0029-no-hand-kept-adr-list.md)): `matrix adr design` shows which documents rest on which ADR, and lists as gaps the ADRs that reach no document, neither by a link nor through another item such as the ADR superseding them.
 
 ## Tests
 

@@ -1,7 +1,7 @@
 # Commits
 Specs: GIT-001, GIT-002, GIT-003, GIT-004, GIT-005
 
-How devkit reads references from commit messages, adds history to the graph, and checks messages before they are committed.
+How devkit reads references from commit messages, which carry them mainly as git trailers ([ADR 0003](../adr/0003-commit-refs-as-trailers.md)), adds history to the graph, and checks messages before they are committed.
 
 ## References in a message
 
