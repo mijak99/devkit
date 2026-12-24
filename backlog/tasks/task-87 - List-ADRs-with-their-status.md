@@ -4,10 +4,11 @@ title: List ADRs with their status
 status: Done
 assignee: []
 created_date: '2026-12-24T20:49:00Z'
-updated_date: '2026-12-24T21:31:00Z'
+updated_date: '2026-12-24T21:34:00Z'
 labels:
   - feat
 dependencies: []
+release: 0.2.0
 ---
 
 ## Description
