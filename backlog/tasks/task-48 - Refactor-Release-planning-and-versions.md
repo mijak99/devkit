@@ -1,10 +1,10 @@
 ---
 id: TASK-48
 title: 'Separate releases from milestones: releases are annotated git tags, listed and created from the CLI'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-16T08:02:00Z'
-updated_date: '2026-12-11T17:55:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - feat
 dependencies:
