@@ -12,6 +12,7 @@ dependencies:
   - TASK-2
   - TASK-4
 priority: medium
+release: 0.1.1
 ---
 
 ## Description

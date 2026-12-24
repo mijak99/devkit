@@ -10,6 +10,7 @@ labels:
 milestone: m-1
 dependencies:
   - TASK-11
+release: 0.1.1
 ---
 
 ## Description

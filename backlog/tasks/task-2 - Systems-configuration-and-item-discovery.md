@@ -11,6 +11,7 @@ milestone: m-1
 dependencies:
   - TASK-1
 priority: high
+release: 0.1.1
 ---
 
 ## Description

@@ -12,6 +12,7 @@ dependencies:
   - TASK-1
   - TASK-2
 priority: high
+release: 0.1.1
 ---
 
 ## Description
