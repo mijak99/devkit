@@ -4,10 +4,11 @@ title: Released tasks shall not be visible in release planning
 status: Done
 assignee: []
 created_date: '2026-12-11T17:57:00Z'
-updated_date: '2026-12-24T20:28:00Z'
+updated_date: '2026-12-24T20:29:00Z'
 labels:
   - fix
 dependencies: []
+release: 0.2.0
 ---
 
 ## Description
