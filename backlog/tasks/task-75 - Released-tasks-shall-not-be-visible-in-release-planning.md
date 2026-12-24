@@ -1,10 +1,10 @@
 ---
 id: TASK-75
 title: Released tasks shall not be visible in release planning
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-11T17:57:00Z'
-updated_date: '2026-12-24T20:14:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - fix
 dependencies: []
