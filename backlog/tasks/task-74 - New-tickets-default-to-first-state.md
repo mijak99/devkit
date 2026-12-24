@@ -1,10 +1,10 @@
 ---
 id: TASK-74
 title: New tickets default to first state
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-09T20:09:00Z'
-updated_date: '2026-12-11T17:55:00Z'
+updated_date: '2026-12-24T20:28:00Z'
 labels:
   - fix
 dependencies: []
