@@ -1,10 +1,10 @@
 ---
 id: TASK-87
 title: List ADRs with their status
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-24T20:49:00Z'
-updated_date: '2026-12-24T21:00:00Z'
+updated_date: '2026-12-24T21:04:00Z'
 labels:
   - feat
 dependencies: []
@@ -18,8 +18,8 @@ There is no way to list the ADRs: search needs a word and shows no status. `devk
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 adr list prints every ADR of the systems in scope in number order with its title and status
-- [ ] #2 adr list --json follows docs/schema/v1.json
+- [x] #1 adr list prints every ADR of the systems in scope in number order with its title and status
+- [x] #2 adr list --json follows docs/schema/v1.json
 <!-- AC:END -->
 
 ## Definition of Done
@@ -34,4 +34,12 @@ There is no way to list the ADRs: search needs a word and shows no status. `devk
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat. Spec required: new CLI requirement. Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
+
+Status is read from the ADR files when listing. Independent review: no blockers; its should-fix findings (listing across systems untested, duplicated status reading, docs of the JSON envelope) are fixed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+devkit adr list prints number, title and status of the ADRs in scope, and --json follows docs/schema/v1.json (kind adr-list). CLI-012 is new. It shows that ADRs 0023 and 0027 are still Proposed though in effect.
+<!-- SECTION:FINAL_SUMMARY:END -->
