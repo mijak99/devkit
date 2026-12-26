@@ -1,10 +1,10 @@
 ---
 id: TASK-92
 title: 'devkit skills install: put the skills where agent harnesses read them'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T12:22:00Z'
-updated_date: '2026-12-26T12:44:00Z'
+updated_date: '2026-12-26T13:16:00Z'
 labels:
   - feat
 dependencies:
