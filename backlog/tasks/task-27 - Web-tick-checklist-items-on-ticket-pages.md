@@ -4,7 +4,7 @@ title: 'Web: tick checklist items on ticket pages'
 status: In Progress
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-26T18:38:00Z'
+updated_date: '2026-12-26T18:42:00Z'
 labels:
   - feat
 dependencies:
@@ -38,4 +38,6 @@ A ticket's page shows its Acceptance Criteria and Definition of Done checklists 
 
 <!-- SECTION:NOTES:BEGIN -->
 Decision 2026-12-11: the terminal board does not get ticking in this ticket; follow-up ticket for it.
+
+Spec: WEB-019. The reader already ticked, added and removed acceptance criteria; the same component now serves the Definition of Done. Changed for both: a click refused because the file changed refreshes the list instead of offering "Keep mine", since the number may mean another item. The browser test waits for the board instead of a fixed time.
 <!-- SECTION:NOTES:END -->
