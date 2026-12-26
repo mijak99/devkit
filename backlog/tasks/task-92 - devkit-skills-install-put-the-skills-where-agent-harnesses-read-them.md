@@ -1,10 +1,10 @@
 ---
 id: TASK-92
 title: 'devkit skills install: put the skills where agent harnesses read them'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T12:22:00Z'
-updated_date: '2026-12-26T12:22:00Z'
+updated_date: '2026-12-26T12:26:00Z'
 labels:
   - feat
 dependencies:
@@ -33,6 +33,12 @@ One command installs devkit's skills for Claude Code (.claude/skills) and for Co
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+skills.rs: the embedded files, install per root and folder. A record file in each skill folder holds a hash per file devkit wrote (line endings normalised, since git may convert them), so edited files are recognised. Remove plugin/. Verify in Claude Code and OpenCode with a --project install in a scratch repository.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
