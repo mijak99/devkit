@@ -1,10 +1,10 @@
 ---
 id: TASK-96
 title: Board filter per release
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-26T12:49:00Z'
-updated_date: '2026-12-26T15:04:00Z'
+updated_date: '2026-12-26T15:07:00Z'
 labels:
   - feat
 dependencies: []
@@ -19,8 +19,8 @@ The web board can be filtered on release, as the terminal board can (TASK-80). T
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The web UI has a Release filter offering the releases the selected systems' tickets name, highest version first
-- [ ] #2 It narrows the board, planning and search to the tickets in that release, and combines with the other filters
+- [x] #1 The web UI has a Release filter offering the releases the selected systems' tickets name, highest version first
+- [x] #2 It narrows the board, planning and search to the tickets in that release, and combines with the other filters
 <!-- AC:END -->
 
 ## Definition of Done
@@ -41,4 +41,12 @@ Read release in the web server's filter and add it to the facets, sorted with re
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec needed (WEB-006 changes). Risk: ambiguity low, impact radius low, reversibility easy, UI impact adjust.
+
+Spec: WEB-006. fmt, clippy, the full test suite and devkit check pass; the filter was also tried in headless Chrome or Edge on the board and in planning. Independent review: no findings to fix.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The web UI has a Release filter: the releases the selected systems' tickets name, highest version first. It narrows the board, planning and search and combines with the other filters. Follow-up candidate: devkit search has no --release, although CLI-009 says it and the web search give the same results.
+<!-- SECTION:FINAL_SUMMARY:END -->
