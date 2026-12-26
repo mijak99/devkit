@@ -45,7 +45,7 @@ One Rust binary ([ADR 0001](../adr/0001-rust-single-binary.md)) built from five 
 ## Cross-cutting
 
 - **Errors**: a command either completes all its writes or makes none; multi-file operations (renumber, migrate) write to temporary files and rename at the end.
-- **Behaviour**: what happens when a ticket changes is decided in core and is the same in every UI; a setting configures the engine, and only settings that name one UI (the web server's port and browser opening) differ ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md)).
+- **Behaviour**: what happens when a ticket changes is decided in core and is the same in every UI; a setting configures the engine, and only settings that name one UI (the web server's port and browser opening) differ ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md)). Every operation is in core and is meant to be offered by the command line, the web and the terminal board alike; [ADR 0033](../adr/0033-every-operation-in-core-and-offered-by-every-ui.md) lists the exceptions.
 - **Concurrency**: writes check the file's content hash against the one read; a mismatch refuses the write.
 - **Configuration**: `devkit.toml` for systems, relation types, schema and tag patterns; each system's Backlog.md `config.yml` for statuses, labels and ticket defaults.
 - **Output contract**: the `--json` schema (`docs/schema/v1.json`) is versioned and changes only with a migration-style notice.

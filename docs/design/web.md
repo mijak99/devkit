@@ -9,7 +9,7 @@ How `devkit serve` serves the board, planning, releases, search, item pages and 
 
 ## Ticket operations live in core
 
-Creating and editing a ticket are core operations (`tickets::create`, `tickets::edit`) taking the same fields the CLI flags carry, and returning a file change for `Workspace::write`. The CLI and the server both call them, so the same edit yields the same bytes (WEB-004, [ADR 0017](../adr/0017-web-writes-through-core-config-without-cli.md)). The server writes every ticket change with `tickets::save`, which also commits it as the settings direct ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md), WEB-018): the JSON of create, update, move, archive and unarchive carries `committed` (the subject) when a commit was made and `warning` when git refused it, which the page shows as a message.
+Creating and editing a ticket are core operations (`tickets::create`, `tickets::edit`) taking the same fields the CLI flags carry, and returning a file change for `Workspace::write`. The CLI and the server both call them, so the same edit yields the same bytes (WEB-004, [ADR 0033](../adr/0033-every-operation-in-core-and-offered-by-every-ui.md)). The server writes every ticket change with `tickets::save`, which also commits it as the settings direct ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md), WEB-018): the JSON of create, update, move, archive and unarchive carries `committed` (the subject) when a commit was made and `warning` when git refused it, which the page shows as a message.
 
 Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../adr/0016-board-order-in-ticket-ordinals.md)). A column lists tickets with an ordinal first, by ordinal, then the rest by priority and ID.
 

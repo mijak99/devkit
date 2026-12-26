@@ -1,7 +1,7 @@
 //! `devkit serve`: the local web UI and its JSON API over core
 //! (WEB-001..012, ADR 0015). Every write goes through core: tickets through
 //! `core::tickets`, the code the CLI uses, and settings through
-//! `core::settings` (ADR 0017).
+//! `core::settings` (ADR 0033).
 
 use devkit_core::Workspace;
 use serde_json::{Value as Json, json};

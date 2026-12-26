@@ -1,5 +1,5 @@
 # 0017. The web UI writes through the core; configuration has no CLI command
-Status: Accepted
+Status: Superseded by 0033
 Date: 2026-11-13
 Specs: WEB-004, WEB-005, WEB-009
 Supersedes: 0008
