@@ -1,7 +1,7 @@
 ---
 id: TASK-27
 title: 'Web: tick checklist items on ticket pages'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
 updated_date: '2026-12-26T18:38:00Z'
