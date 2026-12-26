@@ -4,7 +4,7 @@ title: 'TUI: releases view, and make a release'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T19:10:00Z'
+updated_date: '2026-12-26T20:22:00Z'
 labels:
   - feat
 dependencies: []
@@ -23,6 +23,7 @@ The terminal board cannot show or make releases (ADR 0033).
 - [ ] #2 The spec is updated and a test names the requirement
 - [ ] #3 A release can be made after a confirmation, with the same result as release create
 - [ ] #4 Composite releases are shown as release show gives them (REL-006); there is no command that makes one
+- [ ] #5 A planned release's goal, version and draft notes can be edited, from Planning with e too
 <!-- AC:END -->
 
 ## Definition of Done
