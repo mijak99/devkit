@@ -1,0 +1,38 @@
+---
+id: TASK-101
+title: renumber commits through the engine
+status: To Do
+assignee: []
+created_date: '2026-12-26T17:58:00Z'
+updated_date: '2026-12-26T17:58:00Z'
+labels:
+  - fix
+dependencies: []
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+renumber calls Workspace::write_all from the CLI and never commits, although auto_commit is on. Move the write into a devkit-core operation on the shared commit path (ADR 0033). TASK-76 does the same for milestone and settings writes.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 renumber commits exactly the files it wrote when auto_commit is true, and nothing when it is false
+- [ ] #2 The write and commit are one devkit-core operation that any UI can call
+- [ ] #3 The spec is updated and a test names the requirement
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 cargo test passes
+- [ ] #2 cargo clippy -- -D warnings passes
+- [ ] #3 cargo fmt --check passes
+- [ ] #4 devkit check passes
+<!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Spec needed: no requirement says renumber commits. Ambiguity low, impact low, easy to reverse, UI impact none.
+<!-- SECTION:NOTES:END -->
