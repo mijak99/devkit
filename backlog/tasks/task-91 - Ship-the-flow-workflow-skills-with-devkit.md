@@ -1,10 +1,10 @@
 ---
 id: TASK-91
 title: Ship the flow workflow skills with devkit
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-26T12:22:00Z'
-updated_date: '2026-12-26T12:26:00Z'
+updated_date: '2026-12-26T12:34:00Z'
 labels:
   - feat
 dependencies: []
@@ -18,11 +18,11 @@ Move the six flow skills (triage, spec, design, adr, deliver, review) from the a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The skills are in this repository and embedded in the binary
-- [ ] #2 Their names are unique without a plugin prefix (flow-triage, flow-spec, ...) and every reference between them uses these names
-- [ ] #3 No skill text mentions the backlog CLI or choosing between two tools
-- [ ] #4 flow-review and flow-deliver say what to do in a harness without subagents
-- [ ] #5 This repository's CLAUDE.md and README.md name devkit's own skills, not the ai-skills plugin
+- [x] #1 The skills are in this repository and embedded in the binary
+- [x] #2 Their names are unique without a plugin prefix (flow-triage, flow-spec, ...) and every reference between them uses these names
+- [x] #3 No skill text mentions the backlog CLI or choosing between two tools
+- [x] #4 flow-review and flow-deliver say what to do in a harness without subagents
+- [x] #5 This repository's CLAUDE.md and README.md name devkit's own skills, not the ai-skills plugin
 <!-- AC:END -->
 
 ## Definition of Done
@@ -43,4 +43,12 @@ Move the skills to skills/<name>/ (devkit from plugin/, flow-* from ai-skills 97
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec required (AGENT). Risk: ambiguity low, impact radius high (workflow of every devkit repository), reversibility easy, UI impact none.
+
+Spec: AGENT-001..003. ADR 0030 supersedes 0011. Ported from ai-skills 9761a9f; independent review found no lost content.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The six flow skills live in skills/ beside the usage skill, are embedded in the binary and need only devkit. flow-review has a route for harnesses without subagents. Follow-up candidates: init could write a backlog/config.yml with a Review status (flow-deliver asks for it today); the ai-skills README could point to devkit.
+<!-- SECTION:FINAL_SUMMARY:END -->
