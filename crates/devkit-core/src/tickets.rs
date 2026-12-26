@@ -59,7 +59,7 @@ pub fn create(
     if title.is_empty() {
         return Err("the title is empty".into());
     }
-    let id = ws.next_ticket_id(&sys.name, &cfg.task_prefix);
+    let id = ws.next_ticket_id(sys, &cfg.task_prefix)?;
     let now = Value::Str(now_utc());
     let mut doc = TicketDoc::parse("---\n---\n");
     let fm = doc.frontmatter_mut().expect("frontmatter was just written");

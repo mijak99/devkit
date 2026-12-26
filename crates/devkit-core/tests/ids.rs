@@ -43,6 +43,42 @@ fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     out
 }
 
+fn git(d: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+fn commit_all(d: &Path) {
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "x"]);
+}
+
+/// `repo` committed on `main`.
+fn git_repo() -> tempfile::TempDir {
+    let r = repo();
+    let d = r.path();
+    git(d, &["init", "-q", "-b", "main"]);
+    git(d, &["config", "user.email", "t@example.com"]);
+    git(d, &["config", "user.name", "T"]);
+    git(d, &["config", "commit.gpgsign", "false"]);
+    git(d, &["config", "core.autocrlf", "false"]);
+    commit_all(d);
+    r
+}
+
+fn next(d: &Path, kind: Kind) -> String {
+    next_id(&Workspace::open(d).unwrap(), "app", kind, None).unwrap()
+}
+
 fn repo() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();
@@ -131,6 +167,225 @@ fn next_is_highest_plus_one() {
     );
     let ws = Workspace::open(d).unwrap();
     assert_eq!(next_id(&ws, "app", Kind::Ticket, None).unwrap(), "TASK-10");
+}
+
+// IDS-001: numbers committed on local and remote-tracking branches are in use,
+// whichever folder they are in and also after the file is deleted.
+#[test]
+fn next_counts_other_branches() {
+    let r = git_repo();
+    let d = r.path();
+    git(d, &["switch", "-q", "-c", "other"]);
+    write(d, "backlog/tasks/task-6 - Six.md", &ticket("TASK-6", ""));
+    write(
+        d,
+        "docs/adr/0003-third.md",
+        "# 0003. Third\nStatus: Accepted\n",
+    );
+    // The worker system has numbers of its own.
+    write(
+        d,
+        "worker/backlog/tasks/task-50 - W.md",
+        &ticket("TASK-50", ""),
+    );
+    commit_all(d);
+    git(d, &["switch", "-q", "main"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-7");
+    assert_eq!(next(d, Kind::Adr), "0004");
+
+    git(d, &["switch", "-q", "other"]);
+    write(
+        d,
+        "backlog/archive/tasks/task-8 - Åtta.md",
+        &ticket("TASK-8", ""),
+    );
+    commit_all(d);
+    git(d, &["update-ref", "refs/remotes/origin/other", "other"]);
+    git(d, &["switch", "-q", "main"]);
+    git(d, &["branch", "-q", "-D", "other"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-9", "remote-tracking only");
+
+    write(d, "backlog/tasks/task-12 - Gone.md", &ticket("TASK-12", ""));
+    commit_all(d);
+    fs::remove_file(d.join("backlog/tasks/task-12 - Gone.md")).unwrap();
+    commit_all(d);
+    assert_eq!(next(d, Kind::Ticket), "TASK-13", "deleted");
+    write(d, "backlog/tasks/task-14 - New.md", &ticket("TASK-14", ""));
+    assert_eq!(next(d, Kind::Ticket), "TASK-15", "not committed");
+}
+
+// IDS-001: a number only a merge commit added, and one deleted on a side branch
+// before it was merged.
+#[test]
+fn next_counts_numbers_around_merges() {
+    let r = git_repo();
+    let d = r.path();
+    git(d, &["switch", "-q", "-c", "side"]);
+    write(d, "backlog/tasks/task-7 - Side.md", &ticket("TASK-7", ""));
+    commit_all(d);
+    fs::remove_file(d.join("backlog/tasks/task-7 - Side.md")).unwrap();
+    commit_all(d);
+    git(d, &["switch", "-q", "main"]);
+    git(d, &["merge", "-q", "--no-ff", "--no-commit", "side"]);
+    git(d, &["commit", "-q", "-m", "merge"]);
+    git(d, &["branch", "-q", "-D", "side"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-8");
+
+    git(d, &["switch", "-q", "-c", "side"]);
+    write(d, "a.txt", "a");
+    commit_all(d);
+    git(d, &["switch", "-q", "-c", "merged", "main"]);
+    git(d, &["merge", "-q", "--no-ff", "--no-commit", "side"]);
+    write(d, "backlog/tasks/task-9 - M.md", &ticket("TASK-9", ""));
+    commit_all(d);
+    git(d, &["switch", "-q", "main"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-10");
+}
+
+// IDS-001: only the system's own items count: not attachments, subfolders or
+// another system's folder inside this one's.
+#[test]
+fn next_ignores_other_files_on_branches() {
+    let r = git_repo();
+    let d = r.path();
+    let toml = read(d, "devkit.toml") + "adr = \"../docs/adr/worker\"\n";
+    write(d, "devkit.toml", &toml);
+    write(d, "docs/adr/2024-q1.png", "x");
+    write(d, "docs/adr/img/1920-notes.md", "x");
+    write(
+        d,
+        "docs/adr/worker/0050-theirs.md",
+        "# 0050. W\nStatus: Accepted\n",
+    );
+    commit_all(d);
+    assert_eq!(next(d, Kind::Adr), "0003");
+    let ws = Workspace::open(d).unwrap();
+    assert_eq!(next_id(&ws, "worker", Kind::Adr, None).unwrap(), "0051");
+}
+
+// IDS-001: item folders may be the devkit root itself.
+#[test]
+fn next_counts_branches_with_items_at_the_root() {
+    let r = git_repo();
+    let d = r.path();
+    let toml = "schema = 1\n[[system]]\nname = \"app\"\npath = \"worker\"\nbacklog = \"..\"\nadr = \"..\"\n";
+    write(d, "devkit.toml", toml);
+    commit_all(d);
+    git(d, &["switch", "-q", "-c", "other"]);
+    write(d, "tasks/task-6 - Six.md", &ticket("TASK-6", ""));
+    write(d, "0006-six.md", "# 0006. Six\nStatus: Accepted\n");
+    commit_all(d);
+    git(d, &["switch", "-q", "main"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-7");
+    assert_eq!(next(d, Kind::Adr), "0007");
+    write(
+        d,
+        "devkit.toml",
+        &toml.replace("worker", ".").replace("..", "."),
+    );
+    assert_eq!(next(d, Kind::Ticket), "TASK-7");
+    assert_eq!(next(d, Kind::Adr), "0007");
+}
+
+// IDS-001: files added by a root commit count, whatever log.showRoot says.
+#[test]
+fn next_counts_root_commits() {
+    let r = git_repo();
+    let d = r.path();
+    git(d, &["config", "log.showRoot", "false"]);
+    git(d, &["switch", "-q", "--orphan", "other"]);
+    write(d, "backlog/tasks/task-9.md", &ticket("TASK-9", ""));
+    commit_all(d);
+    git(d, &["switch", "-q", "main"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-10");
+}
+
+// IDS-001: a clone that lacks trees gives an error; nothing is fetched.
+#[test]
+fn next_never_fetches() {
+    let r = git_repo();
+    let d = r.path();
+    write(d, "backlog/tasks/task-6 - Six.md", &ticket("TASK-6", ""));
+    commit_all(d);
+    git(d, &["config", "uploadpack.allowFilter", "true"]);
+    let to = tempfile::tempdir().unwrap();
+    let url = format!("file://{}", d.to_string_lossy().replace('\\', "/"));
+    git(
+        to.path(),
+        &["clone", "-q", "--filter=tree:0", &url, "clone"],
+    );
+    let clone = to.path().join("clone");
+    let packs = || {
+        fs::read_dir(clone.join(".git/objects/pack"))
+            .unwrap()
+            .count()
+    };
+    let before = packs();
+    let ws = Workspace::open(&clone).unwrap();
+    assert!(next_id(&ws, "app", Kind::Ticket, None).is_err());
+    assert_eq!(packs(), before);
+}
+
+// IDS-001: a repository without commits; Git failing stops the allocation.
+#[test]
+fn next_without_commits_or_with_broken_history() {
+    let r = repo();
+    let d = r.path();
+    git(d, &["init", "-q"]);
+    assert_eq!(next(d, Kind::Ticket), "TASK-6");
+
+    let r = git_repo();
+    let d = r.path();
+    let head = git(d, &["rev-parse", "HEAD"]);
+    let object = d
+        .join(".git/objects")
+        .join(&head[..2])
+        .join(head[2..].trim());
+    fs::rename(&object, d.join("moved")).unwrap();
+    let ws = Workspace::open(d).unwrap();
+    assert!(next_id(&ws, "app", Kind::Ticket, None).is_err());
+    assert!(next_id(&ws, "app", Kind::Adr, None).is_err());
+
+    // A repository git refuses is not taken for no repository.
+    let r = repo();
+    write(r.path(), ".git", "broken");
+    let ws = Workspace::open(r.path()).unwrap();
+    assert!(next_id(&ws, "app", Kind::Ticket, None).is_err());
+}
+
+// IDS-001 scenario: a collision repaired on the branch before merging.
+#[test]
+fn collision_before_merge() {
+    let r = git_repo();
+    let d = r.path();
+    git(d, &["switch", "-q", "-c", "mine"]);
+    write(d, "backlog/tasks/task-6 - Mine.md", &ticket("TASK-6", ""));
+    write(
+        d,
+        "backlog/tasks/task-1 - One.md",
+        &ticket("TASK-1", "dependencies:\n  - TASK-6\n"),
+    );
+    write(
+        d,
+        "docs/adr/0003-mine.md",
+        "# 0003. Mine\nStatus: Accepted\n",
+    );
+    commit_all(d);
+    git(d, &["switch", "-q", "main"]);
+    write(d, "backlog/tasks/task-6 - Theirs.md", &ticket("TASK-6", ""));
+    write(d, "backlog/tasks/task-7 - Theirs.md", &ticket("TASK-7", ""));
+    write(
+        d,
+        "docs/adr/0003-theirs.md",
+        "# 0003. Theirs\nStatus: Accepted\n",
+    );
+    commit_all(d);
+    git(d, &["switch", "-q", "mine"]);
+
+    let p = renumber(d, "app", "TASK-6", &[]);
+    assert_eq!((p.new.as_str(), p.ambiguous.len()), ("TASK-8", 0));
+    assert!(read(d, "backlog/tasks/task-1 - One.md").contains("  - TASK-8\n"));
+    assert_eq!(renumber(d, "app", "0003", &[]).new, "0004");
 }
 
 fn renumber(

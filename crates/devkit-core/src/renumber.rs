@@ -3,14 +3,15 @@
 use crate::backlog::now_utc;
 use crate::item::{Item, Kind};
 use crate::relations::{End, Relation, file_links, parse_entry};
-use crate::workspace::Change;
-use crate::{Section, TicketDoc, Value, Workspace};
+use crate::workspace::{Change, adr_number};
+use crate::{Section, TicketDoc, Value, Workspace, git};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The highest ID of `kind` in `system`, completed and archived tickets
-/// included, plus one; gaps are never filled (IDS-001, IDS-002). A
-/// requirement ID needs its capability `code`.
+/// included, plus one; gaps are never filled (IDS-001, IDS-002). Tickets and
+/// ADRs committed on any branch count too (ADR 0032). A requirement ID needs
+/// its capability `code`.
 pub fn next_id(
     ws: &Workspace,
     system: &str,
@@ -24,11 +25,15 @@ pub fn next_id(
     match kind {
         Kind::Ticket => {
             let cfg = ws.backlog_config(sys).map_err(|e| e.to_string())?;
-            Ok(ws.next_ticket_id(system, &cfg.task_prefix))
+            ws.next_ticket_id(sys, &cfg.task_prefix)
         }
         Kind::Adr => {
+            let folder = [sys.locations.adr.clone()];
+            let committed = git::added_files(&ws.root, &folder)?;
             let max = of_kind()
-                .filter_map(|i| i.id.parse::<u32>().ok())
+                .map(|i| i.id.clone())
+                .chain(committed.iter().filter_map(|f| adr_number(f)))
+                .filter_map(|n| n.parse::<u32>().ok())
                 .max()
                 .unwrap_or(0);
             Ok(format!("{:04}", max + 1))

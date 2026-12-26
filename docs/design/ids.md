@@ -5,12 +5,12 @@ How `next` allocates IDs and `renumber` moves an item to a new one.
 
 ## Allocation
 
-`renumber::next_id(workspace, system, kind, code)` reads only the discovered items ([ADR 0012](../adr/0012-id-allocation-from-files.md)):
+`renumber::next_id(workspace, system, kind, code)` reads the discovered items and, for tickets and ADRs in a Git repository, the names of the files ever added to the system's item folders on a local or remote-tracking branch ([ADR 0032](../adr/0032-ticket-and-adr-numbers-allocated-above-every-branch.md)). One `git log` lists them, with lazy fetching off, so nothing is read from the network. An error from Git stops the allocation; without a repository the items alone decide.
 
 | Kind | Next ID |
 |---|---|
-| ticket | highest `PREFIX-n` among the system's tickets (active, completed, archived) plus one; the prefix is `task_prefix` from `backlog/config.yml` |
-| ADR | highest 4-digit number plus one, `0015` |
+| ticket | highest `PREFIX-n` among the system's tickets (active, completed, archived), here and on the branches, plus one; the prefix is `task_prefix` from `backlog/config.yml` |
+| ADR | highest 4-digit number, here and on the branches, plus one, `0015` |
 | requirement | highest number under the given capability code plus one, zero-padded to at least 3 digits, `AUTH-008` |
 
 `task create` allocates through the same function.

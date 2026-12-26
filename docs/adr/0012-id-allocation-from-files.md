@@ -1,5 +1,5 @@
 # 0012. ID allocation reads files only
-Status: Accepted
+Status: Superseded by 0032
 Date: 2026-11-12
 Specs: IDS-001, IDS-002
 

@@ -1,7 +1,7 @@
 //! The git queries devkit needs, through the `git` command, and the
 //! references a commit message carries.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// A commit with its message and the files it changed, relative to the
@@ -15,11 +15,11 @@ pub struct Commit {
 
 /// Runs git in `dir`; `Err` holds git's message, or why git could not run.
 pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
+    run(Command::new("git").args(args).current_dir(dir))
+}
+
+fn run(cmd: &mut Command) -> Result<String, String> {
+    let out = cmd.output().map_err(|e| format!("cannot run git: {e}"))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -211,6 +211,47 @@ pub fn file_history(dir: &Path, path: &str, since: Option<&str>) -> Result<Vec<C
 /// `path` (relative to `dir`) as committed in `hash`.
 pub fn show(dir: &Path, hash: &str, path: &str) -> Result<String, String> {
     git(dir, &["show", &format!("{hash}:./{path}")])
+}
+
+/// The Markdown files directly in `folders` (relative to `dir`, as returned)
+/// that any commit on a local or remote-tracking branch added, deleted ones
+/// included (IDS-001). Never fetches. None outside a repository; inside one,
+/// every failure of git is an error.
+// ponytail: walks the whole history on each call; cache per branch tip if that gets slow.
+pub fn added_files(dir: &Path, folders: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    // Not `is_repository`: that is also false when git refuses the repository
+    // or cannot run, which would hide the other branches' numbers.
+    let real = dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    if !real.ancestors().any(|a| a.join(".git").exists()) {
+        return Ok(Vec::new());
+    }
+    let mut cmd = Command::new("git");
+    cmd.current_dir(dir)
+        // A partial clone would otherwise download missing objects. Git before
+        // 2.45 knows only the second: no protocol is allowed.
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_ALLOW_PROTOCOL", "")
+        .args(["-c", "log.showRoot=true", "--literal-pathspecs", "log"])
+        .args(["--branches", "--remotes"])
+        // --full-history: a side branch whose files are gone after the merge.
+        // -c: a file added while resolving a merge.
+        .args(["--full-history", "-c", "--no-renames", "--diff-filter=A"])
+        .args(["--no-show-signature", "--format=", "--name-only", "-z"])
+        .args(["--relative", "--"])
+        .args(folders);
+    Ok(paths(&run(&mut cmd)?)
+        .into_iter()
+        .map(PathBuf::from)
+        .filter(|f| f.extension().is_some_and(|e| e == "md"))
+        // The root folder is `.` in a location and empty in git's output.
+        .filter(|f| {
+            folders
+                .iter()
+                .any(|d| f.parent() == Some(d.strip_prefix(".").unwrap_or(d)))
+        })
+        .collect())
 }
 
 /// The references in a commit message (GIT-001, GIT-004): each `Task:`,

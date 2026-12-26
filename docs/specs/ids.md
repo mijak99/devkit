@@ -10,7 +10,17 @@ Purpose: allocate readable IDs and repair collisions that branching produces.
 
 ### IDS-001: Allocation
 Status: approved
-`next task|adr|req <CAP>` SHALL return the highest ID of that kind present in the system's files, archived and completed tickets included, plus one. Allocation SHALL NOT read git.
+`next task|adr|req <CAP>` SHALL return the highest ID of that kind in use in the system, plus one. IDs in the system's files are in use, archived and completed tickets included. In a Git repository, so is every ticket and ADR number committed on a local or remote-tracking branch, including one whose file was deleted. Requirement IDs are read from the files only. `task create` and `renumber` SHALL allocate the same way. Allocation SHALL NOT use the network, and outside a Git repository it SHALL read the files only.
+
+#### Scenario: Number taken on another branch
+- GIVEN the working tree's highest ticket is `TASK-5`, and a commit on another branch adds `TASK-6`
+- WHEN a ticket is created
+- THEN it gets `TASK-7`
+
+#### Scenario: Collision repaired before merging
+- GIVEN a branch and `main` each hold a different `TASK-6`, and `main` also holds `TASK-7`
+- WHEN `renumber` for that ticket runs on the branch
+- THEN the branch's ticket becomes `TASK-8` and every reference to it on the branch is rewritten
 
 ### IDS-002: No gap filling
 Status: approved

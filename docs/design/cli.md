@@ -46,7 +46,7 @@ Each command opens the workspace through the index ([index.md](index.md)). `task
 
 An edit applies every flag to the parsed ticket in memory, in a fixed order: shared fields, title, labels, `updated_date`, appended notes, checklist changes. Any failure (unknown status, missing checklist item) stops before the write. The file is then written through core's `Workspace::write`: the content read is compared with the file on disk, the new text goes to a temporary file in the same folder, and a rename puts it in place. A failure at any point leaves the file as it was and exits 1 with the ticket ID and path.
 
-Create allocates the highest ticket number in the system plus one, completed and archived tickets included, writes Backlog.md's default keys (`created_date` and `updated_date` as `YYYY-MM-DDTHH:MM:00Z`), adds the configured Definition of Done items, and names the file as Backlog.md does: `task-12 - Title-in-words.md`. It refuses to replace an existing file.
+Create allocates the next ticket number ([ids.md](ids.md)), writes Backlog.md's default keys (`created_date` and `updated_date` as `YYYY-MM-DDTHH:MM:00Z`), adds the configured Definition of Done items, and names the file as Backlog.md does: `task-12 - Title-in-words.md`. It refuses to replace an existing file.
 
 `--append-notes` inserts after the last non-blank line of the notes, so the earlier text keeps every byte.
 

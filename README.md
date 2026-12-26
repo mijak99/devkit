@@ -175,6 +175,14 @@ adr_baseline = "44f5081"      # ADR edits up to this git revision are not checke
 - The default is `["tests"]`. Tests that sit next to the source, or in `__tests__`, need a pattern of their own, such as `src/**/*.test.ts`.
 - A test names a requirement by writing its ID as a separate word: `TEAM-010`, `TEAM-010:` or `// TEAM-010` count, but `TEAM-010_frame_box` and `test_TEAM-010` do not. A test file only resolves IDs of its own system; write `other-system:TEAM-010` to name another's.
 
+## Working on several branches
+
+`devkit task create`, `next` and `renumber` skip every ticket and ADR number committed on a local or remote-tracking branch. Two people can still get the same number when neither has fetched the other's work, and requirement IDs are read from the working tree only. To keep that cheap:
+
+- Push new tickets early, and run `git fetch` before creating one. devkit never fetches by itself.
+- Run `devkit check` in CI on the merge result, with the full history, and require branches to be up to date before merging. It reports two items with the same ID.
+- When your number is taken on `main`, run `devkit renumber <ID>` on your branch **before** merging. Only your item has the ID there, so every reference is rewritten. After the merge devkit cannot tell the references apart and lists them for you.
+
 ## Documentation
 
 - What devkit does, as requirements: [docs/specs](docs/specs)

@@ -11,14 +11,15 @@ mod parse;
 mod sources;
 mod write;
 
+pub(crate) use parse::adr_number;
 use sources::owner;
 pub use sources::remember_walks;
 pub use write::Change;
 
-use crate::BacklogConfig;
 use crate::config::{self, Config, ConfigError, SystemDecl};
 use crate::item::{Item, Kind, Location, Problem};
 use crate::relations::{End, Link, Relation};
+use crate::{BacklogConfig, git};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -297,22 +298,27 @@ impl Workspace {
         Ok(self.backlog_config(sys)?.statuses.last().cloned())
     }
 
-    /// The highest `PREFIX-n` ticket number in `system`, completed and
-    /// archived tickets included, plus one (IDS-001, IDS-002).
-    pub fn next_ticket_id(&self, system: &str, prefix: &str) -> String {
+    /// The highest `PREFIX-n` ticket number in `sys`, completed and archived
+    /// tickets and those on other branches included, plus one (IDS-001,
+    /// IDS-002).
+    pub fn next_ticket_id(&self, sys: &SystemDecl, prefix: &str) -> Result<String, String> {
         let prefix = format!("{}-", prefix.to_uppercase());
+        let number = |id: &str| id.to_uppercase().strip_prefix(&prefix)?.parse::<u64>().ok();
+        let folders =
+            ["tasks", "completed", "archive/tasks"].map(|f| sys.locations.backlog.join(f));
+        let committed = git::added_files(&self.root, &folders)?;
         let max = self
-            .items_of(system)
+            .items_of(&sys.name)
             .filter(|i| i.kind == Kind::Ticket)
-            .filter_map(|i| {
-                i.id.to_uppercase()
-                    .strip_prefix(&prefix)?
-                    .parse::<u64>()
-                    .ok()
-            })
+            .filter_map(|i| number(&i.id))
+            // `task-12 - Title.md`
+            .chain(committed.iter().filter_map(|f| {
+                let name = f.file_stem()?.to_str()?;
+                number(name.split(" - ").next()?)
+            }))
             .max()
             .unwrap_or(0);
-        format!("{prefix}{}", max + 1)
+        Ok(format!("{prefix}{}", max + 1))
     }
 
     /// Resolves the declared relations. A reference to no item is kept as

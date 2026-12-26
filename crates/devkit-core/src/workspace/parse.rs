@@ -335,7 +335,7 @@ pub(super) fn requirement_heading(line: &str) -> Option<(&str, &str)> {
 }
 
 /// The `0007` of an ADR file named `0007-title.md`.
-fn adr_number(path: &Path) -> Option<String> {
+pub(crate) fn adr_number(path: &Path) -> Option<String> {
     let (digits, _) = path.file_name()?.to_str()?.split_once('-')?;
     let valid = digits.len() == 4 && digits.bytes().all(|b| b.is_ascii_digit());
     valid.then(|| digits.to_string())
