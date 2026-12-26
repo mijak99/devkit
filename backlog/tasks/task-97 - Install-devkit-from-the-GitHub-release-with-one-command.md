@@ -1,10 +1,10 @@
 ---
 id: TASK-97
 title: Install devkit from the GitHub release with one command
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-26T12:57:00Z'
-updated_date: '2026-12-26T13:27:00Z'
+updated_date: '2026-12-26T13:32:00Z'
 labels:
   - feat
 dependencies:
