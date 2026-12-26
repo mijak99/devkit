@@ -1,11 +1,13 @@
 //! What the keys do: moving, editing and creating tickets, and handling failed writes.
 
-use super::{App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Then, list};
+use super::{
+    App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Then, check_items, list,
+};
 use devkit_core::item::{Kind, Location};
 use devkit_core::releases;
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
-use devkit_core::{Error, Section, TicketDoc};
+use devkit_core::{Checklist, Error, Section, TicketDoc};
 use std::path::Path;
 
 impl App {
@@ -209,7 +211,9 @@ impl App {
         match p.then {
             Then::Search { .. } => {}
             Then::Create => self.create(p.text),
-            Then::Field(id, f, base) => self.edit_field(&id, f, &p.text, &base),
+            Then::Field(id, f, base) => {
+                self.edit_field(&id, f, &p.text, &base);
+            }
             _ => {}
         }
     }
@@ -217,7 +221,23 @@ impl App {
     pub(super) fn submit_choice(&mut self, c: Choice) {
         let picked = c.options[c.at].clone();
         match c.then {
-            Then::Field(id, f, base) => self.edit_field(&id, f, &picked, &base),
+            Then::Field(id, f @ (Field::RemoveItem | Field::TickItem), base) => {
+                let tick = matches!(f, Field::TickItem);
+                // The list stays open for the next tick, unless this one was refused.
+                // It is this ticket's list, also when the board no longer shows the ticket.
+                if self.edit_field(&id, f, &c.at.to_string(), &base)
+                    && tick
+                    && let Some(n) = self.find(&id)
+                {
+                    self.ask(n, Field::TickItem);
+                    if let Some(Modal::Choice(next)) = &mut self.modal {
+                        next.at = c.at.min(next.options.len() - 1);
+                    }
+                }
+            }
+            Then::Field(id, f, base) => {
+                self.edit_field(&id, f, &picked, &base);
+            }
             Then::FilterKey => {
                 let key = FILTERS[c.at];
                 let mut values: Vec<String> = Vec::new();
@@ -264,8 +284,9 @@ impl App {
     }
 
     /// Edits one field of the file as it was when the prompt opened; a file
-    /// that has changed since is refused (TUI-007).
-    pub(super) fn edit_field(&mut self, id: &str, f: Field, text: &str, base: &str) {
+    /// that has changed since is refused (TUI-007). `text` is the value, or
+    /// the position of the item to tick or remove. Whether it was saved.
+    pub(super) fn edit_field(&mut self, id: &str, f: Field, text: &str, base: &str) -> bool {
         let mut edit = TicketEdit::default();
         match f {
             Field::Title => edit.title = Some(text.to_string()),
@@ -288,27 +309,48 @@ impl App {
                     text.to_string()
                 })
             }
-            Field::AddCriterion => {
-                if text.trim().is_empty() {
-                    return self.notice("the criterion is empty", true);
+            Field::AddItem(list) => {
+                let item = text.trim().to_string();
+                if item.is_empty() {
+                    self.notice("the item is empty", true);
+                    return false;
                 }
-                edit.add_ac = vec![text.trim().to_string()];
+                match list {
+                    Checklist::AcceptanceCriteria => edit.add_ac.push(item),
+                    Checklist::DefinitionOfDone => edit.add_dod.push(item),
+                }
             }
-            Field::RemoveCriterion => {
-                let number = text.trim_start_matches('#').split(' ').next();
-                edit.remove_ac = number.and_then(|n| n.parse().ok()).into_iter().collect();
+            Field::RemoveItem | Field::TickItem => {
+                let items = check_items(&TicketDoc::parse(base));
+                let Some((list, i)) = text.parse().ok().and_then(|at: usize| items.get(at)) else {
+                    return false;
+                };
+                let e = &mut edit;
+                let numbers = match (list, f, i.checked) {
+                    (Checklist::AcceptanceCriteria, Field::RemoveItem, _) => &mut e.remove_ac,
+                    (Checklist::AcceptanceCriteria, _, false) => &mut e.check_ac,
+                    (Checklist::AcceptanceCriteria, _, true) => &mut e.uncheck_ac,
+                    (Checklist::DefinitionOfDone, Field::RemoveItem, _) => &mut e.remove_dod,
+                    (Checklist::DefinitionOfDone, _, false) => &mut e.check_dod,
+                    (Checklist::DefinitionOfDone, _, true) => &mut e.uncheck_dod,
+                };
+                numbers.push(i.index);
             }
         }
         let Some(item) = self.find(id).map(|n| &self.ws.items[n]) else {
-            return self.notice(format!("{id} is gone"), true);
+            self.notice(format!("{id} is gone"), true);
+            return false;
         };
         let Some(sys) = self.ws.system(&item.system) else {
-            return;
+            return false;
         };
         let path = item.path.clone();
         let new = match tickets::edit(&self.ws, sys, base, &edit) {
             Ok(t) => t,
-            Err(e) => return self.notice(e, true),
+            Err(e) => {
+                self.notice(e, true);
+                return false;
+            }
         };
         let change = Change {
             path,
@@ -319,8 +361,12 @@ impl App {
             Ok(saved) => {
                 self.sel = Some(id.to_string());
                 self.saved(saved, format!("{id}: saved"));
+                true
             }
-            Err(e) => self.write_failed(e),
+            Err(e) => {
+                self.write_failed(e);
+                false
+            }
         }
     }
 

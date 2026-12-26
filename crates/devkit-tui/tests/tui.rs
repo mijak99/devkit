@@ -1577,7 +1577,10 @@ fn acceptance_criteria_are_added_and_removed() {
     }
     assert!(file(r, "task-1").contains("- [ ] #2 Second\n- [ ] #3 Third\n"));
     press(&mut a, "-");
-    assert_eq!(options(&a), ["#1 Works", "#2 Second", "#3 Third"]);
+    assert_eq!(
+        options(&a),
+        ["[ ] AC #1 Works", "[ ] AC #2 Second", "[ ] AC #3 Third"]
+    );
     press(&mut a, "j");
     code(&mut a, KeyCode::Enter);
     assert!(file(r, "task-1").contains("- [ ] #1 Works\n- [ ] #2 Third\n<!--"));
@@ -1593,5 +1596,97 @@ fn acceptance_criteria_are_added_and_removed() {
     }
     press(&mut a, "-");
     assert!(a.modal.is_none());
-    assert_eq!(a.message.as_ref().unwrap().text, "no acceptance criteria");
+    assert_eq!(
+        a.message.as_ref().unwrap().text,
+        "no acceptance criteria or Definition of Done"
+    );
+}
+
+// TUI-013, TUI-010
+#[test]
+fn the_tick_list_stays_with_its_ticket_when_the_board_no_longer_shows_it() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    let mut a = app(r);
+    for _ in 0..2 {
+        press(&mut a, "x");
+        code(&mut a, KeyCode::Enter);
+        code(&mut a, KeyCode::Esc);
+        press(&mut a, "j");
+    }
+    assert_eq!(commits(r), 3, "each tick is one commit");
+    assert!(last_message(r).contains("Task: TASK-2"));
+    let two = file(r, "task-2");
+    assert!(two.contains("- [x] #1 Works"));
+
+    // Unticked, TASK-1 no longer matches the search; the list is still its own.
+    press(&mut a, "k/[x]");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-2"]);
+    press(&mut a, "gx");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 0), ["TASK-2"]);
+    assert_eq!(options(&a), ["[ ] AC #1 Works"]);
+    assert!(screen(&mut a, 100, 30).contains("TASK-1 · Tick or untick"));
+    code(&mut a, KeyCode::Enter);
+    assert!(file(r, "task-1").contains("- [x] #1 Works"));
+    assert_eq!(file(r, "task-2"), two);
+}
+
+// TUI-013, CLI-015
+#[test]
+fn checklist_items_are_ticked_from_a_list_that_stays_open() {
+    let dir = repo(true);
+    let r = dir.path();
+    let mut a = app(r);
+    code(&mut a, KeyCode::Enter);
+    for text in ["Tests pass", "Docs"] {
+        press(&mut a, "D");
+        press(&mut a, text);
+        code(&mut a, KeyCode::Enter);
+    }
+    press(&mut a, "x");
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(
+        options(&a),
+        [
+            "[ ] AC #1 Works",
+            "[x] DoD #1 Tests pass",
+            "[ ] DoD #2 Docs"
+        ]
+    );
+    press(&mut a, "k");
+    code(&mut a, KeyCode::Enter);
+    let text = file(r, "task-1");
+    assert!(text.contains("- [x] #1 Works\n"), "{text}");
+    assert!(
+        text.contains("- [x] #1 Tests pass\n- [ ] #2 Docs\n"),
+        "{text}"
+    );
+    code(&mut a, KeyCode::Enter);
+    assert!(file(r, "task-1").contains("- [ ] #1 Works\n"));
+
+    // Changed on disk since the list was shown: nothing written, the view reloads.
+    let theirs = file(r, "task-1").replace("#1 Tests pass", "#1 Reviewed");
+    write(r, "backlog/tasks/task-1 - One.md", &theirs);
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(file(r, "task-1"), theirs);
+    assert!(a.modal.is_none());
+    let said = &a.message.as_ref().unwrap().text;
+    assert!(said.contains("changed on disk"), "{said}");
+    assert!(screen(&mut a, 80, 40).contains("[x] #1 Reviewed"));
+
+    press(&mut a, "-");
+    assert_eq!(options(&a)[1], "[x] DoD #1 Reviewed");
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    assert!(a.modal.is_none());
+    let text = file(r, "task-1");
+    assert!(
+        text.contains("<!-- DOD:BEGIN -->\n- [ ] #1 Docs\n<!--"),
+        "{text}"
+    );
+    assert!(text.contains("- [ ] #1 Works\n"));
 }

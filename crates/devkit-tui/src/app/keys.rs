@@ -1,6 +1,8 @@
 //! Key handling: the board, ticket, modal and edit keys.
 
-use super::{App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Prompt, Then, View};
+use super::{
+    App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Prompt, Then, View, check_items,
+};
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::{Checklist, Section, TicketDoc, plans, relations};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -201,8 +203,10 @@ impl App {
             'm' => Field::Milestone,
             'b' => Field::Blockers,
             'R' => Field::Release,
-            '+' => Field::AddCriterion,
-            '-' => Field::RemoveCriterion,
+            '+' => Field::AddItem(Checklist::AcceptanceCriteria),
+            'D' => Field::AddItem(Checklist::DefinitionOfDone),
+            '-' => Field::RemoveItem,
+            'x' => Field::TickItem,
             'E' | 'P' | 'N' | 'S' => {
                 let section = match c {
                     'E' => Section::Description,
@@ -221,13 +225,18 @@ impl App {
             _ => return None,
         };
         let n = self.current()?;
+        self.ask(n, field);
+        Some(Effect::None)
+    }
+
+    /// Opens the prompt or list for `field` of ticket `n`.
+    pub(super) fn ask(&mut self, n: usize, field: Field) {
         let item = &self.ws.items[n];
         let base = match std::fs::read_to_string(self.root.join(&item.path)) {
             Ok(s) => s,
             Err(e) => {
                 let why = format!("{}: {e}", item.path.display());
-                self.notice(why, true);
-                return Some(Effect::None);
+                return self.notice(why, true);
             }
         };
         let (id, t) = (item.id.clone(), item.ticket.clone().unwrap_or_default());
@@ -272,8 +281,7 @@ impl App {
                     // The release the ticket has can still be cleared.
                     Err(_) if t.release.is_some() => Vec::new(),
                     Err(e) => {
-                        self.notice(e, true);
-                        return Some(Effect::None);
+                        return self.notice(e, true);
                     }
                 };
                 let open = found.into_iter().filter(|p| !p.tagged);
@@ -286,17 +294,31 @@ impl App {
                 options.push(NONE.into());
                 choice("Release", options, Some(&now))
             }
-            Field::AddCriterion => prompt("New acceptance criterion", String::new()),
-            Field::RemoveCriterion => {
-                let criteria = doc.body().checklist(Checklist::AcceptanceCriteria);
-                if criteria.is_empty() {
-                    self.notice("no acceptance criteria", false);
-                    return Some(Effect::None);
+            Field::AddItem(Checklist::AcceptanceCriteria) => {
+                prompt("New acceptance criterion", String::new())
+            }
+            Field::AddItem(Checklist::DefinitionOfDone) => {
+                prompt("New Definition of Done item", String::new())
+            }
+            Field::RemoveItem | Field::TickItem => {
+                let items = check_items(&doc);
+                if items.is_empty() {
+                    return self.notice("no acceptance criteria or Definition of Done", false);
                 }
-                let options = criteria.iter().map(|c| format!("#{} {}", c.index, c.text));
-                choice("Remove acceptance criterion", options.collect(), None)
+                let options = items.iter().map(|(list, i)| {
+                    let mark = if i.checked { "x" } else { " " };
+                    let list = match list {
+                        Checklist::AcceptanceCriteria => "AC",
+                        Checklist::DefinitionOfDone => "DoD",
+                    };
+                    format!("[{mark}] {list} #{} {}", i.index, i.text)
+                });
+                let label = match field {
+                    Field::RemoveItem => "Remove item",
+                    _ => "Tick or untick",
+                };
+                choice(&format!("{} · {label}", item.id), options.collect(), None)
             }
         });
-        Some(Effect::None)
     }
 }

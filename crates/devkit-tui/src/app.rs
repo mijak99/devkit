@@ -9,7 +9,7 @@ mod lines;
 
 use crate::markdown::Row;
 use devkit_core::search::Filter;
-use devkit_core::{Section, Workspace};
+use devkit_core::{CheckItem, Checklist, Section, TicketDoc, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -48,9 +48,10 @@ pub enum Field {
     Milestone,
     Blockers,
     Release,
-    AddCriterion,
-    /// Chosen from the criteria as `#n text`.
-    RemoveCriterion,
+    AddItem(Checklist),
+    /// Chosen from `check_items`, by position.
+    RemoveItem,
+    TickItem,
 }
 
 /// What a finished prompt or choice is for.
@@ -109,6 +110,15 @@ pub struct EditRequest {
     /// The ticket file as read, which the write is checked against.
     pub base: String,
     pub text: String,
+}
+
+/// The acceptance criteria, then the Definition of Done.
+fn check_items(doc: &TicketDoc) -> Vec<(Checklist, CheckItem)> {
+    let body = doc.body();
+    [Checklist::AcceptanceCriteria, Checklist::DefinitionOfDone]
+        .into_iter()
+        .flat_map(|list| body.checklist(list).into_iter().map(move |i| (list, i)))
+        .collect()
 }
 
 pub const FILTERS: [&str; 5] = ["label", "assignee", "milestone", "priority", "release"];

@@ -14,7 +14,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 const COLUMN_WIDTH: u16 = 24;
 const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  ? help  q quit";
-const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  E description  Esc back";
+const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  x tick  E description  Esc back";
 const HELP: &[&str] = &[
     "Board",
     "  h l / j k    column / card (arrows too)    g G  first / last",
@@ -29,7 +29,8 @@ const HELP: &[&str] = &[
     "  t s p # a m  title status priority labels assignees milestone",
     "  b R          blocked by, planned release",
     "  E P N S      description plan notes summary in $VISUAL or $EDITOR",
-    "  + -          add / remove an acceptance criterion",
+    "  x            tick acceptance criteria and Definition of Done",
+    "  + D -        add a criterion / Definition of Done item, remove one",
     "  A            archive, or bring an archived ticket back",
     "Ticket",
     "  j k scroll   r relations   Esc back",

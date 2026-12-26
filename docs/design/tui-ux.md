@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -46,7 +46,8 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 | ticket | `t` `s` `p` `#` `a` `m` | edit title, status, priority, labels, assignees, milestone |
 | ticket | `b` `R` | edit what blocks it (IDs), choose its planned release |
 | ticket | `E` `P` `N` `S` | edit the description, plan, notes, final summary in the editor |
-| ticket | `+` `-` | add an acceptance criterion; choose one to remove |
+| ticket | `x` | tick or untick acceptance criteria and Definition of Done items |
+| ticket | `+` `D` `-` | add an acceptance criterion, add a Definition of Done item, choose one of either to remove |
 | ticket | `A` | archive the ticket, or bring an archived one back |
 | ticket | `r` | switch between the ticket and its relationships |
 | ticket | `Esc` or `q` | back to the board |
@@ -78,7 +79,8 @@ Line breaks are kept as written. Acceptance criteria and Definition of Done show
 
 - A one-line prompt shows the field name and the current value, editable with the usual keys: characters, Backspace, ← →, Home, End. Enter saves, Esc discards. Lists (labels, assignees, the IDs a ticket is blocked by, `system:ID` for another system's) are comma-separated; an empty value clears.
 - **Status**, **priority** and **release** show the allowed values as a list: ↑ ↓ and Enter choose, Esc discards. Status lists the configured statuses; priority lists high, medium, low and none; release lists the planned releases that are not made, highest version first, then none. A release the ticket has that is made or not planned stands first.
-- `+` asks for the text of a new acceptance criterion; an empty one is refused with "the criterion is empty". `-` lists the criteria, and Enter removes the chosen one; without any it says "no acceptance criteria".
+- `x` lists the acceptance criteria, then the Definition of Done, each as `[x] AC #1 text` or `[ ] DoD #1 text`. Enter ticks or unticks the chosen one and saves it at once; the list, titled with the ticket's ID, stays open for the next until Esc.
+- `+` asks for the text of a new acceptance criterion and `D` for that of a Definition of Done item; an empty one is refused with "the item is empty". `-` shows the list `x` shows, and Enter removes the chosen item. Without any items `x` and `-` say "no acceptance criteria or Definition of Done".
 - `n` asks for a title and creates the ticket in the default status, whichever column is selected, with the Definition of Done items `task create` adds, then selects it.
 - `E` hands the terminal to the editor on the description, `P` on the plan, `N` on the notes and `S` on the final summary; closing it saves. Unchanged text saves nothing.
 - A refused value shows the core's message ("unknown status `Bogus`; statuses: …") and writes nothing.
