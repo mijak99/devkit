@@ -1,10 +1,10 @@
 ---
 id: TASK-94
 title: Build macOS, Windows and Linux binaries for releases with GitHub Actions
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T12:29:00Z'
-updated_date: '2026-12-26T12:29:00Z'
+updated_date: '2026-12-26T12:39:00Z'
 labels:
   - ci
 dependencies: []
@@ -33,6 +33,12 @@ Installing devkit requires building it from source with Rust and a C compiler. W
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+New workflow release.yml: a build matrix on native runners (tests, release build, version check, archive), then one publish job that needs all of them and creates the release with every file. workflow_dispatch runs the builds only. Linux is built against musl, so the binary does not depend on the distribution's glibc.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
