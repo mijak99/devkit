@@ -1,10 +1,10 @@
 ---
 id: TASK-93
 title: Make the README explain devkit to new visitors
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T12:29:00Z'
-updated_date: '2026-12-26T12:58:00Z'
+updated_date: '2026-12-26T13:16:00Z'
 labels:
   - docs
 dependencies: []
