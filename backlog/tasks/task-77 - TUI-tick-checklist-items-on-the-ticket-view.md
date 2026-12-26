@@ -4,7 +4,7 @@ title: 'TUI: tick checklist items on the ticket view'
 status: To Do
 assignee: []
 created_date: '2026-12-11T19:46:00Z'
-updated_date: '2026-12-26T18:15:00Z'
+updated_date: '2026-12-26T18:38:00Z'
 labels:
   - feat
 dependencies:
@@ -24,6 +24,7 @@ UI parity with TASK-27: the terminal board shows Acceptance Criteria and Definit
 - [ ] #2 The file gets the same content as the matching task edit flag would write, and the write is committed as other TUI writes are
 - [ ] #3 A ticket changed on disk since it was shown is refused without writing, and the view reloads
 - [ ] #4 TUI spec updated and covered by a test
+- [ ] #5 Definition of Done items can be added and removed, as --dod and --remove-dod do (ADR 0033)
 <!-- AC:END -->
 
 ## Definition of Done
