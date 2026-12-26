@@ -1,10 +1,10 @@
 ---
 id: TASK-82
 title: CLAUDE.md at init
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-21T15:17:00Z'
-updated_date: '2026-12-26T12:22:00Z'
+updated_date: '2026-12-26T12:32:00Z'
 labels:
   - feat
 dependencies:
@@ -34,6 +34,12 @@ This repository keeps tickets, specs and ADRs with devkit. The flow skills give 
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+New block text in agents.rs, AGENT-004 updated, init run on this repository.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
