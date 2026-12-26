@@ -52,7 +52,7 @@ impl App {
                 let i = &self.ws.items[*n];
                 i.kind == Kind::Ticket
                     && i.system == self.system
-                    && i.location == Location::Active
+                    && self.shows(i.location)
                     && narrowed.as_ref().is_none_or(|h| h.contains(&i.path))
             })
             .collect();
@@ -83,6 +83,11 @@ impl App {
             })
             .collect();
         self.place_selection();
+    }
+
+    /// TUI-012
+    pub(super) fn shows(&self, l: Location) -> bool {
+        self.all || l == Location::Active
     }
 
     pub(super) fn place_selection(&mut self) {

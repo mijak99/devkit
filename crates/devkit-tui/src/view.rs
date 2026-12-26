@@ -4,6 +4,7 @@ use crate::app::{App, Modal, Then, View};
 use crate::graph::Tone;
 use crate::markdown::{Face, Ink};
 use crate::text::{cut, tail, width as cells};
+use devkit_core::item::Location;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -13,7 +14,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 const COLUMN_WIDTH: u16 = 24;
 const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  ? help  q quit";
-const TICKET_KEYS: &str = "j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  E description  Esc back";
+const TICKET_KEYS: &str = "j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  E description  A archive  Esc back";
 const HELP: &[&str] = &[
     "Board",
     "  h l / j k    column / card (arrows too)    g G  first / last",
@@ -22,10 +23,12 @@ const HELP: &[&str] = &[
     "  K J          move up / down in the column",
     "  n            new ticket",
     "  / f Esc      search / filter / clear both",
+    "  v            show or hide completed and archived tickets",
     "  Tab          next system      q  quit",
     "Edit (board or ticket)",
     "  t s p # a m  title status priority labels assignees milestone",
     "  E            description in $VISUAL or $EDITOR",
+    "  A            archive, or bring an archived ticket back",
     "Ticket: j k scroll, r relations (the ticket and what it relates to), Esc back.",
     "Any key closes this.",
 ];
@@ -119,6 +122,9 @@ fn header(app: &App) -> Line<'static> {
     }
     for (k, v) in &app.filters {
         yellow.push(format!("  {k}:{v}"));
+    }
+    if app.all {
+        yellow.push("  +completed +archived".into());
     }
     spans.extend(
         yellow
@@ -231,20 +237,28 @@ fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Te
         Some("medium") => ("·", paint(Color::Yellow)),
         _ => (" ", Style::new()),
     };
+    let dimmed = if selected { Style::new() } else { dim() };
+    // TUI-012: a ticket that is not active says where it is.
+    let (place, title_style) = match item.location {
+        Location::Active => ("", Style::new()),
+        Location::Completed => (" completed", dimmed),
+        Location::Archived => (" archived", dimmed),
+    };
     let first = Line::from(vec![
         Span::raw(if selected { "▶" } else { " " }),
         Span::styled(item.id.clone(), paint(Color::Cyan)),
         Span::raw(" "),
         Span::styled(mark, mark_style),
+        Span::styled(place, dimmed),
     ]);
-    let title = Line::raw(format!(" {}", cut(&item.title, width.saturating_sub(1))));
+    let title = format!(" {}", cut(&item.title, width.saturating_sub(1)));
+    let title = Line::styled(title, title_style);
     let mut meta = Vec::new();
     for part in [t.labels.join(","), t.assignee.join(",")] {
         if !part.is_empty() {
             meta.push(part);
         }
     }
-    let dimmed = if selected { Style::new() } else { dim() };
     let labels = meta.join(" · ");
     let mut spans = vec![
         Span::raw(" "),

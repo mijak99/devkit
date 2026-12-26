@@ -1381,3 +1381,80 @@ fn a_section_that_renders_to_nothing() {
     let (_dir, mut a) = reading("[WIP]: refactoring");
     assert!(screen(&mut a, 80, 40).contains("[WIP]: refactoring"));
 }
+
+// TUI-012, TUI-010: the file moves unchanged, with the commits the CLI makes.
+#[test]
+fn a_ticket_is_archived_and_brought_back() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    let before = file(r, "task-1");
+    let mut a = app(r);
+    press(&mut a, "v");
+    let none = "no completed or archived tickets";
+    assert_eq!(a.message.as_ref().unwrap().text, none);
+    press(&mut a, "vA");
+    assert_eq!(ids(&a, 0), ["TASK-2"]);
+    assert!(
+        a.message
+            .as_ref()
+            .unwrap()
+            .text
+            .contains("v on the board shows it")
+    );
+    let archived = r.join("backlog/archive/tasks/task-1 - One.md");
+    assert_eq!(fs::read_to_string(&archived).unwrap(), before);
+    assert_eq!(
+        last_message(r),
+        "chore(backlog): archive TASK-1\n\nTask: TASK-1"
+    );
+
+    press(&mut a, "v");
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-2"]);
+    let s = screen(&mut a, 90, 20);
+    assert!(
+        s.contains("+archived") && s.contains("TASK-1 ! archived"),
+        "{s}"
+    );
+    // From the ticket view, which stays open.
+    press(&mut a, "g");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "A");
+    assert!(!archived.exists());
+    assert_eq!(file(r, "task-1"), before);
+    assert!(last_message(r).starts_with("chore(backlog): unarchive TASK-1"));
+    assert!(screen(&mut a, 90, 20).contains("T TASK-1"));
+    assert_eq!(git(r, &["status", "--porcelain"]), "");
+}
+
+// TUI-012
+#[test]
+fn reordering_skips_tickets_kept_elsewhere() {
+    let dir = repo(true);
+    let r = dir.path();
+    let old = "backlog/archive/tasks/task-8 - Old.md";
+    let done = "backlog/completed/task-9 - Kept.md";
+    write(r, old, &ticket("TASK-8", "To Do", Some(1500), "", "x"));
+    write(r, done, &ticket("TASK-9", "Done", None, "", "Lock"));
+    let kept = fs::read_to_string(r.join(old)).unwrap();
+    let mut a = app(r);
+    press(&mut a, "v");
+    assert_eq!(ids(&a, 0), ["TASK-1", "TASK-8", "TASK-2"]);
+    assert_eq!(ids(&a, 2), ["TASK-9"]);
+    press(&mut a, "GK");
+    let own: Vec<String> = ids(&a, 0).into_iter().filter(|i| i != "TASK-8").collect();
+    assert_eq!(own, ["TASK-2", "TASK-1"]);
+    assert_eq!(fs::read_to_string(r.join(old)).unwrap(), kept);
+    // The only archived card has nothing to move past.
+    a.key(KeyEvent::new(KeyCode::Char('g'), KeyModifiers::NONE));
+    while a.current().map(|n| a.ws.items[n].id.clone()).as_deref() != Some("TASK-8") {
+        press(&mut a, "j");
+    }
+    press(&mut a, "KJ");
+    assert_eq!(fs::read_to_string(r.join(old)).unwrap(), kept);
+    // Search covers them while they are shown.
+    press(&mut a, "/lock");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 2), ["TASK-9"]);
+    press(&mut a, "v");
+    assert!(ids(&a, 2).is_empty());
+}

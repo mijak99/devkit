@@ -35,10 +35,18 @@ impl App {
         let Some(col) = self.cols.get(self.col) else {
             return;
         };
-        let (Some(n), Some(next)) = (self.current_board(), self.row.checked_add_signed(d)) else {
+        let Some(n) = self.current_board() else {
             return;
         };
-        let Some(&other) = col.cards.get(next) else {
+        // Completed and archived tickets have an order of their own (TUI-012).
+        let place = self.ws.items[n].location;
+        let alike = |c: &&usize| self.ws.items[**c].location == place;
+        let next = if d < 0 {
+            col.cards[..self.row].iter().rev().find(alike)
+        } else {
+            col.cards[self.row + 1..].iter().find(alike)
+        };
+        let Some(&other) = next else {
             return;
         };
         let (status, other) = (col.status.clone(), self.ws.items[other].id.clone());
@@ -85,6 +93,33 @@ impl App {
             (_, Some(w)) => self.notice(format!("{done}; {w}"), true),
             (Some(_), None) => self.notice(format!("{done} (committed)"), false),
             (None, None) => self.notice(done, false),
+        }
+    }
+
+    // ---- archiving (TUI-012) ----
+
+    /// Archives ticket `n`, or brings it back when it is archived.
+    pub(super) fn archive(&mut self, n: usize) {
+        let item = &self.ws.items[n];
+        let (id, on) = (item.id.clone(), item.location != Location::Archived);
+        let Some(sys) = self.ws.system(&item.system) else {
+            return;
+        };
+        let changes = match tickets::archive(&self.ws, sys, item, on) {
+            Ok((_, changes)) => changes,
+            Err(e) => return self.notice(e, true),
+        };
+        let verb = if on { "archive" } else { "unarchive" };
+        match tickets::save(&self.ws, sys, &changes, &format!("{verb} {id}"), &id) {
+            Ok(saved) => {
+                let hint = if on && !self.all {
+                    "; v on the board shows it"
+                } else {
+                    ""
+                };
+                self.saved(saved, format!("{id}: {verb}d{hint}"));
+            }
+            Err(e) => self.write_failed(e),
         }
     }
 
@@ -182,9 +217,7 @@ impl App {
                 let key = FILTERS[c.at];
                 let mut values: Vec<String> = Vec::new();
                 let tickets = self.ws.items.iter().filter(|i| {
-                    i.kind == Kind::Ticket
-                        && i.system == self.system
-                        && i.location == Location::Active
+                    i.kind == Kind::Ticket && i.system == self.system && self.shows(i.location)
                 });
                 for it in tickets {
                     let t = it.ticket.clone().unwrap_or_default();

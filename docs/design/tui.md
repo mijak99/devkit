@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -27,7 +27,8 @@ The workspace is opened through the index like every command ([index.md](index.m
 Every write is a core operation returning file changes for `Workspace::write_all`, which refuses a file that changed since it was read (TUI-007):
 
 - `tickets::edit` and `tickets::create` for fields and new tickets;
-- `tickets::move_ticket(ws, sys, item, status, after, before)` for moves. The web server's move route calls the same function, so the web board and the terminal board write the same bytes (TUI-003, WEB-002). Its input is the target status and, within the column, the ticket it follows or precedes. It reads the files as they are when it runs, so a move lands on top of an edit made elsewhere.
+- `tickets::archive` for archiving and bringing back;
+- `tickets::move_ticket(ws, sys, item, status, after, before)` for moves. The web server's move route calls the same function, so the web board and the terminal board write the same bytes (TUI-003, WEB-002). Its input is the target status and, within the column, the ticket it follows or precedes. It reads the files as they are when it runs, so a move lands on top of an edit made elsewhere. Core orders active, completed and archived tickets apart, so the board names the nearest shown card of the ticket's own kind.
 
 A field edit is made on the file as it was when its prompt opened and written against that text, so a file that changed meanwhile is refused (TUI-007). After a write the board commits the files written when the system's `auto_commit` is on, through `tickets::save`, the function the CLI's commands and the web server call too (CLI-010, WEB-018, TUI-010). A move that respaces other tickets' ordinals commits all the files it wrote, under the moved ticket's ID. A commit git refuses is shown as an error and the files stay written.
 

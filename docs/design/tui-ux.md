@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -21,6 +21,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 - A card is three lines: ID with a priority mark (`!` high, `·` medium, blank low or none), the title cut to the width, then labels, the assignee and acceptance progress `2/5`. The selected card is marked `▶` and in reverse video.
 - The last line holds the keys that apply in the current mode, and messages: a message shows there for a few seconds, and an error stays until the next key.
 - With `tui --serve` the web board's address is at the right end of the last line (`http://127.0.0.1:7777/`), dim like the keys, whatever the mode; on a terminal narrower than the address it is left out.
+- `v` adds the completed and archived tickets to their status columns, their titles dimmed and `completed` or `archived` after the ID; the top line then reads `+completed +archived`. Archiving asks nothing: `A` on the archived ticket brings it back, to the active tickets also when it was completed. The message says that `v` on the board shows it.
 - Every status column is shown, the last as the others; a long column scrolls.
 
 ## Keys
@@ -37,16 +38,18 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 | board | `/` | type search words |
 | board | `f` | set a filter |
 | board | `Esc` | clear words and filters |
+| board | `v` | show or hide completed and archived tickets |
 | board | `Tab` | next system (several systems) |
 | board | `?` | key list |
 | board | `q` or Ctrl+C | quit |
 | ticket | `j` `k` or ↓ ↑, PgDn PgUp | scroll |
 | ticket | `t` `s` `p` `#` `a` `m` | edit title, status, priority, labels, assignees, milestone |
 | ticket | `E` | edit the description in the editor |
+| ticket | `A` | archive the ticket, or bring an archived one back |
 | ticket | `r` | switch between the ticket and its relationships |
 | ticket | `Esc` or `q` | back to the board |
 
-The editing keys and `E` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
+The editing keys, `E` and `A` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
 
 ## Ticket view
 

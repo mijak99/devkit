@@ -19,7 +19,7 @@ Status: approved
 
 ### TUI-002: Board
 Status: approved
-The board SHALL show the active tickets of the shown system in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. Text SHALL be cut and padded to the width it takes on the screen, so that wide characters do not overrun a column. The selection SHALL be kept by ticket ID when the board is redrawn after a change. Below 40 columns by 10 rows the board SHALL say that the terminal is too small.
+The board SHALL show the active tickets of the shown system (and on request the others, TUI-012) in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. Text SHALL be cut and padded to the width it takes on the screen, so that wide characters do not overrun a column. The selection SHALL be kept by ticket ID when the board is redrawn after a change. Below 40 columns by 10 rows the board SHALL say that the terminal is too small.
 
 #### Scenario: Wide characters
 - GIVEN a ticket titled with Chinese characters longer than its column
@@ -33,7 +33,7 @@ The board SHALL show the active tickets of the shown system in one column per co
 
 ### TUI-003: Move and reorder
 Status: approved
-Moving the selected ticket to the next or previous column SHALL change its status only and remove its ordinal, writing the same bytes as `task edit -s` (CLI-008, WEB-002). Moving it up or down within its column SHALL place it before the card shown above it or after the card shown below it, writing the moved ticket and only those other tickets whose ordinal must change for the new order to hold. A move that changes nothing, at the first or last card or past the last column, SHALL write nothing. The selection SHALL follow the ticket. A ticket in the trailing column of an unlisted status SHALL be reorderable there, though no ticket can be moved into one. A move the files refuse SHALL leave the board as it was and show the reason.
+Moving the selected ticket to the next or previous column SHALL change its status only and remove its ordinal, writing the same bytes as `task edit -s` (CLI-008, WEB-002). Moving it up or down within its column SHALL place it before the card shown above it or after the card shown below it, among cards of its own kind (TUI-012), writing the moved ticket and only those other tickets whose ordinal must change for the new order to hold. A move that changes nothing, at the first or last card or past the last column, SHALL write nothing. The selection SHALL follow the ticket. A ticket in the trailing column of an unlisted status SHALL be reorderable there, though no ticket can be moved into one. A move the files refuse SHALL leave the board as it was and show the reason.
 
 #### Scenario: First reorder in a column without ordinals
 - GIVEN a column whose tickets have no ordinal and the second card selected
@@ -123,7 +123,7 @@ The board SHALL colour with the terminal's named colours, not fixed RGB values, 
 
 ### TUI-010: Auto-commit
 Status: approved
-When the shown system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, every write the board makes (a move, a field edit, a new ticket, a description) SHALL be committed as CLI-010 commits the CLI's writes: only the files it wrote, with the subject `chore(backlog): update <ID>` (`create <ID>` for a new ticket) and a `Task: <ID>` trailer, skipping git's hooks when `bypass_git_hooks` is true. A reorder that rewrites the ordinals of other tickets SHALL commit those files with the moved ticket's. When git refuses the commit the files SHALL stay written and the board SHALL show a warning. With `auto_commit` off nothing SHALL be committed.
+When the shown system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, every write the board makes (a move, a field edit, a new ticket, a text, an archived ticket) SHALL be committed as CLI-010 commits the CLI's writes: only the files it wrote, with the subject `chore(backlog): update <ID>` (`create <ID>` for a new ticket, `archive <ID>` or `unarchive <ID>` for one archived or brought back) and a `Task: <ID>` trailer, skipping git's hooks when `bypass_git_hooks` is true. A reorder that rewrites the ordinals of other tickets SHALL commit those files with the moved ticket's. When git refuses the commit the files SHALL stay written and the board SHALL show a warning. With `auto_commit` off nothing SHALL be committed.
 
 #### Scenario: A move is committed
 - GIVEN `auto_commit: true`, a git repository and an unrelated file staged
@@ -186,3 +186,17 @@ Changes made to the files while the board is open SHALL appear within about a se
 - GIVEN a description opened in the editor and the ticket file changed meanwhile
 - WHEN the editor closes
 - THEN nothing is written and the path of a file with the edited text is shown
+
+### TUI-012: Archive
+Status: approved
+From the board or the ticket view a person SHALL be able to archive a ticket and to bring an archived one back, writing the same files and making the same commit as `task archive` and `task unarchive` (CLI-007, TUI-010). A person SHALL be able to show and hide the system's completed and archived tickets; shown, they SHALL be in their status columns, each saying which of the two it is, and be searched, filtered, opened and edited as the others are. While they are shown the board SHALL say so, and when there are none it SHALL say that. Moving a ticket up or down SHALL place it among the shown tickets of its own kind: active, completed or archived.
+
+#### Scenario: Archive and bring back
+- GIVEN an active ticket selected on the board
+- WHEN it is archived, completed and archived tickets are shown, and it is brought back
+- THEN its file is in `backlog/tasks` with its content unchanged
+
+#### Scenario: Reorder beside an archived ticket
+- GIVEN a column showing `TASK-1`, an archived ticket and `TASK-2`, in that order
+- WHEN `TASK-2` is moved up
+- THEN it is placed before `TASK-1`, and the archived ticket's file is not written

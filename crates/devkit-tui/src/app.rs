@@ -127,6 +127,8 @@ pub struct App {
     pub words: String,
     /// Filters in force, as (name, value).
     pub filters: Vec<(&'static str, String)>,
+    /// Whether completed and archived tickets are shown too (TUI-012).
+    pub all: bool,
     pub view: View,
     pub modal: Option<Modal>,
     pub message: Option<Message>,
@@ -237,6 +239,7 @@ impl App {
             sel: None,
             words: String::new(),
             filters: Vec::new(),
+            all: false,
             view: View::Board,
             modal: None,
             message: None,

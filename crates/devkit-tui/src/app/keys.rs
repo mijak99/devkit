@@ -1,6 +1,7 @@
 //! Key handling: the board, ticket, modal and edit keys.
 
 use super::{App, Choice, Effect, FILTERS, Field, Modal, PRIORITIES, Prompt, Then, View};
+use devkit_core::item::{Item, Kind, Location};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
@@ -95,6 +96,18 @@ impl App {
                 self.filters.clear();
                 self.rebuild();
             }
+            KeyCode::Char('v') => {
+                self.all = !self.all;
+                self.rebuild();
+                let hidden = |i: &Item| {
+                    i.kind == Kind::Ticket
+                        && i.system == self.system
+                        && i.location != Location::Active
+                };
+                if self.all && !self.ws.items.iter().any(hidden) {
+                    self.notice("no completed or archived tickets", false);
+                }
+            }
             KeyCode::Tab if self.systems.len() > 1 => {
                 let at = self
                     .systems
@@ -188,6 +201,11 @@ impl App {
             'E' => {
                 let n = self.current()?;
                 return Some(self.edit_description(n));
+            }
+            'A' => {
+                let n = self.current()?;
+                self.archive(n);
+                return Some(Effect::None);
             }
             _ => return None,
         };
