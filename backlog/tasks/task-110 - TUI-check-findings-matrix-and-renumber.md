@@ -4,11 +4,12 @@ title: 'TUI: check findings, matrix and renumber'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T17:58:00Z'
+updated_date: '2026-12-26T18:13:00Z'
 labels:
   - feat
 dependencies:
   - TASK-101
+release: 0.4.0
 ---
 
 ## Description
