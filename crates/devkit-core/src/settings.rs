@@ -394,6 +394,30 @@ pub fn close_milestone(ws: &Workspace, sys: &SystemDecl, id: &str) -> Result<Sav
     Ok(tickets::save_many(ws, sys, &changes, &what, &[])?)
 }
 
+/// Gives milestone `id`, whose file held `before`, the title `title`; refused
+/// while tickets name it by the title it has (WEB-009), and when the file
+/// holds something else by now.
+pub fn rename_milestone(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    id: &str,
+    before: &str,
+    title: &str,
+) -> Result<Saved, SaveError> {
+    let mut list = active_list(ws, sys);
+    let m = list
+        .iter_mut()
+        .find(|m| m.id.as_deref().is_some_and(|i| i.eq_ignore_ascii_case(id)))
+        .ok_or_else(|| format!("no active milestone `{id}`"))?;
+    m.title = title.into();
+    let mut changes = milestones(ws, sys, &list)?;
+    for c in &mut changes {
+        c.expected = Some(before.into());
+    }
+    let what = format!("update milestone {id}");
+    Ok(tickets::save_many(ws, sys, &changes, &what, &[])?)
+}
+
 /// Makes `sys`'s active milestones `new` (WEB-009); see `milestones`.
 pub fn save_milestones(
     ws: &Workspace,

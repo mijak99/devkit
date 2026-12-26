@@ -1,8 +1,9 @@
 //! Building the board from the repository and keeping the selection.
 
-use super::{App, Column, Found, View};
+use super::{App, Column, Found, Tab, View};
 use devkit_core::Workspace;
 use devkit_core::item::{Item, Kind, Location};
+use devkit_core::planning::{self, By};
 use devkit_core::search::{self, Filter, Query};
 use devkit_core::tickets;
 use std::collections::HashSet;
@@ -35,6 +36,56 @@ impl App {
                     }
                 }
             };
+        let shows = |n: usize| {
+            let i = &self.ws.items[n];
+            i.kind == Kind::Ticket
+                && i.system == self.system
+                && self.shows(i.location)
+                && narrowed.as_ref().is_none_or(|h| h.contains(&i.path))
+        };
+        if self.tab == Tab::Planning {
+            let by = |b| planning::columns(&self.ws, &self.system, b, self.all, shows);
+            let (columns, why) = match self.by_release {
+                true => match by(By::Release) {
+                    Ok(c) => (Ok(c), None),
+                    // Without a tag pattern, say: there is nothing to plan.
+                    Err(e) => (by(By::Milestone), Some(e)),
+                },
+                false => (by(By::Milestone), None),
+            };
+            self.by_release &= why.is_none();
+            let why = why.or_else(|| columns.as_ref().err().cloned());
+            let columns = columns.unwrap_or_default();
+            self.configured = columns
+                .iter()
+                .rposition(|c| c.id.is_some() || c.key.is_empty())
+                .map_or(0, |n| n + 1);
+            let none = !columns.iter().any(|c| c.id.is_some());
+            let by_release = self.by_release;
+            self.cols = columns
+                .into_iter()
+                .map(|c| Column {
+                    note: match (c.all_done(), &c.id) {
+                        (true, _) if !by_release => "All done: C close".into(),
+                        (_, Some(_)) => format!("{} of {} done", c.done, c.total),
+                        _ if !none || !c.key.is_empty() => String::new(),
+                        _ if by_release => "no planned releases: c plans one".into(),
+                        _ => "no milestones: c creates one".into(),
+                    },
+                    all_done: c.all_done(),
+                    key: c.key,
+                    id: c.id,
+                    title: c.title,
+                    cards: c.tickets,
+                })
+                .collect();
+            self.place_selection();
+            if let Some(e) = why {
+                self.notice(e, true);
+            }
+            return;
+        }
+        let mut shown: Vec<usize> = (0..self.ws.items.len()).filter(|n| shows(*n)).collect();
         let mut statuses = match self
             .ws
             .system(&self.system)
@@ -47,15 +98,6 @@ impl App {
             }
             None => Vec::new(),
         };
-        let mut shown: Vec<usize> = (0..self.ws.items.len())
-            .filter(|n| {
-                let i = &self.ws.items[*n];
-                i.kind == Kind::Ticket
-                    && i.system == self.system
-                    && self.shows(i.location)
-                    && narrowed.as_ref().is_none_or(|h| h.contains(&i.path))
-            })
-            .collect();
         shown.sort_by_key(|n| tickets::order(&self.ws.items[*n]));
         self.configured = statuses.len();
         let status_of = |n: usize| {
@@ -79,7 +121,11 @@ impl App {
                     .copied()
                     .filter(|n| status_of(*n).is_some_and(|s| s.eq_ignore_ascii_case(&status)))
                     .collect(),
-                status,
+                key: status.clone(),
+                id: None,
+                title: status,
+                note: String::new(),
+                all_done: false,
             })
             .collect();
         self.place_selection();

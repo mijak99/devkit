@@ -9,6 +9,7 @@ pub mod frontmatter;
 pub mod git;
 pub mod item;
 pub mod migrate;
+pub mod planning;
 pub mod plans;
 pub mod relations;
 pub mod releases;

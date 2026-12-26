@@ -1813,3 +1813,250 @@ fn an_open_result_follows_the_files() {
     assert_eq!(a.message.as_ref().unwrap().text, "login is gone");
     assert!(found(&a).is_empty());
 }
+
+/// `git_repo` with a tag pattern, milestones `m-1` (MVP) and `m-2` (Later),
+/// and TASK-1 and TASK-3 in the first.
+fn planning_repo(config: &str) -> tempfile::TempDir {
+    let dir = git_repo(config);
+    let r = dir.path();
+    let toml = fs::read_to_string(r.join("devkit.toml")).unwrap();
+    write(r, "devkit.toml", &format!("{toml}tag = \"v{{version}}\"\n"));
+    for (id, title) in [("m-1", "MVP"), ("m-2", "Later")] {
+        let text = format!("---\nid: {id}\ntitle: \"{title}\"\n---\n");
+        write(r, &format!("backlog/milestones/{id} - {title}.md"), &text);
+    }
+    for (name, by) in [("task-1 - One.md", "m-1"), ("task-3 - Three.md", "MVP")] {
+        let path = format!("backlog/tasks/{name}");
+        let text = fs::read_to_string(r.join(&path)).unwrap();
+        let text = text.replace("labels:", &format!("milestone: {by}\nlabels:"));
+        write(r, &path, &text);
+    }
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "milestones"]);
+    dir
+}
+
+fn heads(a: &App) -> Vec<String> {
+    let of = |c: &devkit_tui::app::Column| format!("{} {}", c.key, c.title);
+    a.cols.iter().map(of).collect()
+}
+
+fn answer(a: &mut App, text: &str) {
+    while let Some(Modal::Prompt(p)) = &a.modal {
+        if p.text.is_empty() {
+            break;
+        }
+        code(a, KeyCode::Backspace);
+    }
+    press(a, text);
+    code(a, KeyCode::Enter);
+}
+
+/// Answers a yes/no question with Yes.
+fn yes(a: &mut App) {
+    assert_eq!(options(a), ["No", "Yes"]);
+    press(a, "j");
+    code(a, KeyCode::Enter);
+}
+
+// TUI-015
+#[test]
+fn planning_shows_tickets_by_milestone_and_moves_them() {
+    let dir = planning_repo("auto_commit: true\n");
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "2");
+    assert_eq!(heads(&a), [" No milestone", "m-1 MVP", "m-2 Later"]);
+    // The selected ticket stays selected in the other view.
+    assert_eq!(
+        (a.col, ids(&a, 1)),
+        (1, vec!["TASK-1".into(), "TASK-3".into()])
+    );
+    let s = screen(&mut a, 100, 20);
+    for text in [
+        "2 Planning  by milestone",
+        "m-1 MVP (2)",
+        "0 of 2 done",
+        "TASK-3   In Progress",
+    ] {
+        assert!(s.contains(text), "{text}\n{s}");
+    }
+    // Words narrow the cards, not the progress.
+    press(&mut a, "/lock");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 1), ["TASK-1"]);
+    assert!(screen(&mut a, 100, 20).contains("0 of 2 done"));
+    a.words.clear();
+    press(&mut a, "12");
+
+    // Reordering does nothing, with the arrows either.
+    let before = files(r);
+    a.key(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT));
+    assert!(a.message.is_none() && files(r) == before);
+
+    // The same content as the core's edit gives.
+    let old = file(r, "task-1");
+    let sys = &a.ws.config.systems[0];
+    let edit = TicketEdit {
+        milestone: Some("m-2".into()),
+        ..TicketEdit::default()
+    };
+    let new = tickets::edit(&a.ws, sys, &old, &edit).unwrap();
+    press(&mut a, "KJL");
+    assert_eq!(without_dates(&file(r, "task-1")), without_dates(&new));
+    assert!(last_message(r).starts_with("chore(backlog): update TASK-1\n\nTask: TASK-1"));
+    assert_eq!((a.col, ids(&a, 2)), (2, vec!["TASK-1".to_string()]));
+    press(&mut a, "HH");
+    assert!(!file(r, "task-1").contains("milestone"));
+
+    // An editing key acts on the card, and Enter opens it; a digit leaves it.
+    press(&mut a, "s");
+    assert_eq!(options(&a), ["To Do", "In Progress", "Done"]);
+    code(&mut a, KeyCode::Esc);
+    code(&mut a, KeyCode::Enter);
+    assert!(matches!(&a.view, View::Ticket { id, .. } if id == "TASK-1"));
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(heads(&a).len(), 3, "back in planning");
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(
+        heads(&a),
+        ["To Do To Do", "In Progress In Progress", "Done Done"]
+    );
+}
+
+// TUI-015, WEB-011, REL-020
+#[test]
+fn milestones_are_created_renamed_closed_and_promoted() {
+    let dir = planning_repo("auto_commit: true\n");
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "2c");
+    answer(&mut a, "Next");
+    assert_eq!(heads(&a)[3], "m-3 Next");
+    assert!(last_message(r).starts_with("chore(backlog): add milestone m-3"));
+    press(&mut a, "ll"); // m-3
+    assert_eq!(a.cols[a.col].key, "m-3");
+    press(&mut a, "e");
+    answer(&mut a, "Soon");
+    assert_eq!(heads(&a)[3], "m-3 Soon");
+    press(&mut a, "C");
+    code(&mut a, KeyCode::Enter); // No comes first
+    assert_eq!(heads(&a).len(), 4);
+    press(&mut a, "C");
+    yes(&mut a);
+    assert_eq!(heads(&a).len(), 3);
+    assert!(r.join("backlog/archive/milestones/m-3 - next.md").is_file());
+
+    // Refused with core's reason: an unfinished ticket, a rename while a ticket names it.
+    press(&mut a, "hC");
+    assert_eq!(a.cols[a.col].key, "m-1");
+    yes(&mut a);
+    let why = a.message.as_ref().unwrap();
+    assert!(
+        why.error && why.text.contains("TASK-1") && why.text.contains("unfinished tickets name it"),
+        "{}",
+        why.text
+    );
+    assert!(r.join("backlog/milestones/m-1 - MVP.md").is_file());
+    press(&mut a, "e");
+    answer(&mut a, "Other");
+    assert!(
+        a.message
+            .as_ref()
+            .unwrap()
+            .text
+            .contains("cannot be renamed")
+    );
+
+    // Promoted: the version is filled in, and the release columns show.
+    press(&mut a, "U");
+    let Some(Modal::Prompt(p)) = &a.modal else {
+        panic!("no prompt");
+    };
+    assert_eq!(p.text, "0.1.0");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(heads(&a), [" No release", "0.1.0 MVP"]);
+    assert_eq!(ids(&a, 1), ["TASK-1", "TASK-3"]);
+    assert!(file(r, "task-3").contains("release: 0.1.0"));
+    assert!(last_message(r).starts_with("chore(backlog): promote milestone m-1 to release 0.1.0"));
+
+    // Nothing to do on the column of tickets in no milestone.
+    press(&mut a, "ohhC");
+    assert!(a.modal.is_none(), "no question");
+}
+
+// TUI-015, REL-015, REL-016, REL-021
+#[test]
+fn releases_are_planned_and_get_tickets() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "2o");
+    assert_eq!(heads(&a), [" No release"]);
+    assert!(screen(&mut a, 100, 20).contains("no planned releases: c plans one"));
+    press(&mut a, "c");
+    answer(&mut a, "1.x");
+    assert!(a.modal.is_none() && a.message.as_ref().unwrap().text.contains("not a version"));
+    press(&mut a, "c");
+    code(&mut a, KeyCode::Enter); // the version filled in
+    assert!(
+        !r.join("backlog/releases/0.1.0.md").exists(),
+        "not before the goal"
+    );
+    answer(&mut a, "First");
+    let plan = fs::read_to_string(r.join("backlog/releases/0.1.0.md")).unwrap();
+    assert!(
+        plan.contains("version: 0.1.0") && plan.contains("First"),
+        "{plan}"
+    );
+    assert_eq!(heads(&a), [" No release", "0.1.0 First"]);
+    press(&mut a, "c");
+    answer(&mut a, "0.1.0");
+    assert!(a.message.as_ref().unwrap().text.contains("planned already"));
+    press(&mut a, "L");
+    assert_eq!(ids(&a, 1).len(), 1);
+    press(&mut a, "H");
+    assert!(ids(&a, 1).is_empty());
+
+    // Without a tag pattern the reason shows, and the milestones.
+    let toml = fs::read_to_string(r.join("devkit.toml")).unwrap();
+    write(r, "devkit.toml", &toml.replace("tag =", "# tag ="));
+    a.tick();
+    assert!(!a.by_release);
+    press(&mut a, "o");
+    let m = a.message.as_ref().unwrap();
+    assert!(m.error && m.text.contains("no `tag` pattern"), "{}", m.text);
+}
+
+// TUI-015: a title changed elsewhere while the prompt was open is not overwritten.
+#[test]
+fn a_stale_milestone_title_is_refused() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "2lle");
+    let path = "backlog/milestones/m-2 - Later.md";
+    write(r, path, "---\nid: m-2\ntitle: \"Theirs\"\n---\n");
+    answer(&mut a, "Mine");
+    assert!(a.message.as_ref().unwrap().text.contains("changed on disk"));
+    assert!(fs::read_to_string(r.join(path)).unwrap().contains("Theirs"));
+}
+
+// TUI-002: a narrow top line keeps the digits of the views not shown.
+#[test]
+fn the_top_line_names_the_views() {
+    let dir = repo(true);
+    let mut a = app(dir.path());
+    let top = |a: &mut App, w| {
+        screen(a, w, 20)
+            .lines()
+            .next()
+            .unwrap()
+            .trim_end()
+            .to_string()
+    };
+    assert_eq!(top(&mut a, 80), " devkit  1 Board  2 Planning");
+    press(&mut a, "/somelongwords");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(top(&mut a, 40), " devkit  1 Board  2  /somelongwords");
+}

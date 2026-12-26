@@ -228,3 +228,17 @@ A person SHALL be able to type words and get a list of the tickets, requirements
 - GIVEN a requirement `WEB-006` and tickets naming it
 - WHEN `web006` is searched for and the first result is opened
 - THEN the text of requirement `WEB-006` is shown
+
+### TUI-015: Planning
+Status: approved
+The terminal UI SHALL have a planning view beside the board, each opened with one key and named in the top line. It SHALL show the columns of WEB-011 for the shown system, by milestone or by planned release, with each column's progress and each card's status, narrowed by the board's words and filters. Moving a card to another column SHALL change only its milestone or release, as WEB-011 says, and every edit of TUI-005, TUI-012 and TUI-013 SHALL work on the selected card. A person SHALL be able to create, rename and close a milestone, promote one to a planned release (REL-020) and plan a release (REL-015), with the version filled in as REL-021 says. Closing SHALL ask first. A title that changed on disk after its prompt opened SHALL NOT be overwritten. Every write SHALL give the files the content the same operation gives in the web UI, and be committed as WEB-018 says; a refused one SHALL change nothing and show the reason. Without a `tag` pattern the view SHALL show the reason and stay by milestone.
+
+#### Scenario: Assigning a ticket
+- GIVEN a ticket in `m-1` and the planning view by milestone
+- WHEN the ticket is moved to the next column, `m-2`
+- THEN its file gets `milestone: m-2` as `task edit --milestone m-2` writes it, and it is selected there
+
+#### Scenario: Closing an unfinished milestone
+- GIVEN a milestone that an unfinished ticket names
+- WHEN it is closed and the question is answered with yes
+- THEN nothing is written and the message names the ticket

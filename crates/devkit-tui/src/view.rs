@@ -1,6 +1,6 @@
 //! Draws the model (TUI-002, TUI-004). No state of its own.
 
-use crate::app::{App, Modal, Then, View};
+use crate::app::{App, Column, Modal, TABS, Tab, Then, View};
 use crate::graph::Tone;
 use crate::markdown::{Face, Ink};
 use crate::text::{cut, tail, width as cells};
@@ -14,9 +14,11 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 const COLUMN_WIDTH: u16 = 24;
 const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  F find all  f filter  n new  q quit";
+const PLANNING_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by release  c new milestone  C close  U promote  e rename  Esc board";
+const PLANNED_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by milestone  c plan a release  Esc board";
 const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  x tick  E description  Esc back";
 const HELP: &[&str] = &[
-    "Board",
+    "Board        1 Board   2 Planning",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
@@ -35,6 +37,21 @@ const HELP: &[&str] = &[
     "  A            archive, or bring an archived ticket back",
     "Ticket",
     "  j k scroll   r relations   Esc back",
+    "Any key closes this.",
+];
+const PLANNING_HELP: &[&str] = &[
+    "Views",
+    "  1 Board   2 Planning",
+    "Planning",
+    "  h l / j k    column / card (arrows too)    g G  first / last",
+    "  Enter        open the ticket",
+    "  H L          move to the previous / next column",
+    "  o            by milestone / by planned release",
+    "  c            new milestone, or plan a release",
+    "  C U e        close, promote to a release, rename the milestone",
+    "  / f v Tab    search, filter, other tickets, system, as on the board",
+    "  t s p ...    edit the card, as on the board; ? there lists the keys",
+    "  Esc          back to the board      q  quit",
     "Any key closes this.",
 ];
 
@@ -56,10 +73,16 @@ fn dim() -> Style {
     Style::new().add_modifier(Modifier::DIM)
 }
 
-/// The colour of column `i` by role: first, last, between, unlisted.
+/// The colour of column `i` by role: first, last, between, unlisted. In
+/// planning green is for one whose tickets are all done.
 fn column_color(app: &App, i: usize) -> Color {
     if i >= app.configured {
         Color::Red
+    } else if app.tab == Tab::Planning {
+        match app.cols[i].all_done {
+            true => Color::Green,
+            false => Color::Blue,
+        }
     } else if i == 0 {
         Color::Blue
     } else if i + 1 == app.configured {
@@ -118,26 +141,43 @@ pub fn draw(app: &App, f: &mut Frame) {
 }
 
 fn header(app: &App) -> Line<'static> {
-    let mut spans = vec![Span::styled(" devkit", bold())];
+    let mut right: Vec<Span> = Vec::new();
+    if app.tab == Tab::Planning {
+        let by = if app.by_release {
+            "release"
+        } else {
+            "milestone"
+        };
+        right.push(Span::styled(format!("  by {by}"), dim()));
+    }
     if app.systems.len() > 1 {
         let s = format!("  [system: {}]", app.system);
-        spans.push(Span::styled(s, fg(app, Color::Cyan)));
+        right.push(Span::styled(s, fg(app, Color::Cyan)));
     }
-    let mut yellow = Vec::new();
+    let yellow = |s: String| Span::styled(s, fg(app, Color::Yellow));
     if !app.words.trim().is_empty() {
-        yellow.push(format!("  /{}", app.words.trim()));
+        right.push(yellow(format!("  /{}", app.words.trim())));
     }
     for (k, v) in &app.filters {
-        yellow.push(format!("  {k}:{v}"));
+        right.push(yellow(format!("  {k}:{v}")));
     }
     if app.all {
-        yellow.push("  +completed +archived".into());
+        right.push(yellow("  +completed +archived".into()));
     }
-    spans.extend(
-        yellow
-            .into_iter()
-            .map(|s| Span::styled(s, fg(app, Color::Yellow))),
-    );
+    let used: usize = right.iter().map(|s| cells(&s.content)).sum();
+    let names: usize = TABS.iter().map(|(_, n)| n.len() + 4).sum();
+    // Without room for every name, the views not shown keep their digits.
+    let short = 7 + names + used > usize::from(app.width);
+    let mut spans = vec![Span::styled(" devkit", bold())];
+    for (i, (tab, name)) in TABS.iter().enumerate() {
+        let shown = *tab == app.tab;
+        let text = match short && !shown {
+            true => format!("  {}", i + 1),
+            false => format!("  {} {name}", i + 1),
+        };
+        spans.push(Span::styled(text, if shown { bold() } else { dim() }));
+    }
+    spans.extend(right);
     Line::from(spans)
 }
 
@@ -155,7 +195,11 @@ fn footer(app: &App) -> Line<'static> {
         (Some(Modal::Choice(_)), _) => "up/down choose  Enter select  Esc cancel",
         (Some(Modal::Help), _) => "any key closes",
         (None, View::Ticket { .. }) => TICKET_KEYS,
-        (None, View::Board) => BOARD_KEYS,
+        (None, View::Board) => match (app.tab, app.by_release) {
+            (Tab::Board, _) => BOARD_KEYS,
+            (Tab::Planning, false) => PLANNING_KEYS,
+            (Tab::Planning, true) => PLANNED_KEYS,
+        },
         (None, View::Results) => "j/k choose  Enter open  F find again  ? all keys  Esc board",
         (None, View::Item { .. }) => "j/k scroll  F find again  ? all keys  Esc results",
     };
@@ -193,12 +237,21 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
         }
         let block = Block::bordered()
             .title(Span::styled(
-                format!(" {} ({}) ", col.status, col.cards.len()),
+                heading(col, usize::from(rect.width.saturating_sub(2))),
                 style,
             ))
             .border_style(style);
-        let inner = block.inner(rect);
+        let mut inner = block.inner(rect);
         f.render_widget(block, rect);
+        if app.tab == Tab::Planning {
+            let note = cut(&format!(" {}", col.note), usize::from(inner.width));
+            f.render_widget(
+                Paragraph::new(note).style(dim()),
+                Rect { height: 1, ..inner },
+            );
+            inner.y += 1;
+            inner.height = inner.height.saturating_sub(1);
+        }
         let per = usize::from(inner.height / CARD_HEIGHT).max(1);
         let start = if selected && app.row >= per {
             app.row + 1 - per
@@ -236,6 +289,20 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
     }
 }
 
+/// A column's heading: what it is and how many cards it shows, whole.
+fn heading(col: &Column, width: usize) -> String {
+    let name = match &col.id {
+        Some(id) if col.title.is_empty() => id.clone(),
+        Some(id) => format!("{id} {}", col.title),
+        None => col.title.clone(),
+    };
+    let count = format!(" ({}) ", col.cards.len());
+    format!(
+        " {}{count}",
+        cut(&name, width.saturating_sub(count.len() + 1))
+    )
+}
+
 /// A card's three lines. The selected one is plain, so reverse video alone
 /// marks it.
 fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Text<'static> {
@@ -253,11 +320,17 @@ fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Te
         Location::Completed => (" completed", dimmed),
         Location::Archived => (" archived", dimmed),
     };
+    // Planning's columns do not say the status.
+    let status = match app.tab {
+        Tab::Planning => format!(" {}", t.status.as_deref().unwrap_or_default()),
+        Tab::Board => String::new(),
+    };
     let first = Line::from(vec![
         Span::raw(if selected { "▶" } else { " " }),
         Span::styled(item.id.clone(), paint(Color::Cyan)),
         Span::raw(" "),
         Span::styled(mark, mark_style),
+        Span::raw(status),
         Span::styled(place, dimmed),
     ]);
     let title = format!(" {}", cut(&item.title, width.saturating_sub(1)));
@@ -440,7 +513,7 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
         }
         Modal::Choice(c) => {
             let longest = c.options.iter().map(|o| cells(o)).max().unwrap_or(0);
-            let width = (longest + 4).clamp(40, 100) as u16;
+            let width = (longest.max(cells(&c.label)) + 4).clamp(40, 100) as u16;
             let rect = centered(area, width, c.options.len() as u16 + 2);
             f.render_widget(Clear, rect);
             let block = Block::bordered()
@@ -467,10 +540,14 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
             f.render_widget(Paragraph::new(lines), inner);
         }
         Modal::Help => {
-            let rect = centered(area, 72, HELP.len() as u16 + 2);
+            let help = match (app.tab, &app.view) {
+                (Tab::Planning, View::Board) => PLANNING_HELP,
+                _ => HELP,
+            };
+            let rect = centered(area, 72, help.len() as u16 + 2);
             f.render_widget(Clear, rect);
             f.render_widget(
-                Paragraph::new(HELP.join("\n"))
+                Paragraph::new(help.join("\n"))
                     .block(Block::bordered().title(" Keys ").border_style(border)),
                 rect,
             );

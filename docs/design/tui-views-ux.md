@@ -1,5 +1,5 @@
 # Terminal UI views: UX
-Specs: TUI-001, WEB-011, WEB-012, REL-006, REL-011, REL-015, REL-019, REL-020
+Specs: TUI-001, TUI-015, WEB-011, WEB-012, REL-006, REL-011, REL-015, REL-019, REL-020
 
 What a person sees and presses in the terminal UI's planning and releases views, and how to get from one view to another. The board, the ticket view, editing and search are in [tui-ux.md](tui-ux.md); the check and matrix view in [repository-check-ux.md](repository-check-ux.md); settings in [tui-settings-ux.md](tui-settings-ux.md). The web's planning and releases are in [planning-ux.md](planning-ux.md).
 

@@ -6,6 +6,7 @@ mod actions;
 mod board;
 mod keys;
 mod lines;
+mod planning;
 
 use crate::markdown::Row;
 use devkit_core::item::Kind;
@@ -15,9 +16,27 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// A status column: indexes into `ws.items`, in board order.
+/// The views the top line names, by the digit that opens them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Board,
+    Planning,
+}
+
+pub const TABS: [(Tab, &str); 2] = [(Tab::Board, "Board"), (Tab::Planning, "Planning")];
+
+/// A column of cards: a status, or in planning a milestone or release.
 pub struct Column {
-    pub status: String,
+    /// The value a ticket moved here gets.
+    pub key: String,
+    /// The milestone or planned release it stands for.
+    pub id: Option<String>,
+    pub title: String,
+    /// The line below the heading (planning only).
+    pub note: String,
+    /// Whether it is a milestone or release whose tickets are all done.
+    pub all_done: bool,
+    /// Indexes into `ws.items`, in order.
     pub cards: Vec<usize>,
 }
 
@@ -28,7 +47,9 @@ pub enum Part {
     Markdown(String),
 }
 
+/// What is open in the shown tab.
 pub enum View {
+    /// Nothing: the tab itself.
     Board,
     Ticket {
         id: String,
@@ -85,6 +106,14 @@ pub enum Then {
     Field(String, Field, String),
     FilterKey,
     FilterValue(&'static str),
+    Milestone,
+    CloseMilestone(String),
+    /// A milestone's ID, and its file's text when the prompt opened.
+    Retitle(String, String),
+    /// A milestone's ID.
+    Promote(String),
+    PlanVersion,
+    PlanGoal(String),
 }
 
 pub struct Prompt {
@@ -153,7 +182,10 @@ pub struct App {
     pub systems: Vec<String>,
     stamp: String,
     pub cols: Vec<Column>,
-    /// How many of `cols` are configured statuses; the rest are trailing.
+    pub tab: Tab,
+    /// Whether planning shows planned releases instead of milestones.
+    pub by_release: bool,
+    /// How many of `cols` stand for something configured; the rest are trailing.
     pub configured: usize,
     /// Whether to colour (TUI-008).
     pub color: bool,
@@ -270,6 +302,8 @@ impl App {
             system,
             systems,
             cols: Vec::new(),
+            tab: Tab::Board,
+            by_release: false,
             configured: 0,
             color: true,
             col: 0,

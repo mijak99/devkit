@@ -1,7 +1,8 @@
 //! Key handling: the board, ticket, modal and edit keys.
 
 use super::{
-    App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Prompt, Then, View, check_items,
+    App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Prompt, TABS, Tab, Then, View,
+    check_items,
 };
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::{Checklist, Section, TicketDoc, plans, relations};
@@ -28,11 +29,29 @@ impl App {
             )));
             return Effect::None;
         }
+        if let KeyCode::Char(c @ '1'..='9') = k.code
+            && let Some((tab, _)) = TABS.get(c as usize - '1' as usize)
+        {
+            self.go(*tab);
+            return Effect::None;
+        }
         match self.view {
+            View::Board if self.tab == Tab::Planning => match self.planning_key(k) {
+                Some(e) => e,
+                None => self.board_key(k),
+            },
             View::Board => self.board_key(k),
             View::Results => self.results_key(k),
             View::Ticket { .. } | View::Item { .. } => self.page_key(k),
         }
+    }
+
+    /// Shows `tab` with nothing open in it. The selection stays on its ticket.
+    pub(super) fn go(&mut self, tab: Tab) {
+        self.found = None;
+        self.view = View::Board;
+        self.tab = tab;
+        self.rebuild();
     }
 
     fn results_key(&mut self, k: KeyEvent) -> Effect {
@@ -317,8 +336,15 @@ impl App {
         self.modal = Some(match field {
             Field::Title => prompt("Title", item.title.clone()),
             Field::Status => {
-                let configured = self.cols[..self.configured].iter();
-                let statuses = configured.map(|c| c.status.clone()).collect();
+                let cfg = self
+                    .ws
+                    .system(&item.system)
+                    .map(|s| self.ws.backlog_config(s));
+                let statuses = match cfg {
+                    Some(Ok(cfg)) => cfg.statuses,
+                    Some(Err(e)) => return self.notice(e.to_string(), true),
+                    None => return,
+                };
                 choice("Status", statuses, t.status.as_deref())
             }
             Field::Priority => choice(

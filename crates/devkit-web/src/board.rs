@@ -2,9 +2,9 @@
 
 use devkit_core::Workspace;
 use devkit_core::item::{Item, Kind, Location};
+use devkit_core::planning::{self, By};
 use devkit_core::plans::{self, PlanEdit};
 use devkit_core::releases;
-use devkit_core::settings::active_milestones;
 use devkit_core::tickets;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -63,20 +63,8 @@ pub(crate) fn card(i: &Item) -> Json {
     })
 }
 
-/// A planning column: the value a drop writes (empty for none), the active
-/// milestone's ID and title (or the planned release's version and goal), or the
-/// value as written when it names none.
-pub(crate) struct Column {
-    key: String,
-    id: Option<String>,
-    title: String,
-}
-
-/// WEB-011: one column for tickets without a milestone, one per active
-/// milestone in ID order, then one per milestone value naming no active
-/// milestone. With `by=release` the same for the `release` key: one column per
-/// planned release, lowest version first. Progress counts active and completed
-/// tickets whatever the filters show; done is the last configured status.
+/// WEB-011: the planning columns core gives, by milestone or with
+/// `by=release` by planned release.
 pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
     let name = param(query, "system")
@@ -85,139 +73,34 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         .unwrap_or_else(|| ws.config.systems[0].name.clone());
     let sys = system(&ws, &name)?;
     let cfg = ws.backlog_config(sys).map_err(|e| (500, e.to_string()))?;
-    let done = cfg.statuses.last().cloned().unwrap_or_default();
     let flag = |k: &str| param(query, k).is_some_and(|v| v == "1" || v == "true");
     let (completed, archived) = (flag("completed"), flag("archived"));
     let filter = filter_from(query);
-    let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
-    let by_release = param(query, "by").is_some_and(|b| b == "release");
-    let mut columns = vec![Column {
-        key: String::new(),
-        id: None,
-        title: if by_release {
-            "No release"
-        } else {
-            "No milestone"
-        }
-        .into(),
-    }];
-    // The releases whose tag exists: their tickets keep the value as a record.
-    let mut made: Vec<String> = Vec::new();
-    if by_release {
-        made = releases::versions(&ws, &sys.name).map_err(|e| (422, e))?;
-        for p in plans::plans(&ws, &sys.name)
-            .map_err(|e| (422, e))?
-            .into_iter()
-            .rev()
-        {
-            if !p.tagged {
-                columns.push(Column {
-                    key: p.version.clone(),
-                    id: Some(p.version),
-                    title: p.title.unwrap_or_default(),
-                });
-            }
-        }
-    } else {
-        columns.extend(active_milestones(&ws, &sys.name).iter().map(|m| Column {
-            key: m.id.clone(),
-            id: Some(m.id.clone()),
-            title: m.title.clone(),
-        }));
-    }
-    // A ticket's value names a column by its key, or a milestone by its title.
-    let column_of = |columns: &[Column], m: &str| {
-        columns
-            .iter()
-            .position(|c| same(&c.key, m) || !by_release && c.id.is_some() && same(&c.title, m))
+    let by = match param(query, "by").as_deref() {
+        Some("release") => By::Release,
+        _ => By::Milestone,
     };
-    let milestone = |i: &Item| {
-        i.ticket
-            .as_ref()
-            .and_then(|t| {
-                if by_release {
-                    t.release.as_deref()
-                } else {
-                    t.milestone.as_deref()
-                }
-            })
-            .unwrap_or("")
-            .trim()
-            .to_string()
-    };
-    let tickets: Vec<&Item> = ws
-        .items_of(&sys.name)
-        .filter(|i| i.kind == Kind::Ticket)
-        .collect();
-    let counted = |i: &Item| i.location != Location::Archived;
-    let shown = |i: &Item| {
+    let shown = |n: usize| {
+        let i = &ws.items[n];
         (match i.location {
             Location::Active => true,
             Location::Completed => completed,
             Location::Archived => archived,
         }) && filter.matches(i.ticket.as_ref())
     };
-    // A closed milestone's value gets no column unless archived items are shown.
-    let closed: Vec<&Item> = ws
-        .items_of(&sys.name)
-        .filter(|i| i.kind == Kind::Milestone && i.location == Location::Archived)
+    let columns = planning::columns(&ws, &sys.name, by, archived, shown).map_err(|e| (422, e))?;
+    let columns: Vec<Json> = columns
+        .iter()
+        .map(|c| {
+            let cards: Vec<Json> = c.tickets.iter().map(|n| card(&ws.items[*n])).collect();
+            json!({"key": c.key, "id": c.id, "title": c.title, "done": c.done, "total": c.total,
+                   "all_done": by == By::Milestone && c.all_done(), "tickets": cards})
+        })
         .collect();
-    let is_closed = |m: &str| {
-        if by_release {
-            made.iter().any(|v| same(v, m))
-        } else {
-            closed.iter().any(|c| same(&c.id, m) || same(&c.title, m))
-        }
-    };
-    for i in &tickets {
-        let m = milestone(i);
-        if (counted(i) || shown(i))
-            && column_of(&columns, &m).is_none()
-            && (archived || !is_closed(&m))
-        {
-            columns.push(Column {
-                key: m.clone(),
-                id: None,
-                title: m,
-            });
-        }
-    }
-    let status = |i: &Item| {
-        i.ticket
-            .as_ref()
-            .and_then(|t| t.status.clone())
-            .unwrap_or_default()
-    };
-    let rank = |i: &Item| {
-        cfg.statuses
-            .iter()
-            .position(|s| same(s, &status(i)))
-            .unwrap_or(cfg.statuses.len())
-    };
-    let mut out = Vec::new();
-    for (n, c) in columns.iter().enumerate() {
-        let mine: Vec<&Item> = tickets
-            .iter()
-            .copied()
-            .filter(|i| column_of(&columns, &milestone(i)) == Some(n))
-            .collect();
-        let total = mine.iter().filter(|i| counted(i)).count();
-        let finished = mine
-            .iter()
-            .filter(|i| counted(i) && same(&status(i), &done))
-            .count();
-        let mut cards: Vec<&Item> = mine.into_iter().filter(|i| shown(i)).collect();
-        cards.sort_by_key(|i| (rank(i), tickets::order(i)));
-        out.push(json!({
-            "key": c.key, "id": c.id, "title": c.title, "done": finished, "total": total,
-            "all_done": !by_release && c.id.is_some() && total > 0 && finished == total,
-            "tickets": cards.iter().map(|i| card(i)).collect::<Vec<_>>(),
-        }));
-    }
     Ok(
-        json!({"system": sys.name, "by": if by_release { "release" } else { "milestone" },
-              "done_status": done, "next_version": plans::next_version(&ws, &sys.name).ok(),
-              "columns": out}),
+        json!({"system": sys.name, "by": if by == By::Release { "release" } else { "milestone" },
+              "done_status": cfg.statuses.last().cloned().unwrap_or_default(),
+              "next_version": plans::next_version(&ws, &sys.name).ok(), "columns": columns}),
     )
 }
 

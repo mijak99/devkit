@@ -1,8 +1,8 @@
 //! What the keys do: moving, editing and creating tickets, and handling failed writes.
 
 use super::{
-    App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Then, View, check_items,
-    list,
+    App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Tab, Then, View,
+    check_items, list,
 };
 use devkit_core::item::{Kind, Location};
 use devkit_core::releases;
@@ -27,7 +27,10 @@ impl App {
         let (Some(n), Some(to)) = (self.current_board(), self.col.checked_add_signed(d)) else {
             return;
         };
-        let Some(status) = self.cols.get(to).map(|c| c.status.clone()) else {
+        if self.tab == Tab::Planning {
+            return self.assign(n, to);
+        }
+        let Some(status) = self.cols.get(to).map(|c| c.key.clone()) else {
             return;
         };
         self.do_move(n, &status, None, None);
@@ -35,6 +38,10 @@ impl App {
 
     /// Places the ticket relative to the card shown above or below it.
     pub(super) fn reorder(&mut self, d: isize) {
+        // The order within a milestone or release is not stored.
+        if self.tab == Tab::Planning {
+            return;
+        }
         let Some(col) = self.cols.get(self.col) else {
             return;
         };
@@ -52,7 +59,7 @@ impl App {
         let Some(&other) = next else {
             return;
         };
-        let (status, other) = (col.status.clone(), self.ws.items[other].id.clone());
+        let (status, other) = (col.key.clone(), self.ws.items[other].id.clone());
         if d < 0 {
             self.do_move(n, &status, None, Some(&other));
         } else {
@@ -220,7 +227,7 @@ impl App {
             Then::Field(id, f, base) => {
                 self.edit_field(&id, f, &p.text, &base);
             }
-            _ => {}
+            then => self.planned(then, &p.text),
         }
     }
 
@@ -285,6 +292,7 @@ impl App {
                 }
                 self.rebuild();
             }
+            then if c.at > 0 => self.planned(then, ""),
             _ => {}
         }
     }

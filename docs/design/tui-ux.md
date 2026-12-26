@@ -1,12 +1,12 @@
 # Terminal UI: UX
 Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014
 
-What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
+What a person sees and presses on the board of `devkit tui`. Its other views, opened with `1` to `5`: [tui-views-ux.md](tui-views-ux.md). How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
 ## Layout
 
 ```
- devkit  [system: devkit]            /lock  label:fix        ? help
+ devkit  1 Board  2 Planning  …   [system: devkit]  /lock  label:fix
  ┌ To Do (4) ───────┐ ┌ In Progress (1) ─┐ ┌ Review (0) ─────┐ ┌ Done (31) ──┐
  │ APP-12 !        │ │ APP-50          │ │                 │ │ APP-3      │
  │ Lock accounts    │ │ Terminal UI      │ │                 │ │ Ticket CLI  │
@@ -16,7 +16,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
  ? help  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  F find all  …
 ```
 
-- The top line names the system (with several), the words and filters in force, and `?` for the key list.
+- The top line names the views, the shown one in bold, the system (with several), and the words and filters in force. When they do not fit, the views that are not shown keep only their digits.
 - Columns are as wide as the terminal allows, equal width, at least 24 characters. When they do not fit, the board scrolls sideways to keep the selected column in view.
 - A card is three lines: ID with a priority mark (`!` high, `·` medium, blank low or none), the title cut to the width, then labels, the assignee and acceptance progress `2/5`. The selected card is marked `▶` and in reverse video.
 - The last line holds the keys that apply in the current mode, and messages: a message shows there for a few seconds, and an error stays until the next key.
