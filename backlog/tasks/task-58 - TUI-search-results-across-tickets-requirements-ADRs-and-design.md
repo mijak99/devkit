@@ -1,10 +1,10 @@
 ---
 id: TASK-58
 title: 'TUI: search results across tickets, requirements, ADRs and design'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-22T19:09:00Z'
-updated_date: '2026-12-26T21:46:00Z'
+updated_date: '2026-12-26T21:47:00Z'
 labels:
   - feat
 dependencies: []
