@@ -4,7 +4,7 @@ title: 'Web: composite releases'
 status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T19:02:00Z'
+updated_date: '2026-12-26T19:10:00Z'
 labels:
   - feat
 dependencies: []
@@ -38,4 +38,6 @@ Composite releases can be made only from the CLI (ADR 0033, REL-006).
 Spec required. Ambiguity low, impact low, a pushed tag is hard to reverse, UI impact adjust.
 
 Corrected: the ticket said composite releases can be made from the CLI and are checked for compatibility. They cannot: release show only displays a hand-written releases/<name>.toml, and compatibility checks are REL-007, status future. So this ticket is about showing them.
+
+Implemented in d6823b5. Independent review: one blocker (release list did not name them for a system without a tag pattern) and four should-fix, all fixed. release list --json gains a composites field. The terminal board gets them with TASK-107.
 <!-- SECTION:NOTES:END -->
