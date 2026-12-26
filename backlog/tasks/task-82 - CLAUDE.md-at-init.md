@@ -1,10 +1,10 @@
 ---
 id: TASK-82
 title: CLAUDE.md at init
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-21T15:17:00Z'
-updated_date: '2026-12-26T12:32:00Z'
+updated_date: '2026-12-26T12:34:00Z'
 labels:
   - feat
 dependencies:
@@ -45,4 +45,12 @@ New block text in agents.rs, AGENT-004 updated, init run on this repository.
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec AGENT-004. Risk: ambiguity low, impact radius low, reversibility easy, UI impact none. The flow skills move into devkit first, so the text can name devkit's own skills.
+
+Spec: AGENT-004. No acceptance criteria on the ticket. init also creates AGENTS.md; that file was left out of this repository.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The block init writes tells agents to work by the flow skills and read single instructions topics for the rest, or to read the whole guide when they lack the skills. This repository's CLAUDE.md has the new block.
+<!-- SECTION:FINAL_SUMMARY:END -->
