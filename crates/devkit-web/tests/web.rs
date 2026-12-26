@@ -224,6 +224,15 @@ fn the_page_in_a_browser() {
     git(d, &["config", "user.name", "T"]);
     git(d, &["add", "-A"]);
     git(d, &["commit", "-q", "-m", "chore: start"]);
+    // The page is told of these by its watch: two tickets with one ID, and a reference to it.
+    write(
+        d,
+        "backlog/tasks/task-3 - Twin.md",
+        "---\nid: TASK-3\ntitle: Twin\nstatus: Done\n---\n",
+    );
+    let one = fs::read_to_string(d.join("backlog/tasks/task-1 - One.md")).unwrap();
+    let one = one.replace("labels: []", "labels: []\ndependencies: [TASK-3]");
+    write(d, "backlog/tasks/task-1 - One.md", &one);
     let port = start(d);
     let out = std::process::Command::new("node")
         .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/ui/board.mjs"))
@@ -2092,4 +2101,226 @@ fn a_refused_commit_is_reported_to_the_page() {
         include_str!("../src/ui/js/01-core.js").contains("data.warning"),
         "the page shows it"
     );
+}
+
+/// `linked()` under git, with TASK-3 and AUTH-002 in two places each and
+/// references to both.
+fn shared_ids(config: &str) -> tempfile::TempDir {
+    let dir = linked();
+    let r = dir.path();
+    write(
+        r,
+        "backlog/config.yml",
+        &format!("task_prefix: \"task\"\nstatuses: [\"To Do\", \"Done\"]\n{config}"),
+    );
+    write(r, ".gitignore", ".devkit/\n");
+    let twin = "---\nid: TASK-3\ntitle: Twin\nstatus: To Do\ndependencies: [TASK-2]\n---\n";
+    write(r, "backlog/tasks/task-3 - Twin.md", twin);
+    write(
+        r,
+        "docs/specs/more.md",
+        "---\ncode: AUTH\n---\n# More\n\n### AUTH-002: Again\nStatus: approved\nText.\n",
+    );
+    git(r, &["init", "-q"]);
+    for (k, v) in [
+        ("user.email", "t@example.com"),
+        ("user.name", "T"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(r, &["config", k, v]);
+    }
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "init"]);
+    dir
+}
+
+// WEB-021, CHECK-001: the findings are those of the core's check, each with its item.
+#[test]
+fn findings_through_the_api() {
+    let dir = shared_ids("");
+    let r = dir.path();
+    let port = start(r);
+    let v = get(port, "/api/check");
+    let ws = devkit_index::open(r).unwrap();
+    let want = devkit_core::check::check(&ws, &Default::default());
+    let list = v["findings"].as_array().unwrap();
+    assert_eq!(list.len(), want.len());
+    for (got, f) in list.iter().zip(&want) {
+        assert_eq!(got["message"], json!(f.message));
+        assert_eq!(
+            (&got["path"], &got["line"]),
+            (&json!(f.path), &json!(f.line))
+        );
+    }
+    let errors = list.iter().filter(|f| f["severity"] == "error").count();
+    assert_eq!(v["errors"], json!(errors));
+    assert_eq!(v["warnings"], json!(list.len() - errors));
+    let of = |rule: &str| -> Vec<&Value> { list.iter().filter(|f| f["rule"] == rule).collect() };
+    let shared = of("CHECK-003");
+    assert_eq!(shared.len(), 2, "{v}");
+    assert!(shared.iter().all(|f| f["renumber"] == true));
+    let nope = of("CHECK-002");
+    assert_eq!(nope[0]["item"]["id"], "TASK-1");
+    assert_eq!(nope[0]["renumber"], false);
+    assert_eq!(of("CHECK-007")[0]["item"]["kind"], "requirement");
+    // The address of a shared ID opens the item the finding is about.
+    let req = shared
+        .iter()
+        .find(|f| f["item"]["id"] == "AUTH-002")
+        .unwrap();
+    let query = format!(
+        "file={}&line={}",
+        req["path"].as_str().unwrap(),
+        req["line"]
+    );
+    let page = get(
+        port,
+        &format!("/api/items/app/requirement/AUTH-002?{query}"),
+    );
+    assert_eq!((&page["path"], &page["line"]), (&req["path"], &req["line"]));
+
+    // SYS-005: the systems of the page's filter.
+    let worker = get(port, "/api/check?systems=worker");
+    let about = |p: &Value| p["path"].as_str().unwrap().starts_with("docs/");
+    assert!(!worker["findings"].as_array().unwrap().iter().any(about));
+
+    // CHECK-008: commits after a revision, and git's reason for an unknown one.
+    git(r, &["commit", "-q", "--allow-empty", "-m", "untraced"]);
+    let v = get(port, "/api/check?since=HEAD~1");
+    let found = v["findings"].as_array().unwrap();
+    assert!(
+        found
+            .iter()
+            .any(|f| f["path"].as_str().unwrap().starts_with("commit "))
+    );
+    assert_eq!(v["since_error"], Value::Null);
+    let v = get(port, "/api/check?since=nope");
+    assert!(v["since_error"].as_str().unwrap().contains("nope"));
+    assert!(!v["findings"].to_string().contains("CHECK-008"));
+    // Never an option of git.
+    let v = get(port, "/api/check?since=--output%3Downed");
+    assert!(
+        v["since_error"]
+            .as_str()
+            .unwrap()
+            .contains("not a revision")
+    );
+    assert!(!r.join("owned..HEAD").exists());
+}
+
+// WEB-021, TRACE-002: the matrix with its gaps.
+#[test]
+fn matrix_through_the_api() {
+    let dir = linked();
+    let port = start(dir.path());
+    let v = get(port, "/api/matrix?from=requirement&to=test");
+    let rows = v["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["source"]["id"], "AUTH-001");
+    assert_eq!(rows[0]["targets"][0]["item"]["id"], "tests/auth.rs");
+    assert_eq!(rows[0]["targets"][0]["path"].as_array().unwrap().len(), 1);
+    assert!(rows[1]["targets"].as_array().unwrap().is_empty());
+    let v = get(port, "/api/matrix?from=requirement&to=test&systems=worker");
+    assert!(v["rows"].as_array().unwrap().is_empty());
+    let (status, body) = call(port, "GET", "/api/matrix?from=nope&to=test", None, &[]);
+    assert!(status == 400 && body.contains("nope"), "{body}");
+}
+
+fn all_files(r: &Path) -> Vec<(String, String)> {
+    let listed = gitout(r, &["ls-files", "-co", "--exclude-standard"]);
+    let mut out: Vec<(String, String)> = listed
+        .lines()
+        .filter_map(|p| Some((p.to_string(), fs::read_to_string(r.join(p)).ok()?)))
+        .collect();
+    out.sort();
+    out
+}
+
+// WEB-022, IDS-003, IDS-005: what is shown is what is written, as the core writes it.
+#[test]
+fn renumbering_through_the_api() {
+    let dir = shared_ids("auto_commit: true\n");
+    let r = dir.path();
+    let port = start(r);
+    let post = |path: &str, body: Value| {
+        let (status, text) = call(port, "POST", path, Some(&body), &[]);
+        (status, serde_json::from_str::<Value>(&text).unwrap())
+    };
+    let twin = "backlog/tasks/task-3 - Twin.md";
+    let refers = "backlog/tasks/task-2 - Sessions.md";
+    let before = all_files(r);
+    let (status, plan) = post("/api/renumber/plan", json!({"path": twin, "id": "TASK-3"}));
+    assert_eq!(status, 200, "{plan}");
+    assert_eq!(
+        (&plan["old"], &plan["new"]),
+        (&json!("TASK-3"), &json!("TASK-4"))
+    );
+    assert_eq!(
+        plan["moved"],
+        json!([twin, "backlog/tasks/task-4 - Twin.md"])
+    );
+    assert_eq!(plan["updated"], json!([]));
+    assert_eq!(plan["shared"][0]["path"], refers);
+    assert_eq!(plan["shared"][0]["rewrite"], false);
+    let ask = json!({"path": twin, "id": "TASK-3", "rewrite": [refers]});
+    let (_, ticked) = post("/api/renumber/plan", ask.clone());
+    assert_eq!(ticked["updated"], json!([refers]));
+    assert_eq!(ticked["shared"][0]["rewrite"], true, "it can be unticked");
+    assert_eq!(all_files(r), before, "a plan writes nothing");
+
+    // Without the plan's version, or after a change, nothing is written.
+    let mut go = ask.clone();
+    assert_eq!(post("/api/renumber", go.clone()).0, 409);
+    go["version"] = ticked["version"].clone();
+    let text = fs::read_to_string(r.join(refers)).unwrap();
+    write(r, refers, &format!("{text}\nMore.\n"));
+    let changed = all_files(r);
+    let (status, stale) = post("/api/renumber", go.clone());
+    assert_eq!(status, 409, "{stale}");
+    assert!(stale["error"].as_str().unwrap().contains("changed"));
+    assert_eq!(all_files(r), changed);
+
+    // The plan as it is can be written, and gives what the core gives elsewhere.
+    git(r, &["commit", "-q", "-am", "more"]);
+    let copy = tempfile::tempdir().unwrap();
+    let c = copy.path().join("r");
+    git(
+        r,
+        &[
+            "clone",
+            "-q",
+            "-c",
+            "core.autocrlf=false",
+            ".",
+            c.to_str().unwrap(),
+        ],
+    );
+    for (k, v) in [("user.email", "t@example.com"), ("user.name", "T")] {
+        git(&c, &["config", k, v]);
+    }
+    let ws = devkit_index::open(&c).unwrap();
+    let n = ws
+        .items
+        .iter()
+        .position(|i| i.path == Path::new(twin))
+        .unwrap();
+    let want = devkit_core::renumber::plan(&ws, n, &[refers.into()]).unwrap();
+    devkit_core::renumber::apply(&ws, n, &want).unwrap();
+    go["version"] = stale["current"]["version"].clone();
+    let count = commits(r);
+    let (status, done) = post("/api/renumber", go);
+    assert_eq!(status, 200, "{done}");
+    assert_eq!(all_files(r), all_files(&c));
+    assert_eq!(commits(r), count + 1);
+    let message = gitout(r, &["log", "-1", "--format=%B"]);
+    assert_eq!(message, gitout(&c, &["log", "-1", "--format=%B"]));
+    assert!(message.contains("renumber TASK-3 to TASK-4") && message.contains("Task: TASK-4"));
+    assert!(done["committed"].is_string(), "{done}");
+
+    // A requirement in a file that holds others.
+    let ask = json!({"path": "docs/specs/more.md", "id": "AUTH-002", "line": 6});
+    let (_, plan) = post("/api/renumber/plan", ask);
+    assert_eq!(plan["new"], "AUTH-003");
+    let (status, _) = post("/api/renumber/plan", json!({"path": twin, "id": "TASK-3"}));
+    assert_eq!(status, 404, "the item is gone");
 }

@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::request::{decode, location, open, version};
+use crate::request::{decode, location, open, param, version};
 use crate::{Ctx, graph, markdown};
 
 /// One end of a relation as the page links it.
@@ -30,11 +30,15 @@ pub(crate) fn page(
     system_name: &str,
     kind: &str,
     id: &str,
+    query: &str,
 ) -> Result<Json, (u16, String)> {
     let mut ws = open(ctx)?;
     ws.add_history().map_err(|e| (500, e))?;
     let kind = Kind::from_name(kind).ok_or_else(|| (404, format!("no item kind `{kind}`")))?;
     let sys = if system_name == "-" { "" } else { system_name };
+    // With `file` and `line`, the one of several items sharing the ID.
+    let file = param(query, "file");
+    let line = param(query, "line").and_then(|l| l.parse::<usize>().ok());
     let n = ws
         .items
         .iter()
@@ -43,6 +47,8 @@ pub(crate) fn page(
             (i.system == sys || kind == Kind::Commit)
                 && i.kind == kind
                 && i.id.eq_ignore_ascii_case(id)
+                && file.as_ref().is_none_or(|f| i.path == Path::new(f))
+                && line.is_none_or(|l| i.line == l)
         })
         .ok_or_else(|| (404, format!("no {} {system_name}:{id}", kind.name())))?;
     let item = &ws.items[n];

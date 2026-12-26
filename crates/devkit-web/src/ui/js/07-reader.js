@@ -91,6 +91,7 @@ const moreMenu = (t) => {
     el("button", { type: "button", onclick: () => step(1) }, "Move down"),
     el("button", { type: "button", onclick: () => archive(t.location !== "archived") },
       t.location === "archived" ? "Unarchive" : "Archive"),
+    el("button", { type: "button", onclick: () => renumber(t.path, t.id) }, "Renumber…"),
     full()
       ? el("a", { href: "#/board" }, "Back to the board")
       : el("a", { href: itemHref({ system: t.system, kind: "ticket", id: t.id }) },

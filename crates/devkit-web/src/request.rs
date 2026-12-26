@@ -66,7 +66,7 @@ pub(crate) fn ticket<'a>(
         [] => Err((404, format!("no ticket {system}:{id}"))),
         _ => Err((
             409,
-            format!("{system}:{id} names several tickets; renumber one with `devkit renumber`"),
+            format!("{system}:{id} names several tickets; renumber one, from Check"),
         )),
     }
 }

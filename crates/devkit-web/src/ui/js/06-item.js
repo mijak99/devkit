@@ -19,12 +19,15 @@ function relationsEl(it) {
 
 async function loadItem() {
   const [system, kind, id] = state.item;
-  if (kind === "ticket") { // a ticket's page is the reader at full width
+  // One of several items sharing an ID, as a finding names it.
+  const which = state.query.get("file") ? "?" + new URLSearchParams({
+    file: state.query.get("file"), line: state.query.get("line") || "" }) : "";
+  if (kind === "ticket" && !which) { // a ticket's page is the reader at full width
     document.body.dataset.reader = "full";
     paint();
     return openTicket(system, id, true);
   }
-  const r = await api("GET", `/api/items/${enc(system)}/${enc(kind)}/${enc(id)}`);
+  const r = await api("GET", `/api/items/${enc(system)}/${enc(kind)}/${enc(id)}${which}`);
   if (state.view !== "item") return;
   hidePanel();
   if (!r.ok) { paint(); return say(r.data ? r.data.error : "cannot open the item"); }
@@ -38,7 +41,9 @@ async function loadItem() {
   paint(el("article", { class: "page item" },
     el("header", {}, el("div", {}, kindTag(it.kind), " ",
       el("span", { class: "id" }, label(it.system, it.id))),
-      el("h1", {}, it.title), el("div", { class: "muted" }, facts)),
+      el("h1", {}, it.title), el("div", { class: "muted" }, facts),
+      ["ticket", "requirement", "adr"].includes(it.kind) ? el("button", { type: "button",
+        onclick: () => renumber(it.path, it.id, it.line) }, "Renumber…") : null),
     el("div", { class: "split" }, relationsEl(it),
       el("section", { class: "content", "aria-label": "Content" }, content(it)))));
 }

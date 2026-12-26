@@ -1,5 +1,5 @@
 # Checking a repository: UX
-Specs: CHECK-001, TRACE-003, IDS-003, IDS-005
+Specs: CHECK-001, TRACE-003, IDS-003, IDS-005, WEB-021, WEB-022
 
 What a person sees and does to find and repair problems in a repository's contents: the findings of `check`, the matrix, and giving an item another number. In the web UI and the terminal UI. The rules are in [check.md](check.md), renumbering in [ids.md](ids.md).
 

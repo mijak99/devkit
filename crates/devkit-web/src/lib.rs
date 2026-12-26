@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod board;
+mod check;
 mod config;
 mod find;
 mod graph;
@@ -35,7 +36,8 @@ const APP_JS: &str = concat!(
     include_str!("ui/js/06-item.js"),
     include_str!("ui/js/07-reader.js"),
     include_str!("ui/js/08-settings.js"),
-    include_str!("ui/js/09-start.js"),
+    include_str!("ui/js/09-check.js"),
+    include_str!("ui/js/10-start.js"),
 );
 const APP_CSS: &str = include_str!("ui/app.css");
 /// WEB-013: mermaid.js 11.17.2 from npm, loaded only by pages with a diagram (ADR 0019).
@@ -202,8 +204,19 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         }
         (tiny_http::Method::Get, ["api", "changes"]) => json_ok(200, changes(ctx, query)),
         (tiny_http::Method::Get, ["api", "search"]) => json_ok(200, search(ctx, query)?),
+        (tiny_http::Method::Get, ["api", "check"]) => json_ok(200, check::findings(ctx, query)?),
+        (tiny_http::Method::Get, ["api", "matrix"]) => json_ok(200, check::matrix(ctx, query)?),
+        (tiny_http::Method::Post, ["api", "renumber", "plan"]) => {
+            json_ok(200, check::renumber_plan(ctx, &body)?)
+        }
+        (tiny_http::Method::Post, ["api", "renumber"]) => {
+            let (status, j) = check::renumber(ctx, &body)?;
+            json_ok(status, j)
+        }
         (tiny_http::Method::Get, ["api", "facets"]) => json_ok(200, facets(ctx, query)?),
-        (tiny_http::Method::Get, ["api", "items", s, k, id]) => json_ok(200, page(ctx, s, k, id)?),
+        (tiny_http::Method::Get, ["api", "items", s, k, id]) => {
+            json_ok(200, page(ctx, s, k, id, query)?)
+        }
         (tiny_http::Method::Get, ["api", "tickets", s, id]) => {
             let ws = open(ctx)?;
             let item = ticket(&ws, s, id)?;

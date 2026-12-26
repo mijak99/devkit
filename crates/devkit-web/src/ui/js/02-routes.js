@@ -1,7 +1,7 @@
 // ---- routes ----
 
 const VIEW_TITLES = { board: "Board", planning: "Planning", release: "Releases", search: "Search",
-  settings: "Settings", item: "Item" };
+  settings: "Settings", item: "Item", check: "Check" };
 
 function route() {
   releaseDraft = null; // typed text lasts over refreshes, not over opening another address
@@ -11,19 +11,19 @@ function route() {
   const hash = location.hash.slice(1) || "/board";
   const [path, query] = hash.split("?");
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
-  state.view = ["item", "search", "settings", "planning", "release"].includes(parts[0]) ?
+  state.view = ["item", "search", "settings", "planning", "release", "check"].includes(parts[0]) ?
     parts[0] : "board";
   document.body.dataset.view = state.view;
   document.body.dataset.reader = "";
   $("view-title").textContent = VIEW_TITLES[state.view];
-  for (const v of ["board", "planning", "release", "search",
+  for (const v of ["board", "planning", "release", "search", "check",
     "settings"]) $("nav-" + v).classList.toggle("current", state.view === v);
   state.query = new URLSearchParams(query || "");
   if (state.view === "search") {
     if (document.activeElement !== Q) Q.value = state.query.get("q") || "";
     K.value = state.query.get("kind") || "";
   }
-  state.item = ["item", "release"].includes(state.view) ? parts.slice(1) : null;
+  state.item = ["item", "release", "check"].includes(state.view) ? parts.slice(1) : null;
   return refresh();
 }
 
@@ -33,6 +33,7 @@ async function refresh() {
   if (state.view === "planning") return loadPlanning();
   if (state.view === "release") return loadRelease();
   if (state.view === "search") return loadSearch();
+  if (state.view === "check") return loadCheck();
   if (state.view === "settings") return loadSettings();
   return loadItem();
 }

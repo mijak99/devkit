@@ -1,5 +1,5 @@
 # Web server
-Specs: WEB-018, WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012, WEB-013, WEB-014
+Specs: WEB-018, WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012, WEB-013, WEB-014, WEB-021, WEB-022
 
 How `devkit serve` serves the board, planning, releases, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md), [planning-ux.md](planning-ux.md) and [repository-check-ux.md](repository-check-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
@@ -24,7 +24,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `GET /api/board?system=&completed=&archived=&<filters>` | the systems, the board's statuses, and its tickets with their system and card fields: active ones, plus completed and archived ones when asked |
 | `GET /api/search?q=&kind=&systems=&<filters>` | search results (see below), at most 200, and the total |
 | `GET /api/facets?systems=` | the values each ticket filter offers |
-| `GET /api/items/<system>/<kind>/<id>` | one item: its fields, its content, its content as HTML for a Markdown item, and its relations |
+| `GET /api/items/<system>/<kind>/<id>` | one item: its fields, its content, its content as HTML for a Markdown item, and its relations; `?file=&line=` picks one of several sharing the ID |
 | `GET /api/tickets/<system>/<id>` | one ticket: every editable field, its version, and its text sections rendered as HTML (`html`, as ADR 0018 renders item pages) |
 | `POST /api/tickets/<system>` | create; returns the ticket |
 | `PUT /api/tickets/<system>/<id>` | edit; body is the changed fields and the version they were based on |
@@ -39,6 +39,10 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `POST /api/milestones/<system>` | `{title}`: add an active milestone (`settings::add_milestone`), 422 when refused |
 | `POST /api/milestones/<system>/<id>/close` | archive the milestone (`settings::close_milestone`), 422 while an unfinished ticket names it |
 | `GET /api/release/<system>/<version>` | the release: range, commits, notes groups, partly included tickets and the saved message; `-` as the version gives the unreleased changes, with the suggested version |
+| `GET /api/check?systems=&since=` | the findings of `check::check` in those systems, each with its `item` and whether it can `renumber`, their counts, and `since_error` when git does not know the revision |
+| `GET /api/matrix?systems=&from=&to=&future=` | the rows of `devkit_index::matrix` whose source is in those systems, each with the items reached and the path there |
+| `POST /api/renumber/plan` | `{path, id, line?, rewrite?}`: what `renumber::offer` gives for that item, with a version; writes nothing |
+| `POST /api/renumber` | the same with the `version` shown: `renumber::apply`; 409 with the `current` plan when it is another one |
 | `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
 
 `<filters>` are `status`, `label`, `milestone`, `assignee`, `priority` and `release`; a ticket passes when it matches every one given, ignoring case. `systems` is a comma-separated list, all systems when absent. In an item path, an ID holding `/` (a design document or test) is one percent-encoded segment, and `-` stands for the empty system of a commit touching several systems.
@@ -122,5 +126,5 @@ The server listens on 127.0.0.1 only. Requests whose `Host` is not `127.0.0.1:<p
 
 ## Where to look
 
-- `crates/devkit-web/src/` (`lib.rs` server and routes; `request`, `board`, `find`, `pages`, `writes` and `config` handlers; embedded `ui/`, whose `js/*.js` files are served joined as `/app.js`); `crates/devkit-core/src/tickets.rs`, `crates/devkit-core/src/settings.rs`
+- `crates/devkit-web/src/` (`lib.rs` server and routes; `request`, `board`, `find`, `pages`, `writes`, `check` and `config` handlers; embedded `ui/`, whose `js/*.js` files are served joined as `/app.js`); `crates/devkit-core/src/tickets.rs`, `crates/devkit-core/src/settings.rs`
 - `crates/devkit-web/tests/`

@@ -114,6 +114,10 @@ fn paths(out: &str) -> Vec<String> {
 
 /// Non-merge commits after `rev` up to `HEAD`, oldest first.
 pub fn commits_since(dir: &Path, rev: &str) -> Result<Vec<Commit>, String> {
+    // git would read it as an option.
+    if rev.starts_with('-') {
+        return Err(format!("`{rev}` is not a revision"));
+    }
     log(dir, &format!("{rev}..HEAD"))
 }
 

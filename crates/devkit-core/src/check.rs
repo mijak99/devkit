@@ -82,6 +82,38 @@ pub fn check(ws: &Workspace, opts: &Options) -> Vec<Finding> {
     f
 }
 
+/// Keeps the findings in files of `systems`, in files of no system and about
+/// commits (SYS-005).
+pub fn keep_systems(ws: &Workspace, findings: &mut Vec<Finding>, systems: &[&str]) {
+    findings.retain(|f| {
+        f.path.starts_with("commit ")
+            || ws
+                .system_of(Path::new(&f.path))
+                .is_none_or(|s| systems.contains(&s.name.as_str()))
+    });
+}
+
+impl Finding {
+    /// The item this is about, as an index into `items`: for a requirement
+    /// the one whose heading is at or above the line. None for a commit, which
+    /// `path` names, and for a file or line that holds no item.
+    pub fn item(&self, ws: &Workspace) -> Option<usize> {
+        let here = ws.items.iter().enumerate().filter(|(_, i)| {
+            i.path == Path::new(&self.path) && (i.kind != Kind::Requirement || i.line <= self.line)
+        });
+        here.max_by_key(|(_, i)| i.line).map(|(n, _)| n)
+    }
+
+    /// Whether this is about an item sharing its ID that `renumber` can give
+    /// another one (CHECK-003, IDS-003).
+    pub fn renumbers(&self, ws: &Workspace) -> bool {
+        self.rule == "CHECK-003"
+            && self
+                .item(ws)
+                .is_some_and(|n| crate::renumber::can(ws.items[n].kind))
+    }
+}
+
 fn finding(
     rule: &'static str,
     severity: Severity,

@@ -88,12 +88,50 @@ struct Rename<'a> {
     any_case: bool,
 }
 
+/// Whether items of `kind` are renumbered.
+pub fn can(kind: Kind) -> bool {
+    matches!(kind, Kind::Ticket | Kind::Requirement | Kind::Adr)
+}
+
+/// A file whose references to a shared ID can be rewritten too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedFile {
+    pub path: PathBuf,
+    pub lines: Vec<usize>,
+    pub rewrite: bool,
+}
+
+/// What a person is asked before renumbering: the plan with the files they
+/// chose in `rewrite`, and every file they can choose (IDS-003).
+pub fn offer(
+    ws: &Workspace,
+    item: usize,
+    rewrite: &[PathBuf],
+) -> Result<(Renumbering, Vec<SharedFile>), String> {
+    let mut made = plan(ws, item, &[])?;
+    let mut files: Vec<SharedFile> = Vec::new();
+    for (path, line) in &made.ambiguous {
+        match files.last_mut().filter(|f| f.path == *path) {
+            Some(f) => f.lines.push(*line),
+            None => files.push(SharedFile {
+                path: path.clone(),
+                lines: vec![*line],
+                rewrite: rewrite.contains(path),
+            }),
+        }
+    }
+    if !rewrite.is_empty() {
+        made = plan(ws, item, rewrite)?;
+    }
+    Ok((made, files))
+}
+
 /// Plans giving item `item` the next ID of its kind (IDS-003). When another
 /// item of the same kind shares its ID, references to that ID are left
 /// unchanged and listed, except in the files in `rewrite`.
 pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumbering, String> {
     let it = &ws.items[item];
-    if !matches!(it.kind, Kind::Ticket | Kind::Requirement | Kind::Adr) {
+    if !can(it.kind) {
         return Err(format!(
             "only tickets, requirements and ADRs are renumbered, not {}s",
             it.kind.name()

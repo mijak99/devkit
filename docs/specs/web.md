@@ -252,3 +252,26 @@ The page of a system's unreleased changes SHALL show the system's composite rele
 - GIVEN `releases/2026-q4.toml` listing `worker = "1.0.0"`, which is released, and `ghost = "0.1"`, a system devkit does not know
 - WHEN the system's release page is opened
 - THEN `2026-q4` is shown with `worker 1.0.0`, its tag and a link, and `ghost 0.1` as written
+
+### WEB-021: Checking the repository
+Status: approved
+The web UI SHALL have a page that lists what `check` finds (CHECK-001) in the selected systems, grouped by file, each with its severity, line, rule and message, and linking to the item or commit it is about. Errors and warnings SHALL each be possible to hide. A revision given on the page SHALL add the findings about the commits after it (CHECK-008), and the page SHALL show git's reason when it does not know the revision. The page SHALL also show the matrix between two item kinds (TRACE-002) from the items of the selected systems, with its gaps marked, only the gaps when asked, and `future` requirements when asked. Neither SHALL write a file.
+
+#### Scenario: An unknown revision
+- GIVEN a repository with one error in a file
+- WHEN commits since `nope` are asked for
+- THEN the error in the file is listed and git's reason is shown beside the field
+
+### WEB-022: Renumbering
+Status: approved
+The pages of a ticket, a requirement and an ADR, and a finding about one that shares its ID (CHECK-003), SHALL offer to renumber the item (IDS-003). Before anything is written the page SHALL show the new ID, the file's new name, the files whose references change and, for a shared ID, the files and lines that are left unchanged, each file of which can be chosen to change as well. Confirming SHALL write and commit what `renumber` with those files writes and commits (IDS-005), open the item under its new ID and list the references left unchanged. When the plan is another one than was shown, nothing SHALL be written and the page SHALL show the plan as it is.
+
+#### Scenario: Two tickets with one ID
+- GIVEN two files with the ticket `TASK-3`, and `TASK-1` depending on `TASK-3`
+- WHEN one of them is renumbered from its finding with `TASK-1`'s file chosen
+- THEN that ticket is `TASK-4`, `TASK-1` depends on `TASK-4`, and the other ticket is unchanged
+
+#### Scenario: Changed on disk
+- GIVEN the dialog shows what renumbering changes
+- WHEN one of those files changes before it is confirmed
+- THEN no file is written and the dialog shows the reason and the plan as it is

@@ -5,7 +5,6 @@ use crate::task::report;
 use crate::{CheckArgs, NextArgs, RenumberArgs, SCHEMA};
 use devkit_core::{Kind, SystemDecl, Workspace};
 use serde_json::{Value as Json, json};
-use std::path::Path;
 
 /// CHECK-001: findings as `path:line: severity rule: message`, or JSON; in a
 /// scoped run only findings in the system's files and about commits.
@@ -20,12 +19,7 @@ pub(crate) fn check(
     };
     let mut findings = devkit_core::check::check(ws, &opts);
     if let Some(sys) = scope {
-        findings.retain(|f| {
-            f.path.starts_with("commit ")
-                || ws
-                    .system_of(Path::new(&f.path))
-                    .is_none_or(|s| s.name == sys.name)
-        });
+        devkit_core::check::keep_systems(ws, &mut findings, &[&sys.name]);
     }
     let errors = findings
         .iter()
