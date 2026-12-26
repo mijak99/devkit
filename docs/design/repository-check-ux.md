@@ -1,5 +1,5 @@
 # Checking a repository: UX
-Specs: CHECK-001, TRACE-003, IDS-003, IDS-005, WEB-021, WEB-022
+Specs: CHECK-001, TRACE-003, IDS-003, IDS-005, WEB-021, WEB-022, TUI-017
 
 What a person sees and does to find and repair problems in a repository's contents: the findings of `check`, the matrix, and giving an item another number. In the web UI and the terminal UI. The rules are in [check.md](check.md), renumbering in [ids.md](ids.md).
 
@@ -38,7 +38,7 @@ What a person sees and does to find and repair problems in a repository's conten
 ```
 
 - It opens on requirement to test. Every row and every item reached links to its item; a gap reads `none` in the error colour.
-- **Only gaps** leaves the rows that reach nothing. In the terminal `f` and `t` choose the kinds, `g` shows only gaps and `u` includes future requirements.
+- **Only gaps** leaves the rows that reach nothing. In the terminal `f` and `t` choose the kinds, `g` shows only gaps and `u` includes future requirements; each item reached has a row of its own below its source.
 
 ## Renumbering
 
@@ -59,6 +59,7 @@ What a person sees and does to find and repair problems in a repository's conten
 - Only an ID that two items share has the last list. Nothing is ticked at first.
 - **Renumber** writes the change as one operation, commits it when `auto_commit` is on, and opens the item under its new ID. The message says what was committed.
 - When a file changed after the dialog opened, nothing is written; the dialog shows the plan as it is, and its reason.
+- References left unchanged are listed again once it is done.
 - In the terminal `j` `k` choose a file, Space ticks it, Enter renumbers and Esc cancels.
 
 ## Waiting

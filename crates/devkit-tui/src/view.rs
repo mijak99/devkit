@@ -5,6 +5,7 @@ use crate::graph::Tone;
 use crate::markdown::{Face, Ink};
 use crate::text::{cut, tail, width as cells, wrap};
 use devkit_core::item::Location;
+use devkit_core::renumber;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -18,9 +19,12 @@ const PLANNING_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move 
 const PLANNED_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by milestone  c plan a release  Esc board";
 const RELEASES_KEYS: &str =
     "? help  j/k choose  Enter open  c plan a release  M make a release  Esc board";
+const FINDINGS_KEYS: &str = "? help  j/k choose  Enter open  o matrix  s commits since  e errors only  I renumber  Esc board";
+const MATRIX_KEYS: &str =
+    "? help  j/k choose  Enter open  o findings  f from  t to  g only gaps  u future  Esc board";
 const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  x tick  E description  Esc back";
 const HELP: &[&str] = &[
-    "Board        1 Board   2 Planning   3 Releases",
+    "Board        1 Board   2 Planning   3 Releases   4 Check",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
@@ -36,13 +40,13 @@ const HELP: &[&str] = &[
     "  E P N S      description plan notes summary in $VISUAL or $EDITOR",
     "  x            tick acceptance criteria and Definition of Done",
     "  + D -        add a criterion / Definition of Done item, remove one",
-    "  A            archive, or bring an archived ticket back",
+    "  A I          archive or bring back, renumber",
     "Ticket",
     "  j k scroll   r relations   Esc back",
     "Any key closes this.",
 ];
 const PLANNING_HELP: &[&str] = &[
-    "Planning     1 Board   2 Planning   3 Releases",
+    "Planning     1 Board   2 Planning   3 Releases   4 Check",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
@@ -57,7 +61,7 @@ const PLANNING_HELP: &[&str] = &[
 ];
 
 const RELEASES_HELP: &[&str] = &[
-    "Releases     1 Board   2 Planning   3 Releases",
+    "Releases     1 Board   2 Planning   3 Releases   4 Check",
     "  j k g G      choose             Enter  open",
     "  c            plan a release",
     "  M            make the unreleased changes or a planned release",
@@ -66,6 +70,21 @@ const RELEASES_HELP: &[&str] = &[
     "  t V E        goal, version, draft notes in $VISUAL or $EDITOR",
     "  M            write its notes in the editor, then make it",
     "Nothing is pushed: the page of a release just made says how to.",
+    "Any key closes this.",
+];
+
+const CHECK_HELP: &[&str] = &[
+    "Check        1 Board   2 Planning   3 Releases   4 Check",
+    "  j k          choose             Enter  open the item",
+    "  o            findings / matrix",
+    "  Tab          next system        Esc  back to the board",
+    "Findings",
+    "  s            also check the commits since a tag or revision",
+    "  e            errors only / warnings too",
+    "  I            renumber an item that shares its ID",
+    "Matrix",
+    "  f t          the kinds it goes from and to",
+    "  g u          only gaps / requirements that are future",
     "Any key closes this.",
 ];
 
@@ -131,6 +150,7 @@ pub fn draw(app: &App, f: &mut Frame) {
     } else {
         match app.view {
             View::Board if app.tab == Tab::Releases => releases(app, f, body),
+            View::Board if app.tab == Tab::Check => check(app, f, body),
             View::Board => board(app, f, body),
             View::Results => results(app, f, body),
             View::Ticket { .. } | View::Item { .. } | View::Release { .. } => reader(app, f, body),
@@ -207,6 +227,12 @@ fn footer(app: &App) -> Line<'static> {
     }
     let keys = match (&app.modal, &app.view) {
         (Some(Modal::Prompt(_)), _) => "Enter save  Esc cancel",
+        (Some(Modal::Choice(c)), _) if matches!(c.then, Then::Renumber(_)) => {
+            match c.options.is_empty() {
+                true => "Enter renumber  Esc cancel",
+                false => "Enter renumber  Space tick  j/k choose  Esc cancel",
+            }
+        }
         (Some(Modal::Choice(_)), _) => "up/down choose  Enter select  Esc cancel",
         (Some(Modal::Help), _) => "any key closes",
         (None, View::Ticket { .. }) => TICKET_KEYS,
@@ -215,6 +241,8 @@ fn footer(app: &App) -> Line<'static> {
             (Tab::Planning, false) => PLANNING_KEYS,
             (Tab::Planning, true) => PLANNED_KEYS,
             (Tab::Releases, _) => RELEASES_KEYS,
+            (Tab::Check, _) if app.check.matrix => MATRIX_KEYS,
+            (Tab::Check, _) => FINDINGS_KEYS,
         },
         (None, View::Release { shown, .. }) => match shown {
             Shown::Planned(_) => {
@@ -224,7 +252,10 @@ fn footer(app: &App) -> Line<'static> {
             _ => "? all keys  j/k scroll  Esc back",
         },
         (None, View::Results) => "j/k choose  Enter open  F find again  ? all keys  Esc board",
-        (None, View::Item { .. }) => "j/k scroll  F find again  ? all keys  Esc results",
+        (None, View::Item { place, .. }) if renumber::can(place.kind) => {
+            "j/k scroll  I renumber  F find again  ? all keys  Esc back"
+        }
+        (None, View::Item { .. }) => "j/k scroll  F find again  ? all keys  Esc back",
     };
     Line::styled(format!(" {keys}"), dim())
 }
@@ -452,6 +483,70 @@ fn releases(app: &App, f: &mut Frame, area: Rect) {
     f.render_widget(Paragraph::new(top), inner);
 }
 
+/// What `check` finds, or the matrix (TUI-017).
+fn check(app: &App, f: &mut Frame, area: Rect) {
+    let c = &app.check;
+    let mut title = match c.matrix {
+        true => format!(" Matrix · {} to {}", c.from.name(), c.to.name()),
+        false => " Findings".to_string(),
+    };
+    for (on, text) in [
+        (c.matrix && c.gaps, "only gaps"),
+        (c.matrix && c.future, "future too"),
+        (!c.matrix && c.errors_only, "errors only"),
+        (app.reading(), "reading…"),
+    ] {
+        if on {
+            title += &format!(" · {text}");
+        }
+    }
+    if !c.matrix && !c.since.is_empty() {
+        title += &format!(" · commits since {}", c.since);
+    }
+    let block = Block::bordered().title(title + " ");
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let Some(list) = app.check_list() else {
+        f.render_widget(Paragraph::new("reading…").style(dim()), inner);
+        return;
+    };
+    let width = usize::from(inner.width);
+    let red = fg(app, Color::Red).patch(bold());
+    let mut top: Vec<Line> = Vec::new();
+    if let Some(why) = &list.why {
+        top.extend(wrap(why, width).into_iter().map(|l| Line::styled(l, red)));
+    }
+    top.extend(wrap(&list.summary, width).into_iter().map(Line::raw));
+    let room = usize::from(inner.height).saturating_sub(top.len()).max(1);
+    // A long message takes several lines; the chosen row stays whole in view.
+    let (mut lines, mut end) = (Vec::new(), 0);
+    for (n, row) in list.rows.iter().enumerate() {
+        if !app.check_shows(row) {
+            continue;
+        }
+        let chosen = n == list.at && row.stop;
+        let style = match (chosen, row.stop, row.bad) {
+            (true, ..) => Style::new().add_modifier(Modifier::REVERSED),
+            (_, false, _) => bold(),
+            (_, _, true) => fg(app, Color::Red),
+            _ => Style::new(),
+        };
+        for (i, l) in wrap(&row.text, width.saturating_sub(1))
+            .into_iter()
+            .enumerate()
+        {
+            let mark = if chosen && i == 0 { "▶" } else { " " };
+            lines.push(Line::styled(format!("{mark}{l}"), style));
+        }
+        if chosen {
+            end = lines.len();
+        }
+    }
+    let start = end.saturating_sub(room);
+    top.extend(lines.into_iter().skip(start).take(room));
+    f.render_widget(Paragraph::new(top), inner);
+}
+
 /// A row of a list, the chosen one marked and in reverse video.
 fn choice_line(text: &str, chosen: bool, width: usize) -> Line<'static> {
     let mark = if chosen { "▶" } else { " " };
@@ -480,7 +575,7 @@ fn reader(app: &App, f: &mut Frame, area: Rect) {
         View::Ticket {
             id, scroll, graph, ..
         } => (id, scroll, graph),
-        View::Item { id, scroll, .. } => (id, scroll, &false),
+        View::Item { place, scroll, .. } => (&place.id, scroll, &false),
         View::Board | View::Results => return,
     };
     let title = if *graph {
@@ -640,6 +735,7 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
             let help = match (app.tab, &app.view) {
                 (Tab::Planning, View::Board) => PLANNING_HELP,
                 (Tab::Releases, View::Board | View::Release { .. }) => RELEASES_HELP,
+                (Tab::Check, View::Board) => CHECK_HELP,
                 _ => HELP,
             };
             let rect = centered(area, 72, help.len() as u16 + 2);

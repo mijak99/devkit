@@ -1,11 +1,11 @@
 //! Key handling: the board, ticket, modal and edit keys.
 
 use super::{
-    App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Prompt, TABS, Tab, Then, View,
-    check_items,
+    App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Place, Prompt, TABS, Tab, Then,
+    View, check_items,
 };
 use devkit_core::item::{Item, Kind, Location};
-use devkit_core::{Checklist, Section, TicketDoc, plans, relations};
+use devkit_core::{Checklist, Section, TicketDoc, plans, relations, renumber};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
@@ -41,6 +41,7 @@ impl App {
                 None => self.board_key(k),
             },
             View::Board if self.tab == Tab::Releases => self.releases_key(k),
+            View::Board if self.tab == Tab::Check => self.check_view_key(k),
             View::Board => self.board_key(k),
             View::Results => self.results_key(k),
             View::Ticket { .. } | View::Item { .. } | View::Release { .. } => self.page_key(k),
@@ -53,7 +54,7 @@ impl App {
         self.view = View::Board;
         self.tab = tab;
         self.rebuild();
-        self.refresh_releases();
+        self.refresh_view();
     }
 
     pub(super) fn next_system(&mut self) {
@@ -64,7 +65,7 @@ impl App {
         self.system = self.systems[(at.unwrap_or(0) + 1) % self.systems.len()].clone();
         (self.col, self.row, self.sel) = (0, 0, None);
         self.rebuild();
-        self.refresh_releases();
+        self.refresh_view();
     }
 
     fn results_key(&mut self, k: KeyEvent) -> Effect {
@@ -96,21 +97,22 @@ impl App {
         Effect::None
     }
 
-    /// Opens item `n`: a ticket in the ticket view, any other as its text.
-    fn open_item(&mut self, n: usize) {
+    /// Opens item `n`: a ticket of the shown system in the ticket view, any
+    /// other as its text. The ticket view goes by the ID, so a ticket sharing
+    /// its ID is shown as text too.
+    pub(super) fn open_item(&mut self, n: usize) {
         let item = &self.ws.items[n];
-        let (kind, id) = (item.kind, item.id.clone());
-        self.view = if kind == Kind::Ticket {
+        let ticket = item.kind == Kind::Ticket && item.system == self.system;
+        self.view = if ticket && !self.ws.shares_id(n) {
             View::Ticket {
-                id,
+                id: item.id.clone(),
                 scroll: 0,
                 lines: self.ticket_lines(n),
                 graph: false,
             }
         } else {
             View::Item {
-                kind,
-                id,
+                place: Place::of(item),
                 scroll: 0,
                 lines: self.item_lines(n),
             }
@@ -218,6 +220,10 @@ impl App {
         let page = usize::from(self.height.saturating_sub(4)).max(1);
         let max = self.max_scroll();
         let ticket = matches!(self.view, View::Ticket { .. });
+        let item = match &self.view {
+            View::Item { place, .. } if renumber::can(place.kind) => Some(place.clone()),
+            _ => None,
+        };
         if let View::Ticket { graph, scroll, .. } = &mut self.view
             && k.code == KeyCode::Char('r')
         {
@@ -238,6 +244,11 @@ impl App {
                 KeyCode::Char('g') => *scroll = 0,
                 KeyCode::Char('G') => *scroll = max,
                 KeyCode::Char('?') => self.modal = Some(Modal::Help),
+                KeyCode::Char('I') if item.is_some() => {
+                    if let Some(p) = item {
+                        self.ask_renumber(p);
+                    }
+                }
                 KeyCode::Char(c) if ticket => return self.edit_key(c).unwrap_or(Effect::None),
                 KeyCode::Char(c) => return self.release_page_key(c),
                 _ => {}
@@ -267,6 +278,11 @@ impl App {
             },
             Modal::Choice(mut c) => match k.code {
                 KeyCode::Esc => {}
+                KeyCode::Char(' ') if matches!(c.then, Then::Renumber(_)) => {
+                    if let Then::Renumber(r) = c.then {
+                        self.tick_renumber(*r, c.at);
+                    }
+                }
                 KeyCode::Enter => self.submit_choice(c),
                 KeyCode::Up | KeyCode::Char('k') => {
                     c.at = c.at.saturating_sub(1);
@@ -315,6 +331,11 @@ impl App {
                 };
                 let n = self.current()?;
                 return Some(self.edit_section(n, section));
+            }
+            'I' => {
+                let place = Place::of(&self.ws.items[self.current()?]);
+                self.ask_renumber(place);
+                return Some(Effect::None);
             }
             'A' => {
                 let n = self.current()?;

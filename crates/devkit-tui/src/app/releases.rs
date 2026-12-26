@@ -30,6 +30,7 @@ pub(super) enum Work {
     List,
     Page,
     Make(Box<Make>),
+    Check,
 }
 
 /// Notes a person wrote for a release that is not made yet.
@@ -61,6 +62,7 @@ impl App {
                 Work::List => self.read_releases(),
                 Work::Page => self.read_page(),
                 Work::Make(m) => self.make(*m),
+                Work::Check => self.read_check(),
             }
         }
         any
@@ -72,7 +74,7 @@ impl App {
     }
 
     /// Adds `w` to what is done after this draw, once.
-    fn queue(&mut self, w: Work) {
+    pub(super) fn queue(&mut self, w: Work) {
         let kind = std::mem::discriminant(&w);
         self.work.retain(|o| std::mem::discriminant(o) != kind);
         self.work.push(w);

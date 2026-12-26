@@ -2463,3 +2463,298 @@ fn a_long_release_question_scrolls() {
     }
     assert!(screen(&mut a, 60, 12).contains("Tags"));
 }
+
+/// `planning_repo` with TASK-3 in two files, TASK-1 blocked by it, a
+/// requirement with a test and one without, and all of it committed.
+fn shared_repo() -> tempfile::TempDir {
+    let dir = planning_repo("auto_commit: true\n");
+    let r = dir.path();
+    let toml = fs::read_to_string(r.join("devkit.toml")).unwrap();
+    write(
+        r,
+        "devkit.toml",
+        &format!("{toml}tests = [\"tests/*.rs\"]\n"),
+    );
+    let t1 = file(r, "task-1").replace("labels:", "dependencies: [TASK-3]\nlabels:");
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    write(
+        r,
+        "backlog/tasks/task-3 - Twin.md",
+        &ticket("TASK-3", "To Do", None, "", "The twin"),
+    );
+    write(
+        r,
+        "docs/specs/auth.md",
+        "---\ncode: AUTH\n---\n# Auth\n\n### AUTH-001: Lock\nStatus: approved\nText.\n\n### AUTH-002: Unlock\nStatus: approved\nMore.\n",
+    );
+    write(r, "tests/auth.rs", "// AUTH-001\n");
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "shared"]);
+    dir
+}
+
+fn check_rows(a: &App) -> Vec<String> {
+    let list = a.check_list().expect("the list is read");
+    let shown = list.rows.iter().filter(|r| a.check_shows(r));
+    shown.map(|r| r.text.trim().to_string()).collect()
+}
+
+/// Moves the cursor to the row that holds `text`.
+fn choose(a: &mut App, text: &str) {
+    code(a, KeyCode::Home);
+    for _ in 0..100 {
+        let list = a.check_list().unwrap();
+        if list.rows[list.at].text.contains(text) {
+            return;
+        }
+        code(a, KeyCode::Down);
+    }
+    panic!("no row holds {text}: {:?}", check_rows(a));
+}
+
+// TUI-017, CHECK-001: the findings of check, each opening its item.
+#[test]
+fn findings_are_listed_and_opened() {
+    let dir = shared_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "4");
+    assert!(screen(&mut a, 80, 20).contains("reading…"));
+    settle(&mut a);
+    let ws = devkit_index::open(r).unwrap();
+    let found = devkit_core::check::check(&ws, &Default::default());
+    let rows = check_rows(&a);
+    for f in &found {
+        assert!(rows.contains(&f.path), "{} in {rows:?}", f.path);
+        let held = |row: &String| row.contains(f.rule) && row.ends_with(&f.message);
+        assert!(rows.iter().any(held), "{} in {rows:?}", f.message);
+    }
+    let s = screen(&mut a, 100, 30);
+    assert!(
+        s.contains("Findings") && s.contains("1 error, 1 warning"),
+        "{s}"
+    );
+
+    choose(&mut a, "AUTH-002 has no test");
+    code(&mut a, KeyCode::Enter);
+    let text = page(&mut a);
+    assert!(
+        text.contains("AUTH-002") && !text.contains("AUTH-001"),
+        "{text}"
+    );
+    code(&mut a, KeyCode::Esc);
+    settle(&mut a);
+    let list = a.check_list().unwrap();
+    assert!(
+        list.rows[list.at].text.contains("AUTH-002"),
+        "back on the same row"
+    );
+    press(&mut a, "e");
+    assert!(
+        !check_rows(&a)
+            .iter()
+            .any(|t| t.contains("CHECK-007") || t.contains("auth.md"))
+    );
+    let list = a.check_list().unwrap();
+    assert!(
+        list.rows[list.at].text.contains("CHECK-003"),
+        "the cursor is on a row shown"
+    );
+    press(&mut a, "e");
+
+    // The one the finding is about, though another has its ID, also after a reload.
+    choose(&mut a, "CHECK-003");
+    code(&mut a, KeyCode::Enter);
+    assert!(page(&mut a).contains("task-3 - Twin.md"));
+    write(r, "notes.txt", "x");
+    write(r, "tests/more.rs", "// AUTH-002\n");
+    a.tick();
+    settle(&mut a);
+    assert!(page(&mut a).contains("task-3 - Twin.md"));
+    code(&mut a, KeyCode::Esc);
+    assert!(
+        !check_rows(&a).iter().any(|t| t.contains("AUTH-002")),
+        "the list follows"
+    );
+
+    // Commits after a revision, and a revision git does not know.
+    press(&mut a, "s");
+    answer(&mut a, "HEAD~1");
+    settle(&mut a);
+    choose(&mut a, "has no `Task:`");
+    code(&mut a, KeyCode::Enter);
+    assert!(page(&mut a).contains("shared"), "{}", page(&mut a));
+    code(&mut a, KeyCode::Esc);
+    press(&mut a, "s");
+    answer_with(&mut a, "nope");
+    code(&mut a, KeyCode::Enter);
+    settle(&mut a);
+    let list = a.check_list().unwrap();
+    assert!(list.why.as_ref().unwrap().contains("nope"));
+    assert!(check_rows(&a).iter().any(|t| t.contains("CHECK-003")));
+}
+
+// TUI-017, TRACE-002
+#[test]
+fn the_matrix_is_shown() {
+    let dir = shared_repo();
+    let mut a = app(dir.path());
+    press(&mut a, "4");
+    settle(&mut a);
+    press(&mut a, "o");
+    settle(&mut a);
+    assert_eq!(
+        check_rows(&a),
+        [
+            "AUTH-001 Lock",
+            "tests/auth.rs  verified by",
+            "AUTH-002 Unlock  none"
+        ]
+    );
+    let s = screen(&mut a, 100, 20);
+    assert!(
+        s.contains("1 of 2 requirement items reach no test item."),
+        "{s}"
+    );
+    press(&mut a, "g");
+    assert_eq!(check_rows(&a), ["AUTH-002 Unlock  none"]);
+    code(&mut a, KeyCode::Enter);
+    assert!(page(&mut a).contains("AUTH-002"));
+    code(&mut a, KeyCode::Esc);
+    press(&mut a, "g");
+    choose(&mut a, "tests/auth.rs");
+    code(&mut a, KeyCode::Enter);
+    assert!(page(&mut a).contains("// AUTH-001"));
+    code(&mut a, KeyCode::Esc);
+    press(&mut a, "f");
+    code(&mut a, KeyCode::Up); // adr, milestone, ... : requirement is after milestone
+    code(&mut a, KeyCode::Enter);
+    settle(&mut a);
+    let from = a.check.from.name();
+    assert!(from != "requirement" && screen(&mut a, 100, 20).contains(&format!("{from} to test")));
+}
+
+// TUI-017, IDS-003, IDS-005: the same bytes and commit as core's renumbering.
+#[test]
+fn an_item_is_renumbered_after_a_question() {
+    let dir = shared_repo();
+    let r = dir.path();
+    let copy = tempfile::tempdir().unwrap();
+    let c = copy.path().join("r");
+    let to = c.to_str().unwrap();
+    git(r, &["clone", "-q", "-c", "core.autocrlf=false", ".", to]);
+    for (k, v) in [("user.email", "t@example.com"), ("user.name", "T")] {
+        git(&c, &["config", k, v]);
+    }
+    let twin = Path::new("backlog/tasks/task-3 - Twin.md");
+    let one = Path::new("backlog/tasks/task-1 - One.md");
+    let ws = devkit_index::open(&c).unwrap();
+    let n = ws.items.iter().position(|i| i.path == twin).unwrap();
+    let plan = devkit_core::renumber::plan(&ws, n, &[one.into()]).unwrap();
+    devkit_core::renumber::apply(&ws, n, &plan).unwrap();
+
+    let mut a = app(r);
+    press(&mut a, "4");
+    settle(&mut a);
+    choose(&mut a, "CHECK-003");
+    let head = git(r, &["rev-parse", "HEAD"]);
+    press(&mut a, "I");
+    let s = screen(&mut a, 100, 30);
+    for part in [
+        "Renumber TASK-3",
+        "to TASK-4",
+        "task-3 - Twin.md -> task-4 - Twin.md",
+        "Left unchanged",
+        "[ ] backlog/tasks/task-1 - One.md  line",
+        "Space tick",
+    ] {
+        assert!(s.contains(part), "{part}\n{s}");
+    }
+    code(&mut a, KeyCode::Char(' '));
+    let s = screen(&mut a, 100, 30);
+    assert!(
+        s.contains("[x]") && s.contains("Updated: backlog/tasks/task-1 - One.md"),
+        "{s}"
+    );
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(
+        git(r, &["rev-parse", "HEAD"]),
+        head,
+        "nothing is written before Enter"
+    );
+
+    // A file that changed meanwhile: nothing is written and the question comes back.
+    press(&mut a, "I");
+    code(&mut a, KeyCode::Char(' '));
+    let was = file(r, "task-1");
+    write(r, one.to_str().unwrap(), &format!("{was}\nMore\n"));
+    code(&mut a, KeyCode::Enter);
+    assert!(r.join(twin).exists() && git(r, &["rev-parse", "HEAD"]) == head);
+    let s = screen(&mut a, 100, 30);
+    assert!(
+        s.contains("nothing was written") && s.contains("[x]"),
+        "{s}"
+    );
+    code(&mut a, KeyCode::Esc);
+    write(r, one.to_str().unwrap(), &was);
+    a.tick();
+    settle(&mut a);
+
+    press(&mut a, "I");
+    code(&mut a, KeyCode::Char(' '));
+    code(&mut a, KeyCode::Enter);
+    assert!(
+        a.message
+            .as_ref()
+            .unwrap()
+            .text
+            .contains("renumbered TASK-3 to TASK-4 (committed)")
+    );
+    assert!(matches!(&a.view, View::Ticket { id, .. } if id == "TASK-4"));
+    assert_eq!(files(r), files(&c));
+    assert_eq!(last_message(r), last_message(&c));
+    assert!(last_message(r).contains("Task: TASK-4"));
+}
+
+// TUI-017: from the board and an open item; what is left unchanged is listed.
+#[test]
+fn renumbering_from_the_board_and_a_page() {
+    let dir = shared_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "jI"); // TASK-2 has its ID alone
+    let s = screen(&mut a, 100, 30);
+    assert!(
+        s.contains("Renumber TASK-2") && !s.contains("Left unchanged"),
+        "{s}"
+    );
+    code(&mut a, KeyCode::Enter);
+    assert!(a.modal.is_none() && matches!(&a.view, View::Ticket { id, .. } if id == "TASK-4"));
+    code(&mut a, KeyCode::Esc);
+
+    press(&mut a, "4");
+    settle(&mut a);
+    choose(&mut a, "CHECK-003");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "I");
+    code(&mut a, KeyCode::Enter);
+    let s = screen(&mut a, 100, 30);
+    assert!(s.contains("References to TASK-3 left unchanged"), "{s}");
+    assert!(s.contains("task-1 - One.md  line"), "{s}");
+    code(&mut a, KeyCode::Enter);
+    assert!(a.modal.is_none());
+    assert!(file(r, "task-1").contains("dependencies: [TASK-3]"));
+
+    press(&mut a, "4");
+    settle(&mut a);
+    choose(&mut a, "AUTH-002");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "I");
+    code(&mut a, KeyCode::Enter);
+    let spec = fs::read_to_string(r.join("docs/specs/auth.md")).unwrap();
+    assert!(spec.contains("### AUTH-003: Unlock"), "{spec}");
+    assert!(
+        page(&mut a).contains("AUTH-003"),
+        "the page follows the item"
+    );
+}

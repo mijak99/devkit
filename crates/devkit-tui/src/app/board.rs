@@ -1,6 +1,6 @@
 //! Building the board from the repository and keeping the selection.
 
-use super::{App, Column, Found, Tab, View};
+use super::{App, Column, Found, Place, Tab, View};
 use devkit_core::Workspace;
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::planning::{self, By};
@@ -170,7 +170,7 @@ impl App {
     pub fn current(&self) -> Option<usize> {
         match &self.view {
             View::Ticket { id, .. } => self.find(id),
-            View::Board if self.tab == Tab::Releases => None,
+            View::Board if matches!(self.tab, Tab::Releases | Tab::Check) => None,
             View::Board => self.current_board(),
             View::Results | View::Item { .. } | View::Release { .. } => None,
         }
@@ -225,7 +225,7 @@ impl App {
         }
         self.stamp = stamp;
         self.rebuild();
-        self.refresh_releases();
+        self.refresh_view();
         if let Some(f) = self.found.take() {
             self.find_all(f.words, f.at);
             if let Some(f) = &mut self.found {
@@ -238,20 +238,17 @@ impl App {
                 f.at = f.hits.iter().position(is).unwrap_or(f.at);
             }
         }
-        if let View::Item {
-            kind, id, scroll, ..
-        } = &self.view
+        // A commit does not change.
+        if let View::Item { place, scroll, .. } = &self.view
+            && place.kind != Kind::Commit
         {
-            let (kind, id, scroll) = (*kind, id.clone(), *scroll);
-            let found = |i: &Item| i.kind == kind && i.system == self.system && i.id == id;
-            match self.ws.items.iter().position(found) {
+            let (id, scroll) = (place.id.clone(), *scroll);
+            match place.find(&self.ws) {
                 Some(n) => {
-                    let lines = self.item_lines(n);
                     self.view = View::Item {
-                        kind,
-                        id,
+                        place: Place::of(&self.ws.items[n]),
                         scroll,
-                        lines,
+                        lines: self.item_lines(n),
                     };
                 }
                 None => {

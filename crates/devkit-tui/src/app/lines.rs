@@ -5,6 +5,7 @@ use crate::graph;
 use crate::markdown::{self, Face, Ink, Row};
 use crate::text;
 use devkit_core::body::is_comment;
+use devkit_core::item::Kind;
 use devkit_core::relations::End;
 use devkit_core::search;
 use devkit_core::star;
@@ -98,6 +99,12 @@ impl App {
     /// A requirement, ADR or design document: its text as the file has it (TUI-014).
     pub(super) fn item_lines(&self, n: usize) -> Vec<Part> {
         let item = &self.ws.items[n];
+        if item.kind == Kind::Ticket {
+            let file = item.path.to_string_lossy().replace('\\', "/");
+            let mut lines = self.ticket_lines(n);
+            lines.insert(1, line(format!("ticket, {file}"), Ink::Name));
+            return lines;
+        }
         let text = search::content(&self.ws, item, &mut HashMap::new()).unwrap_or_else(|e| e);
         let file = item.path.to_string_lossy().replace('\\', "/");
         vec![

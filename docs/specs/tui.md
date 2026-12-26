@@ -256,3 +256,12 @@ The terminal UI SHALL have a releases view that lists, for the shown system, the
 - GIVEN the question to make `0.2.0` on commit `a1b2c3d`
 - WHEN another commit is made and the question is then answered with yes
 - THEN no tag is made and the message says that the repository changed
+
+### TUI-017: Checking and renumbering
+Status: approved
+The terminal UI SHALL have a check view with what WEB-021 has the web page show for the shown system: the findings of `check` grouped by file, all or only errors, with those about the commits after a revision when one is given and git's reason when it does not know it; and the matrix between two item kinds, with its gaps marked, only the gaps when asked, and `future` requirements when asked. Choosing a row SHALL open the item or commit it is about, also when the item's ID is shared. While either is read the view SHALL say so and keep what it showed. A ticket, a requirement and an ADR SHALL be possible to renumber from the board, from the open item and from a finding about a shared ID, with the question, the choice of files, the refusal when the plan is another one than was shown, and the written result that WEB-022 gives the web. A ticket whose ID is shared SHALL be opened as text, without the keys that edit it.
+
+#### Scenario: Two tickets with one ID
+- GIVEN two files with the ticket `TASK-3`, and `TASK-1` depending on `TASK-3`
+- WHEN the finding's ticket is renumbered without `TASK-1`'s file ticked
+- THEN that ticket is `TASK-4`, `TASK-1` still depends on `TASK-3`, and the reference left unchanged is listed with its file and line

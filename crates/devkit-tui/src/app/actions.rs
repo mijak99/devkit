@@ -253,11 +253,19 @@ impl App {
             Then::Field(id, f, base) => {
                 self.edit_field(&id, f, &p.text, &base);
             }
+            Then::Since => {
+                self.check.since = p.text.trim().to_string();
+                self.refresh_view();
+            }
             then => self.planned(then, &p.text),
         }
     }
 
     pub(super) fn submit_choice(&mut self, c: Choice) {
+        // Its options are files to tick; there may be none.
+        if let Then::Renumber(r) = c.then {
+            return self.renumber(*r);
+        }
         let picked = c.options[c.at].clone();
         match c.then {
             Then::Field(id, f @ (Field::RemoveItem | Field::TickItem), base) => {
@@ -320,6 +328,16 @@ impl App {
                 }
                 self.rebuild();
             }
+            Then::MatrixKind { from } => {
+                let kind = if from {
+                    &mut self.check.from
+                } else {
+                    &mut self.check.to
+                };
+                *kind = Kind::from_name(&picked).unwrap_or(*kind);
+                self.refresh_view();
+            }
+            Then::Seen => {}
             then if c.at > 0 => self.planned(then, ""),
             _ => {}
         }

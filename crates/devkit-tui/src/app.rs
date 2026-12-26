@@ -4,13 +4,13 @@
 
 mod actions;
 mod board;
+mod check;
 mod keys;
 mod lines;
 mod planning;
 mod releases;
 
 use crate::markdown::Row;
-use devkit_core::item::Kind;
 use devkit_core::plans::Plan;
 use devkit_core::search::Filter;
 use devkit_core::{CheckItem, Checklist, Section, TicketDoc, Workspace};
@@ -18,6 +18,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+pub use check::{Check, Place, Renumber, Row as CheckRow, Rows as CheckRows};
 use releases::{Draft, Work};
 pub use releases::{Make, Releases, Shown};
 
@@ -27,12 +28,14 @@ pub enum Tab {
     Board,
     Planning,
     Releases,
+    Check,
 }
 
-pub const TABS: [(Tab, &str); 3] = [
+pub const TABS: [(Tab, &str); 4] = [
     (Tab::Board, "Board"),
     (Tab::Planning, "Planning"),
     (Tab::Releases, "Releases"),
+    (Tab::Check, "Check"),
 ];
 
 /// A column of cards: a status, or in planning a milestone or release.
@@ -70,10 +73,10 @@ pub enum View {
     },
     /// The list in `App::found` (TUI-014).
     Results,
-    /// A requirement, ADR or design document opened from the results.
+    /// Any item but a ticket of the shown system, and a ticket whose ID is
+    /// shared: its text, not to be edited.
     Item {
-        kind: Kind,
-        id: String,
+        place: Place,
         scroll: usize,
         lines: Vec<Part>,
     },
@@ -138,6 +141,13 @@ pub enum Then {
     Rename(Box<Plan>),
     ReleaseVersion,
     Make(Box<Make>),
+    Since,
+    MatrixKind {
+        from: bool,
+    },
+    Renumber(Box<Renumber>),
+    /// Nothing: a list that was only shown.
+    Seen,
 }
 
 pub struct Prompt {
@@ -242,6 +252,7 @@ pub struct App {
     pub found: Option<Found>,
     /// The releases view's list; None until git has answered (TUI-016).
     pub releases: Option<Releases>,
+    pub check: Check,
     work: Vec<Work>,
     /// Release notes written and not used yet.
     drafts: Vec<Draft>,
@@ -362,6 +373,7 @@ impl App {
             view: View::Board,
             found: None,
             releases: None,
+            check: Check::default(),
             work: Vec::new(),
             drafts: Vec::new(),
             edit: None,
