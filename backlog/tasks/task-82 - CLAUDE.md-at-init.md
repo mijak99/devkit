@@ -4,9 +4,11 @@ title: CLAUDE.md at init
 status: To Do
 assignee: []
 created_date: '2026-12-21T15:17:00Z'
-updated_date: '2026-12-21T15:18:00Z'
-labels: []
-dependencies: []
+updated_date: '2026-12-26T12:22:00Z'
+labels:
+  - feat
+dependencies:
+  - TASK-92
 ---
 
 ## Description
@@ -32,3 +34,9 @@ This repository keeps tickets, specs and ADRs with devkit. The flow skills give 
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: feat, spec AGENT-004. Risk: ambiguity low, impact radius low, reversibility easy, UI impact none. The flow skills move into devkit first, so the text can name devkit's own skills.
+<!-- SECTION:NOTES:END -->
