@@ -4,7 +4,7 @@ title: 'Web: check findings, matrix and renumber'
 status: Review
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T20:46:00Z'
+updated_date: '2026-12-26T21:43:00Z'
 labels:
   - feat
 dependencies:
@@ -43,6 +43,8 @@ Spec required, and a UX design. Needs the core operation from the renumber commi
 UX design drafted in docs/design/repository-check-ux.md, not committed. Waiting for the user's approval before the spec and the build (flow-deliver Gate B).
 
 Implemented in 6aac47e. The user approved docs/design/repository-check-ux.md before the build. Independent review: one blocker (only findings about duplicate IDs linked to the right one of two items) and four should-fix, all fixed. The browser test covers findings, matrix and renumbering.
+
+The browser test is unreliable on this machine: after a82aede it still failed in 3 of 6 runs, at different timing-dependent checks. The version before this ticket (3e9b57a) also fails intermittently, 4 of 14 runs, at "an item can be removed". The cause is not found.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
