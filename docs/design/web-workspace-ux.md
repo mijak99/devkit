@@ -21,7 +21,7 @@ How the web UI is laid out and how a ticket is read and edited. The page chrome 
 
 - **Rail** (left): Board, Planning, Releases, Search, Settings, then the system switcher (only with several systems, as today). Each entry has an icon and a label. A button collapses the rail to icons; the choice is kept per browser. A **Theme** button cycles System, Light and Dark, kept per browser; System follows the operating system, and diagrams follow the choice too. Below 760px the rail becomes a bottom bar.
 - **Header**: the view's title, the filter chips, **New ticket**, and the search button (opens the palette). Messages appear as a toast at the bottom right that disappears after a few seconds; an error stays until dismissed.
-- **Filter chips**: **Status**, **Label**, **Milestone**, **Assignee**, **Priority** as one row of chips. A set filter shows its value and fills the chip; clicking opens its choices; an **x** clears it. **View** holds **Show completed** and **Show archived**. Chips apply to the board, planning and search as the filter row does today.
+- **Filter chips**: **Status**, **Label**, **Milestone**, **Assignee**, **Priority**, **Release** as one row of chips. A set filter shows its value and fills the chip; clicking opens its choices; an **x** clears it. **View** holds **Show completed** and **Show archived**. Chips apply to the board, planning and search as the filter row does today.
 - The address bar follows the view as today; a selected ticket adds `?open=<id>` to the board and planning addresses.
 
 ## Look

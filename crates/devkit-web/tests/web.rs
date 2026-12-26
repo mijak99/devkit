@@ -690,6 +690,35 @@ fn filters_combine() {
     assert_eq!(f["assignee"], json!(["@ana"]));
 }
 
+// WEB-006: releases are offered from the highest version down, and one narrows
+// the board, planning and search, together with the other filters.
+#[test]
+fn filters_on_release() {
+    let dir = repo();
+    for (file, id, status, release) in [
+        ("task-1 - One.md", "TASK-1", "To Do", "0.9.0"),
+        ("task-2 - Two.md", "TASK-2", "To Do", "0.10.0"),
+        ("task-5 - Five.md", "TASK-5", "In Progress", "0.10.0"),
+    ] {
+        let text = ticket(id, status, None)
+            .replace("labels: []", &format!("labels: []\nrelease: {release}"));
+        write(dir.path(), &format!("backlog/tasks/{file}"), &text);
+    }
+    let port = start(dir.path());
+    let f = get(port, "/api/facets?systems=app");
+    assert_eq!(f["release"], json!(["0.10.0", "0.9.0"]));
+    let board = get(port, "/api/board?system=app&release=0.10.0");
+    assert_eq!(column(&board, "To Do"), ["TASK-2"]);
+    assert_eq!(column(&board, "In Progress"), ["TASK-5"]);
+    assert_eq!(
+        hits(&get(port, "/api/search?release=0.10.0&status=to+do")),
+        ["app:ticket:TASK-2"]
+    );
+    let planning = get(port, "/api/planning?system=app&release=0.9.0").to_string();
+    assert!(planning.contains("\"TASK-1\""), "{planning}");
+    assert!(!planning.contains("\"TASK-2\""), "{planning}");
+}
+
 // WEB-008: relations by name from the source, reverse name from the target,
 // each end naming the item to link to; missing references are kept.
 #[test]

@@ -6,7 +6,7 @@ const state = {
   filter: {}, view: "board",
 };
 const FILTERS = [["status", "Status"], ["label", "Label"], ["milestone", "Milestone"],
-  ["assignee", "Assignee"], ["priority", "Priority"]];
+  ["assignee", "Assignee"], ["priority", "Priority"], ["release", "Release"]];
 const KINDS = { ticket: "Ticket", requirement: "Requirement", adr: "ADR", design: "Design",
   test: "Test", commit: "Commit", draft: "Draft", milestone: "Milestone" };
 const $ = (id) => document.getElementById(id);

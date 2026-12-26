@@ -40,7 +40,12 @@ Changes to files made outside the web UI SHALL appear in open views without a re
 
 ### WEB-006: Search and filter
 Status: approved
-A user SHALL be able to search the text of tickets, requirements, ADRs and design documents, and filter tickets by status, label, milestone, assignee and priority.
+A user SHALL be able to search the text of tickets, requirements, ADRs and design documents, and filter tickets by status, label, milestone, assignee, priority and release.
+
+#### Scenario: Release filter
+- GIVEN tickets in releases `0.9.0` and `0.10.0` and one in no release
+- WHEN a user filters on release
+- THEN `0.10.0` is offered before `0.9.0`, and choosing it shows only the tickets in that release
 
 ### WEB-007: System filter
 Status: approved

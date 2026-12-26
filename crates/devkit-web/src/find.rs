@@ -2,6 +2,7 @@
 
 use devkit_core::Workspace;
 use devkit_core::item::Kind;
+use devkit_core::releases;
 use devkit_core::search::{self, Filter};
 use serde_json::{Value as Json, json};
 use std::collections::BTreeSet;
@@ -18,7 +19,7 @@ pub(crate) fn filter_from(query: &str) -> Filter {
         milestone: p("milestone"),
         assignee: p("assignee"),
         priority: p("priority"),
-        release: None,
+        release: p("release"),
     }
 }
 
@@ -65,7 +66,8 @@ pub(crate) fn search(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
 }
 
 /// The values the ticket filters offer for the selected systems: configured
-/// statuses first, then every value the tickets use.
+/// statuses first, then every value the tickets use, releases from the highest
+/// version down.
 pub(crate) fn facets(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     let ws = open(ctx)?;
     let systems = selected(&ws, query)?;
@@ -81,7 +83,8 @@ pub(crate) fn facets(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
             .map_err(|e| (500, e.to_string()))?;
         cfg.statuses.iter().for_each(|s| add(s));
     }
-    let (mut labels, mut milestones, mut assignees, mut priorities) = (
+    let (mut labels, mut milestones, mut assignees, mut priorities, mut in_releases) = (
+        BTreeSet::new(),
         BTreeSet::new(),
         BTreeSet::new(),
         BTreeSet::new(),
@@ -98,9 +101,12 @@ pub(crate) fn facets(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         assignees.extend(t.assignee.iter().cloned());
         milestones.extend(t.milestone.iter().cloned());
         priorities.extend(t.priority.iter().cloned());
+        in_releases.extend(t.release.iter().cloned());
     }
+    let mut in_releases: Vec<String> = in_releases.into_iter().collect();
+    in_releases.sort_by(|a, b| releases::compare(b, a));
     Ok(json!({
         "status": statuses, "label": labels, "milestone": milestones,
-        "assignee": assignees, "priority": priorities,
+        "assignee": assignees, "priority": priorities, "release": in_releases,
     }))
 }

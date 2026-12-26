@@ -19,7 +19,7 @@ A rail on the left holds **Board**, **Planning**, **Releases**, **Search** and *
 
 ## Ticket filters
 
-- **Status**, **Label**, **Milestone**, **Assignee** and **Priority**, each a chip with its name, a choice of **Any** and the values the selected systems' tickets use (statuses also include the configured ones). Values match ignoring case.
+- **Status**, **Label**, **Milestone**, **Assignee**, **Priority** and **Release**, each a chip with its name, a choice of **Any** and the values the selected systems' tickets use (statuses also include the configured ones; releases run from the highest version down). Values match ignoring case.
 - Filters combine: a ticket is shown only when it matches every filter set. **Clear filters** appears when any is set.
 - They apply to the board (non-matching cards are hidden and column counts show the shown cards) and to search (setting one limits results to tickets). The choice is kept per browser.
 

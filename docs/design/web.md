@@ -41,7 +41,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `GET /api/release/<system>/<version>` | the release: range, commits, notes groups, partly included tickets and the saved message; `-` as the version gives the unreleased changes, with the suggested version |
 | `GET /api/changes?since=` | waits up to 25 s for the repository to change, then returns its new stamp |
 
-`<filters>` are `status`, `label`, `milestone`, `assignee` and `priority`; a ticket passes when it matches every one given, ignoring case. `systems` is a comma-separated list, all systems when absent. In an item path, an ID holding `/` (a design document or test) is one percent-encoded segment, and `-` stands for the empty system of a commit touching several systems.
+`<filters>` are `status`, `label`, `milestone`, `assignee`, `priority` and `release`; a ticket passes when it matches every one given, ignoring case. `systems` is a comma-separated list, all systems when absent. In an item path, an ID holding `/` (a design document or test) is one percent-encoded segment, and `-` stands for the empty system of a commit touching several systems.
 
 A version is a hash of the file's content as read. An edit based on another version is refused with 409 and the current ticket (WEB-005). A move is applied to the tickets as they are on disk when it arrives. Errors return 4xx with the core's message.
 
