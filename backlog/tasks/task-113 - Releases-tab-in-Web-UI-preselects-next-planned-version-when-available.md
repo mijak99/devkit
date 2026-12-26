@@ -4,9 +4,10 @@ title: Releases tab in Web UI preselects next planned version when available
 status: To Do
 assignee: []
 created_date: '2026-12-26T18:10:00Z'
-updated_date: '2026-12-26T18:11:00Z'
+updated_date: '2026-12-26T18:13:00Z'
 labels: []
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
