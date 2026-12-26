@@ -8,6 +8,7 @@ use devkit_core::settings::active_milestones;
 use devkit_core::tickets;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+use std::collections::HashMap;
 
 use crate::Ctx;
 use crate::find::filter_from;
@@ -337,6 +338,30 @@ pub(crate) fn promote_milestone(
     Ok(json!({"system": sys.name, "version": version, "warning": saved.warning}))
 }
 
+/// REL-006: the system's composite releases as `release show` gives them, one
+/// that cannot be read with the reason. `made` says that the version has a
+/// release page.
+fn composites(ws: &Workspace, system_name: &str) -> Result<Vec<Json>, String> {
+    let mut versions: HashMap<String, Vec<String>> = HashMap::new();
+    let mut entry = |(s, v): &(String, String)| {
+        let known = versions.entry(s.clone());
+        let made = known.or_insert_with(|| releases::versions(ws, s).unwrap_or_default());
+        let made = made.contains(v);
+        json!({"system": s, "version": v, "tag": releases::tag_for(ws, s, v), "made": made})
+    };
+    let names = releases::composites(ws, system_name)?;
+    let shown = names.iter().map(|name| {
+        match releases::composite(ws, system_name, name) {
+            Ok(c) => {
+                let entries: Vec<Json> = c.entries.iter().map(&mut entry).collect();
+                json!({"name": name, "path": c.path.to_string_lossy().replace('\\', "/"), "entries": entries})
+            }
+            Err(e) => json!({"name": name, "error": e}),
+        }
+    });
+    Ok(shown.collect())
+}
+
 /// WEB-012: without a version, the system's releases, newest first; with
 /// one (`-` for the unreleased changes), the release as `release notes`
 /// gives it.
@@ -366,9 +391,13 @@ pub(crate) fn release(
                 json!({"version": p.version, "title": p.title, "done": done, "total": total})
             })
             .collect();
+        let (composites, composite_error) = match composites(&ws, &sys.name) {
+            Ok(c) => (c, None),
+            Err(e) => (Vec::new(), Some(e)),
+        };
         return Ok(
             json!({"system": sys.name, "versions": versions, "planned": planned,
-                         "error": error.or(planned_error)}),
+                         "composites": composites, "error": error.or(planned_error).or(composite_error)}),
         );
     };
     let version = Some(version).filter(|v| *v != "-");

@@ -1594,6 +1594,48 @@ fn planned_releases_through_the_api() {
     assert_eq!(s, 422);
 }
 
+// WEB-020, REL-006: composite releases as `release show` gives them; a system without tags has them too.
+#[test]
+fn composite_releases_are_listed() {
+    let r = repo();
+    let d = r.path();
+    let port = start(d);
+    assert_eq!(get(port, "/api/release/app")["composites"], json!([]));
+    write(
+        d,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\n[[system]]\nname = \"worker\"\npath = \"worker\"\ntag = \"w{version}\"\n",
+    );
+    write(d, "worker/backlog/config.yml", "task_prefix: \"task\"\n");
+    git(d, &["init", "-q"]);
+    git(d, &["config", "user.email", "t@example.com"]);
+    git(d, &["config", "user.name", "T"]);
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "chore: start"]);
+    git(d, &["tag", "w1.0.0"]);
+    let before = devkit_core::Workspace::change_stamp(d);
+    write(
+        d,
+        "releases/2026-q4.toml",
+        "worker = \"1.0.0\"\nghost = \"0.1\"\n",
+    );
+    assert_ne!(devkit_core::Workspace::change_stamp(d), before);
+    assert_eq!(
+        get(port, "/api/release/app")["composites"],
+        json!([{"name": "2026-q4", "path": "releases/2026-q4.toml", "entries": [
+            {"system": "worker", "version": "1.0.0", "tag": "w1.0.0", "made": true},
+            {"system": "ghost", "version": "0.1", "tag": null, "made": false},
+        ]}])
+    );
+    fs::write(d.join("releases/bad.toml"), [0xff, 0xfe]).unwrap();
+    let shown = &get(port, "/api/release/app")["composites"];
+    assert_eq!(shown[0]["name"], "2026-q4");
+    assert!(
+        shown[1]["error"].as_str().unwrap().contains("bad.toml"),
+        "{shown}"
+    );
+}
+
 // WEB-005: a plan file is watched like the item files.
 #[test]
 fn the_change_stamp_follows_plan_files() {
@@ -1620,6 +1662,9 @@ fn planning_order_in_the_page() {
             && at_js("\"Partly included\"") < at_js("\"Commits without a ticket\"")
     );
     assert!(js.contains("const PLAN_SECTIONS = [\"Plan\", \"Review\", \"Release this plan\"];"));
+    // WEB-020: on the unreleased page, a made version linking to its page.
+    assert!(js.contains("if (version === \"-\" && f.data.composites.length)"));
+    assert!(js.contains("e.made ? el(\"a\", { href }, name) : name"));
     // WEB-012: the page says the new tag is not pushed, and how to push it.
     assert!(js.contains("Nothing is pushed: git push <remote> "));
     // Milestones and releases are unrelated: no column links to a release.

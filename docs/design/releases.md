@@ -28,7 +28,7 @@ How devkit works out what a system has shipped and is about to ship, and creates
 
 ## Composite releases
 
-A composite release is `releases/<name>.toml` in a system's folder, one `system = "version"` line per system. `release show` prints each line with the tag that version takes under that system's pattern; systems devkit does not know are shown as written. Nothing is checked between the listed versions; compatibility constraints are a later capability (REL-007).
+A composite release is `releases/<name>.toml` in a system's folder, one `system = "version"` line per system. `release show` prints each line with the tag that version takes under that system's pattern; systems devkit does not know are shown as written. `releases::composites` names a system's files, for `release list` and the web's release page (WEB-020). Nothing is checked between the listed versions; compatibility constraints are a later capability (REL-007).
 
 ## Output
 

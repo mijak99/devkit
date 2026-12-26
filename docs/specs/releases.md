@@ -28,7 +28,7 @@ Status: approved
 
 ### REL-006: Composite releases
 Status: approved
-A system MAY define a release as a file `releases/<name>.toml` in its folder listing `system = "version"` pairs. `release show <system> <name>` SHALL display such a file and SHALL NOT validate compatibility between the listed versions.
+A system MAY define a release as a file `releases/<name>.toml` in its folder listing `system = "version"` pairs. `release show <system> <name>` SHALL display such a file and SHALL NOT validate compatibility between the listed versions. `release list <system>` SHALL name the system's composite releases after its other releases.
 
 ### REL-007: Compatibility constraints
 Status: future

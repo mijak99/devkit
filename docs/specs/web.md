@@ -243,3 +243,12 @@ A ticket's page SHALL let a person tick and untick each acceptance criterion and
 - GIVEN a ticket page showing Definition of Done items #1 A and #2 B, and #1 is removed in an editor
 - WHEN the box of #1 is clicked before the page has updated
 - THEN no file is written and the page shows #1 B
+
+### WEB-020: Composite releases
+Status: approved
+The page of a system's unreleased changes SHALL show the system's composite releases (REL-006), each with its name, its file and the versions it lists with the tag each takes, as `release show` gives them, and with a link to each version's release page when that release is made. A file that cannot be read SHALL be shown with the reason. A system without a `tag` pattern SHALL show its composite releases too.
+
+#### Scenario: A platform release
+- GIVEN `releases/2026-q4.toml` listing `worker = "1.0.0"`, which is released, and `ghost = "0.1"`, a system devkit does not know
+- WHEN the system's release page is opened
+- THEN `2026-q4` is shown with `worker 1.0.0`, its tag and a link, and `ghost 0.1` as written

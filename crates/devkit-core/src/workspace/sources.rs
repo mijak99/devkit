@@ -135,9 +135,14 @@ impl Workspace {
             for s in Workspace::sources(root, &config) {
                 (&s.path, s.modified, s.len).hash(&mut h);
             }
-            // planned releases (ADR 0026) are read outside the item files
-            for s in &config.systems {
-                let dir = s.locations.backlog.join("releases");
+            // planned releases (ADR 0026) and composite ones (REL-006) are
+            // read outside the item files
+            for dir in config.systems.iter().flat_map(|s| {
+                [
+                    s.locations.backlog.join("releases"),
+                    s.path.join("releases"),
+                ]
+            }) {
                 for e in entries(&root.join(&dir)) {
                     let (modified, len) = stamp(e.metadata().ok());
                     (dir.join(e.file_name()), modified, len).hash(&mut h);

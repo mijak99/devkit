@@ -134,15 +134,20 @@ pub fn run(ws: &Workspace, cmd: &ReleaseCmd) -> Result<(), String> {
 }
 
 fn tag_of(ws: &Workspace, system: &str, version: &str) -> String {
-    ws.system(system)
-        .and_then(|d| d.tag.as_ref())
-        .map_or_else(String::new, |p| p.replace("{version}", version))
+    releases::tag_for(ws, system, version).unwrap_or_default()
 }
 
 /// REL-010, REL-018: the planned releases, then the made ones.
 fn list(ws: &Workspace, system: &str, as_json: bool) -> Result<(), String> {
-    let versions = releases::versions(ws, system)?;
-    let planned: Vec<String> = plans::plans(ws, system)?
+    let composites = releases::composites(ws, system)?;
+    // A system without a tag pattern has no other releases to list.
+    let untagged = ws.system(system).is_some_and(|s| s.tag.is_none());
+    let (versions, plans) = if untagged && !composites.is_empty() {
+        (Vec::new(), Vec::new())
+    } else {
+        (releases::versions(ws, system)?, plans::plans(ws, system)?)
+    };
+    let planned: Vec<String> = plans
         .into_iter()
         .filter(|p| !p.tagged)
         .map(|p| p.version)
@@ -158,7 +163,7 @@ fn list(ws: &Workspace, system: &str, as_json: bool) -> Result<(), String> {
             .map(|(v, p)| json!({"version": v, "tag": tag_of(ws, system, v), "planned": p}))
             .collect();
         return print_json(
-            &json!({"schema": SCHEMA, "kind": "release-list", "system": system, "releases": releases}),
+            &json!({"schema": SCHEMA, "kind": "release-list", "system": system, "releases": releases, "composites": composites}),
         );
     }
     if all.is_empty() {
@@ -167,6 +172,9 @@ fn list(ws: &Workspace, system: &str, as_json: bool) -> Result<(), String> {
     for (v, p) in all {
         let note = if p { "  (planned)" } else { "" };
         println!("{v}  {}{note}", tag_of(ws, system, v));
+    }
+    for name in composites {
+        println!("{name}  (composite)");
     }
     Ok(())
 }
@@ -402,11 +410,7 @@ fn create(
 /// REL-006: shown as written, never validated.
 fn show(ws: &Workspace, system: &str, name: &str, as_json: bool) -> Result<(), String> {
     let c = releases::composite(ws, system, name)?;
-    let tag = |s: &str, v: &str| {
-        ws.system(s)
-            .and_then(|d| d.tag.as_ref())
-            .map(|p| p.replace("{version}", v))
-    };
+    let tag = |s: &str, v: &str| releases::tag_for(ws, s, v);
     if as_json {
         let entries: Vec<Json> = c
             .entries

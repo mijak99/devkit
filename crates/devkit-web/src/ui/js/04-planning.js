@@ -169,7 +169,20 @@ async function loadRelease() {
   if (state.created) out.push(createdNotice(state.created));
   if (!rel.ok) say(rel.data ? rel.data.error : "cannot load the release");
   if (rel.ok) out.push(...(planned ? planBody(rel.data.plan) : releaseBody(rel.data)));
+  if (version === "-" && f.data.composites.length) out.push(compositeList(f.data.composites));
   paint(el("div", { class: "page release" }, out));
+}
+
+// REL-006: the composite release files as written; nothing in them is checked.
+function compositeList(composites) {
+  return el("section", { "aria-label": "Composite releases" }, el("h2", {}, "Composite releases"),
+    composites.map((c) => [el("h3", {}, c.name, " ", el("span", { class: "muted" }, c.path || "")),
+      c.error ? el("p", { class: "error" }, c.error) : el("ul", {}, c.entries.map((e) => {
+        const name = `${e.system} ${e.version}`;
+        const href = `#/release/${enc(e.system)}/${enc(e.version)}`;
+        return el("li", {}, e.made ? el("a", { href }, name) : name,
+          e.tag ? el("span", { class: "muted" }, ` tag ${e.tag}`) : null);
+      }))]));
 }
 
 function releaseForm(f, version) {

@@ -489,16 +489,43 @@ pub struct Composite {
     pub entries: Vec<(String, String)>,
 }
 
-pub fn composite(ws: &Workspace, system: &str, name: &str) -> Result<Composite, String> {
+/// The tag `version` takes under `system`'s pattern; None for a system devkit
+/// does not know or one without a pattern.
+pub fn tag_for(ws: &Workspace, system: &str, version: &str) -> Option<String> {
+    let pattern = ws.system(system)?.tag.as_ref()?;
+    Some(pattern.replace("{version}", version))
+}
+
+/// The folder of `system`'s composite releases, relative to the root.
+fn composite_dir(ws: &Workspace, system: &str) -> Result<PathBuf, String> {
     let sys = ws
         .system(system)
         .ok_or_else(|| format!("unknown system `{system}`"))?;
-    let path = if sys.path == Path::new(".") {
+    Ok(if sys.path == Path::new(".") {
         PathBuf::from("releases")
     } else {
         sys.path.join("releases")
+    })
+}
+
+/// The names of `system`'s composite releases, in name order.
+pub fn composites(ws: &Workspace, system: &str) -> Result<Vec<String>, String> {
+    let dir = composite_dir(ws, system)?;
+    if !ws.root.join(&dir).is_dir() {
+        return Ok(Vec::new());
     }
-    .join(format!("{name}.toml"));
+    let entries =
+        std::fs::read_dir(ws.root.join(&dir)).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|e| Some(e.file_name().to_str()?.strip_suffix(".toml")?.to_string()))
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+pub fn composite(ws: &Workspace, system: &str, name: &str) -> Result<Composite, String> {
+    let path = composite_dir(ws, system)?.join(format!("{name}.toml"));
     let text = std::fs::read_to_string(ws.root.join(&path))
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let entries = text

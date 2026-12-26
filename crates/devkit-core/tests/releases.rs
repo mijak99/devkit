@@ -421,4 +421,13 @@ fn composite_release_files() {
         [("app", "1.1.0"), ("worker", "9.9.9"), ("ghost", "0.1")]
     );
     assert!(composite(&ws, "worker", "missing").is_err());
+    assert_eq!(
+        devkit_core::releases::composites(&ws, "worker").unwrap(),
+        ["2026-q4"]
+    );
+    assert!(
+        devkit_core::releases::composites(&ws, "app")
+            .unwrap()
+            .is_empty()
+    );
 }

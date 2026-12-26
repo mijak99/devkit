@@ -295,9 +295,10 @@
             "required": ["version", "tag", "planned"],
             "additionalProperties": false
           }
-        }
+        },
+        "composites": { "$ref": "#/$defs/strings", "description": "The names of the system's composite releases, for `release show`." }
       },
-      "required": ["schema", "kind", "system", "releases"],
+      "required": ["schema", "kind", "system", "releases", "composites"],
       "additionalProperties": false
     },
     {

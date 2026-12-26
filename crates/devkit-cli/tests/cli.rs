@@ -284,6 +284,24 @@ fn json_output_validates_against_schema() {
     );
 }
 
+// REL-006: a system without a tag pattern has composite releases too.
+#[test]
+fn composite_releases_are_listed_without_a_tag_pattern() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    // A file of that name is not the folder.
+    fs::write(d.join("releases"), "x").unwrap();
+    let out = devkit(d, &["release", "list", "app"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no `tag` pattern"));
+    fs::remove_file(d.join("releases")).unwrap();
+    fs::create_dir(d.join("releases")).unwrap();
+    fs::write(d.join("releases/q4.toml"), "app = \"1.0\"\n").unwrap();
+    assert_eq!(
+        ok(d, &["release", "list", "app"]),
+        "(no releases)\nq4  (composite)\n"
+    );
+}
+
 // CLI-009
 #[test]
 fn search_puts_the_named_item_first_and_takes_an_id_without_its_dash() {
@@ -1031,12 +1049,6 @@ fn release_commands() {
     .unwrap();
     ok(d, &["task", "edit", "1", "-l", "fix", "-s", "Done"]);
     ok(d, &["task", "create", "Half done", "-l", "feat"]);
-    fs::create_dir_all(d.join("releases")).unwrap();
-    fs::write(
-        d.join("releases/platform.toml"),
-        "app = \"1.0.0\"\nother = \"2.0\"\n",
-    )
-    .unwrap();
     let git = |args: &[&str]| {
         assert!(
             Command::new("git")
@@ -1174,11 +1186,19 @@ fn release_commands() {
         "the two ways to give notes conflict"
     );
 
+    fs::create_dir_all(d.join("releases")).unwrap();
+    fs::write(
+        d.join("releases/platform.toml"),
+        "app = \"1.0.0\"\nother = \"2.0\"\n",
+    )
+    .unwrap();
     assert_eq!(
         ok(d, &["release", "show", "app", "platform"]),
         "# platform (releases/platform.toml)\n\napp 1.0.0  tag v1.0.0\nother 2.0\n"
     );
-    valid(&["release", "list", "app", "--json"]);
+    let j = valid(&["release", "list", "app", "--json"]);
+    assert_eq!(j["composites"], serde_json::json!(["platform"]));
+    assert!(ok(d, &["release", "list", "app"]).ends_with("\nplatform  (composite)\n"));
     valid(&["release", "show", "app", "platform", "--json"]);
     fs::write(d.join("b.rs"), "b").unwrap();
     git(&["add", "-A"]);

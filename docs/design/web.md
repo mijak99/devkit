@@ -31,7 +31,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
 | `POST /api/tickets/<system>/<id>/archive`, `/unarchive` | move the file to or from `backlog/archive/tasks` (CLI-007) |
 | `GET /api/planning?system=&by=&completed=&archived=&<filters>` | the milestone columns of a system, or with `by=release` its release columns (see below), each with its progress and cards |
-| `GET /api/release/<system>` | the system's released versions, newest first, and its `planned` releases; `error` when it has no tag pattern |
+| `GET /api/release/<system>` | the system's released versions, newest first, its `planned` releases and its `composites` (`releases::composites`); `error` when it has no tag pattern |
 | `POST /api/release/<system>` | `{version, notes}`: tag HEAD as `releases::create` does; 201 with the tag, commit and warnings, 422 with the reason when refused |
 | `POST /api/plans/<system>` | `{version, title?, notes?}`: plan a release (`plans::edit`), 201; 422 when refused |
 | `PUT /api/plans/<system>/<version>` | `{title?, notes?, rename?}`: change a plan (`""` clears the title); 409 when the file changed |
@@ -65,7 +65,7 @@ Each `PUT` body carries the version it was based on and returns what `GET /api/c
 
 ## Changes on disk
 
-The server keeps a stamp of the repository: a hash over `devkit.toml`, each system's `backlog/config.yml`, and every source file's path, modification time and size, the same listing the index uses. `GET /api/changes` compares it every few hundred milliseconds and returns when it differs, and the page then refetches what it shows. Every request opens the workspace through the index, so reads always reflect the files. The one cost that grows with the repository and not with the tickets is the directory walk behind a `tests` pattern with `**`, which visits every folder below its base (except `.git`, `.devkit`, `node_modules` and `target`) on each request and each poll. The server therefore remembers each walk for three seconds (`workspace::remember_walks`, set when the server binds). The files found are still stat'ed on every read, so a ticket change shows at once, and only a test file added or removed shows up to three seconds late.
+The server keeps a stamp of the repository: a hash over `devkit.toml`, each system's `backlog/config.yml` and release files (`backlog/releases/`, `releases/`), and every source file's path, modification time and size, the same listing the index uses. `GET /api/changes` compares it every few hundred milliseconds and returns when it differs, and the page then refetches what it shows. Every request opens the workspace through the index, so reads always reflect the files. The one cost that grows with the repository and not with the tickets is the directory walk behind a `tests` pattern with `**`, which visits every folder below its base (except `.git`, `.devkit`, `node_modules` and `target`) on each request and each poll. The server therefore remembers each walk for three seconds (`workspace::remember_walks`, set when the server binds). The files found are still stat'ed on every read, so a ticket change shows at once, and only a test file added or removed shows up to three seconds late.
 
 ## Planning
 
