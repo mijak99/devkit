@@ -19,7 +19,7 @@ mod task;
 use common::{find, names, no_system};
 use maintain::{check, commit_msg, install_hook, migrate, next, renumber};
 use serve::{serve, tui};
-use task::{archive, create, edit, list, view};
+use task::{archive, create, edit, list, move_ticket, view};
 
 /// Version of the `--json` output; see docs/schema/v1.json.
 const SCHEMA: u32 = 1;
@@ -166,6 +166,9 @@ enum TaskCmd {
     List(ListArgs),
     /// Change a ticket; nothing is written if any change fails.
     Edit(EditArgs),
+    /// Order a ticket on the board: put it before or after another ticket of its column.
+    /// `task edit -s` moves it to another column.
+    Move(MoveArgs),
     /// Move a ticket to backlog/archive/tasks.
     Archive { id: String },
     /// Move an archived ticket back to backlog/tasks.
@@ -263,6 +266,19 @@ struct EditArgs {
     /// the ones after are renumbered.
     #[arg(long, value_delimiter = ',')]
     remove_ac: Vec<u32>,
+}
+
+#[derive(Args)]
+#[command(group = clap::ArgGroup::new("place").required(true))]
+struct MoveArgs {
+    /// `3`, `TASK-3` or `system:TASK-3`.
+    id: String,
+    /// Put it directly above this ticket.
+    #[arg(long, group = "place")]
+    before: Option<String>,
+    /// Put it directly below this ticket.
+    #[arg(long, group = "place")]
+    after: Option<String>,
 }
 
 #[derive(Args)]
@@ -383,6 +399,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Some(TaskCmd::List(a)) => list(&ws, scope, &a),
         Some(TaskCmd::Create(a)) => create(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Some(TaskCmd::Edit(a)) => edit(&ws, scope, &a),
+        Some(TaskCmd::Move(a)) => move_ticket(&ws, scope, &a),
         Some(TaskCmd::Archive { id }) => archive(&ws, scope, &id, true),
         Some(TaskCmd::Unarchive { id }) => archive(&ws, scope, &id, false),
     }

@@ -63,6 +63,20 @@ Status: approved
 - WHEN `milestone close m-1` runs
 - THEN it exits 1 naming the ticket, and no file is written
 
+### CLI-014: Order within a column
+Status: approved
+`task move <id> --before <id>` and `task move <id> --after <id>` SHALL place a ticket directly above or below another ticket of its board column, writing the same files as the same move on the web board (WEB-002) and committing them as CLI-010 commits an edit. A ticket that is already there SHALL be left alone, with nothing written and exit code 0. The other ticket SHALL be of the same system and status, and like the first active, completed or archived; otherwise the command SHALL exit 1 with nothing written.
+
+#### Scenario: First in a column without ordinals
+- GIVEN `TASK-1` and `TASK-2` in `To Do`, in that order and without ordinals
+- WHEN `task move 2 --before 1` runs
+- THEN `TASK-2` is first and only its file is written
+
+#### Scenario: Another column
+- GIVEN `TASK-1` in `To Do` and `TASK-2` in `Done`
+- WHEN `task move 1 --after 2` runs
+- THEN it exits 1 saying that `2` is not in the column of `TASK-1`
+
 ### CLI-011: Remove an acceptance criterion
 Status: approved
 `task edit --remove-ac <n>` SHALL delete acceptance criterion `n` and renumber the criteria after it, so they run from 1 without a gap. Several numbers, comma-separated or repeated, SHALL all refer to the numbering before the edit. A number with no criterion SHALL be an error with nothing written (CLI-004). The web UI SHALL offer the same removal.
@@ -83,7 +97,7 @@ The CLI's operations SHALL be available as an MCP server for agents without a sh
 
 ### CLI-010: Auto-commit
 Status: approved
-When a system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, `task create`, `task edit`, `task archive` and `task unarchive` SHALL commit the files they wrote, and only those files, with a subject `chore(backlog): <verb> <ID>` and a `Task: <ID>` trailer. `bypass_git_hooks: true` SHALL make that commit skip git hooks. Both default to false. When the commit fails the files stay written and the command SHALL print a warning and exit 0. Outside a git repository nothing is committed. The terminal board commits its writes the same way (TUI-010).
+When a system's `backlog/config.yml` sets `auto_commit: true` and the system is in a git repository, `task create`, `task edit`, `task move`, `task archive` and `task unarchive` SHALL commit the files they wrote, and only those files, with a subject `chore(backlog): <verb> <ID>` (`update` for an edit or a move) and a `Task: <ID>` trailer. `bypass_git_hooks: true` SHALL make that commit skip git hooks. Both default to false. When the commit fails the files stay written and the command SHALL print a warning and exit 0. Outside a git repository nothing is committed. The terminal board commits its writes the same way (TUI-010).
 
 #### Scenario: Only the ticket is committed
 - GIVEN `auto_commit: true` and another file staged

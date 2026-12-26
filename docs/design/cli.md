@@ -1,5 +1,5 @@
 # Command line
-Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, CLI-012, CLI-013, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, AGENT-007, AGENT-008, AGENT-009, CLI-009
+Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, CLI-012, CLI-013, CLI-014, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, AGENT-007, AGENT-008, AGENT-009, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -11,6 +11,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `task list` | active tickets grouped by status; filters `-s`, `-l` (all must match), `-m`, `-a` |
 | `task create <title>` | new ticket with the next ID |
 | `task edit <id>` | change fields and sections |
+| `task move <id> --before\|--after <id>` | place a ticket beside another of its board column (`tickets::move_ticket`, [web.md](web.md)) |
 | `task archive <id>`, `task unarchive <id>` | move the file to or from `backlog/archive/tasks`, content unchanged |
 | `trace <ref>` | an item's relations to `--depth` ([index.md](index.md)) |
 | `matrix <from> <to>` | items of one kind against the items of another they reach |
@@ -51,7 +52,7 @@ Create allocates the next ticket number ([ids.md](ids.md)), writes Backlog.md's 
 
 `--append-notes` inserts after the last non-blank line of the notes, so the earlier text keeps every byte.
 
-After a successful `create`, `edit`, `archive` or `unarchive`, the CLI writes through `tickets::save`, which the web server and the terminal board also use (WEB-018, TUI-010), and which commits. It reads the system's `auto_commit` and `bypass_git_hooks` from `backlog/config.yml` (`BacklogConfig`). When `auto_commit` is true it calls `devkit_core::git::commit_paths` with the paths the command wrote (both paths for an archive move): `git add -A -- <paths>` then `git commit -- <paths>`, with `--no-verify` when `bypass_git_hooks` is true. Naming the paths keeps other staged or modified files out of the commit. The message is `chore(backlog): <create|update|archive|unarchive> <ID>` with a `Task: <ID>` trailer, so the commit-msg hook and `check --since` see the ticket. The write has already happened, so a git failure prints a warning and the command still exits 0; outside a repository nothing is committed. Every UI's writes commit the same way; none applies the setting itself ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md)).
+After a successful `create`, `edit`, `move`, `archive` or `unarchive`, the CLI writes through `tickets::save`, which the web server and the terminal board also use (WEB-018, TUI-010), and which commits. It reads the system's `auto_commit` and `bypass_git_hooks` from `backlog/config.yml` (`BacklogConfig`). When `auto_commit` is true it calls `devkit_core::git::commit_paths` with the paths the command wrote (both paths for an archive move): `git add -A -- <paths>` then `git commit -- <paths>`, with `--no-verify` when `bypass_git_hooks` is true. Naming the paths keeps other staged or modified files out of the commit. The message is `chore(backlog): <create|update|archive|unarchive> <ID>` with a `Task: <ID>` trailer, so the commit-msg hook and `check --since` see the ticket. The write has already happened, so a git failure prints a warning and the command still exits 0; outside a repository nothing is committed. Every UI's writes commit the same way; none applies the setting itself ([ADR 0023](../adr/0023-behaviour-belongs-to-the-engine.md)).
 
 ## Agent guidance
 

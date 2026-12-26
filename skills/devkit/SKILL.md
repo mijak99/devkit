@@ -15,6 +15,7 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit task list [-s <status>] [-l <label>] [-m <milestone>] [-a <who>]` | active tickets grouped by status |
 | `devkit task create <title> [flags]` | new ticket with the next ID |
 | `devkit task edit <id> [flags]` | change a ticket; nothing is written if any flag fails |
+| `devkit task move <id> --before <id>`, `--after <id>` | place a ticket beside another in its board column; `task edit -s` changes the column |
 | `devkit task archive <id>`, `task unarchive <id>` | move a ticket to or from the archive |
 | `devkit search <words> [--kind <k>] [-s <status>] [-l <label>] [--limit <n>]` | tickets, requirements, ADRs and design documents holding every word |
 | `devkit adr list` | ADRs with their status |

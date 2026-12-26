@@ -315,6 +315,89 @@ fn search_lists_matches_and_validates_json() {
     assert_eq!(out["results"][0]["location"], "active");
 }
 
+// CLI-014, CLI-010
+#[test]
+fn a_ticket_is_ordered_within_its_column() {
+    let dir = git_repo("auto_commit: true\n");
+    let d = dir.path();
+    for title in ["Two", "Three"] {
+        ok(d, &["task", "create", title]);
+    }
+    ok(d, &["task", "create", "Other", "-s", "Done"]);
+    let order = || {
+        let ws = devkit_core::Workspace::open(d).unwrap();
+        let todo = |i: &&devkit_core::Item| {
+            let status = i.ticket.as_ref().and_then(|t| t.status.as_deref());
+            status == Some("To Do")
+        };
+        let mut items: Vec<_> = ws.items_of("a").filter(todo).collect();
+        items.sort_by_key(|i| devkit_core::tickets::order(i));
+        items.iter().map(|i| i.id.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(order(), ["TASK-1", "TASK-2", "TASK-3"]);
+    assert_eq!(
+        ok(d, &["task", "move", "3", "--before", "1"]),
+        "Moved TASK-3 before TASK-1\nCommitted: chore(backlog): update TASK-3\n"
+    );
+    assert_eq!(order(), ["TASK-3", "TASK-1", "TASK-2"]);
+    assert_eq!(
+        git(d, &["show", "--name-only", "--format=", "HEAD"]).trim(),
+        "backlog/tasks/task-3 - Three.md"
+    );
+    ok(d, &["task", "move", "3", "--after", "TASK-1"]);
+    assert_eq!(order(), ["TASK-1", "TASK-3", "TASK-2"]);
+
+    let head = git(d, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        ok(d, &["task", "move", "3", "--after", "1"]),
+        "TASK-3 is already after TASK-1\n"
+    );
+    ok(d, &["task", "create", "Old"]);
+    ok(d, &["task", "archive", "5"]);
+    for (args, why) in [
+        (
+            ["task", "move", "1", "--after", "4"],
+            "4 is not in the column",
+        ),
+        (
+            ["task", "move", "1", "--after", "5"],
+            "5 is not in the column",
+        ),
+        (["task", "move", "1", "--after", "1"], "beside itself"),
+        (["task", "move", "1", "--after", "9"], "no ticket 9"),
+    ] {
+        let out = devkit(d, &args);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(err.contains(why), "{err}");
+    }
+    let since = git(
+        d,
+        &["log", "--format=%s", &format!("{}..HEAD", head.trim())],
+    );
+    assert_eq!(
+        since.lines().count(),
+        2,
+        "only the create and archive: {since}"
+    );
+    for args in [
+        &["task", "move", "1"][..],
+        &["task", "move", "1", "--after", "2", "--before", "3"],
+    ] {
+        assert_eq!(devkit(d, args).status.code(), Some(2));
+    }
+
+    // Another system's ticket with the same ID as one in the column.
+    let r = repo(&[("one", "one"), ("two", "two")]);
+    let d = r.path();
+    for args in [["one", "A"], ["one", "B"], ["two", "C"]] {
+        ok(d, &["--system", args[0], "task", "create", args[1]]);
+    }
+    let out = devkit(d, &["task", "move", "one:2", "--before", "two:1"]);
+    assert_eq!(out.status.code(), Some(1));
+    ok(d, &["task", "move", "one:2", "--before", "1"]);
+}
+
 // CLI-013
 #[test]
 fn milestones_are_created_listed_and_closed() {

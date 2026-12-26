@@ -1,7 +1,7 @@
 //! `devkit task`: show, list, create, edit and archive tickets.
 
 use crate::common::{config, find, load, no_system, print_json, slash};
-use crate::{CreateArgs, EditArgs, Fields, ListArgs, Out, RULE, SCHEMA};
+use crate::{CreateArgs, EditArgs, Fields, ListArgs, MoveArgs, Out, RULE, SCHEMA};
 use devkit_core::item::TicketFields;
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
@@ -306,6 +306,65 @@ pub(crate) fn archive(
         tickets::save(ws, sys, &changes, &what, &item.id).map_err(|e| ctx(e.to_string()))?;
     let verb = if archived { "Archived" } else { "Unarchived" };
     println!("{verb} {} ({})", item.id, slash(&to));
+    report(&saved);
+    Ok(())
+}
+
+/// CLI-014
+pub(crate) fn move_ticket(
+    ws: &Workspace,
+    scope: Option<&SystemDecl>,
+    a: &MoveArgs,
+) -> Result<(), String> {
+    if scope.is_none() && !a.id.contains(':') {
+        return Err(no_system(ws));
+    }
+    let item = find(ws, scope, &a.id, Some(Kind::Ticket))?;
+    let sys = ws
+        .system(&item.system)
+        .expect("items belong to declared systems");
+    let (side, reference) = match (&a.before, &a.after) {
+        (Some(r), _) => ("before", r),
+        (_, Some(r)) => ("after", r),
+        _ => unreachable!("one of them is required"),
+    };
+    let other = find(ws, Some(sys), reference, Some(Kind::Ticket))?;
+    // Compared as core compares them: it puts a ticket beside one it does not
+    // find in the column last.
+    let status_of = |i: &Item| {
+        let status = i.ticket.as_ref().and_then(|t| t.status.clone());
+        status.unwrap_or_default()
+    };
+    if std::ptr::eq(item, other) {
+        return Err(format!("{} cannot be placed beside itself", item.id));
+    }
+    if other.system != item.system
+        || other.location != item.location
+        || !status_of(other).eq_ignore_ascii_case(&status_of(item))
+    {
+        return Err(format!(
+            "{reference} is not in the column of {}; nothing written",
+            item.id
+        ));
+    }
+    let status = item.ticket.as_ref().and_then(|t| t.status.as_deref());
+    let status = status.ok_or_else(|| format!("{} has no status", item.id))?;
+    let id = Some(other.id.as_str());
+    let (before, after) = if side == "before" {
+        (id, None)
+    } else {
+        (None, id)
+    };
+    let (_, changes) = tickets::move_ticket(ws, sys, item, status, after, before)
+        .map_err(|e| format!("{}: {e}; nothing written", item.id))?;
+    if changes.is_empty() {
+        println!("{} is already {side} {}", item.id, other.id);
+        return Ok(());
+    }
+    let what = format!("update {}", item.id);
+    let saved = tickets::save(ws, sys, &changes, &what, &item.id)
+        .map_err(|e| format!("{}: {e}; nothing written", item.id))?;
+    println!("Moved {} {side} {}", item.id, other.id);
     report(&saved);
     Ok(())
 }
