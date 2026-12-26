@@ -1,10 +1,10 @@
 ---
 id: TASK-92
 title: 'devkit skills install: put the skills where agent harnesses read them'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-26T12:22:00Z'
-updated_date: '2026-12-26T12:26:00Z'
+updated_date: '2026-12-26T12:34:00Z'
 labels:
   - feat
 dependencies:
@@ -19,11 +19,11 @@ One command installs devkit's skills for Claude Code (.claude/skills) and for Co
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 devkit skills install writes every skill to both folders under the home folder; --project writes them under the repository root
-- [ ] #2 Running it again after an upgrade updates the skills
-- [ ] #3 A skill folder that was edited, or that devkit did not write, is left alone and reported unless --force is given
-- [ ] #4 The installed skills load in Claude Code and OpenCode
-- [ ] #5 The plugin folder is gone and the README says how to install and update the skills
+- [x] #1 devkit skills install writes every skill to both folders under the home folder; --project writes them under the repository root
+- [x] #2 Running it again after an upgrade updates the skills
+- [x] #3 A skill folder that was edited, or that devkit did not write, is left alone and reported unless --force is given
+- [x] #4 The installed skills load in Claude Code and OpenCode
+- [x] #5 The plugin folder is gone and the README says how to install and update the skills
 <!-- AC:END -->
 
 ## Definition of Done
@@ -44,4 +44,12 @@ skills.rs: the embedded files, install per root and folder. A record file in eac
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec required (AGENT). Risk: ambiguity low, impact radius high (writes outside the repository, new command), reversibility easy, UI impact none.
+
+Spec: AGENT-007, AGENT-008. Loaded with a --project install in Claude Code 2.1.358 and OpenCode 1.18.30, each skill listed once. Codex, Cursor, Copilot and Gemini CLI follow their documentation and were not run. Reviewed wide plus a re-review of the fixes: a failing skill no longer stops the others, interrupted installs recover, linked folders are never written. The last fixes (leftover temporary file, extra tests) had tests but no third review.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+devkit skills install [--project] [--force] writes the skills to .claude/skills and .agents/skills in the home folder or the repository. Edited, foreign and linked skill folders are skipped and reported. The devkit Claude Code plugin is removed.
+<!-- SECTION:FINAL_SUMMARY:END -->
