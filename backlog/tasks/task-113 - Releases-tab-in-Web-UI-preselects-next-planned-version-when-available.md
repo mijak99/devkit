@@ -18,6 +18,7 @@ today, Releases tab always starts with Version "unreleased" preselected.
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 When there is a planned version underway, the version field holds the next planned release as default
+- [ ] #2 When no releases are planned, the version is Unreleased
 <!-- AC:END -->
 
 ## Definition of Done
