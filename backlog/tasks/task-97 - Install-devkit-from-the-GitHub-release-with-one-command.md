@@ -1,10 +1,10 @@
 ---
 id: TASK-97
 title: Install devkit from the GitHub release with one command
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T12:57:00Z'
-updated_date: '2026-12-26T12:58:00Z'
+updated_date: '2026-12-26T13:00:00Z'
 labels:
   - feat
 dependencies:
@@ -39,10 +39,18 @@ The README should have a one-liner that safely installs the devkit binary from t
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+install/install.sh and install/install.ps1; tests in crates/devkit-cli/tests/install.rs against a local server (tiny_http); release.yml publishes the scripts, attests archives and scripts, and runs the README commands after publishing; README Install section. Spec, ADR 0031 and design are written and wait for approval before implementation.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec required. Risk: ambiguity low, impact radius high (runs on users' machines), reversibility easy, UI impact none.
 
 To decide in design: a checksum from the same release catches damaged downloads, not a compromised release. GitHub artifact attestations would cover that, but verifying them needs the gh CLI on the user's machine. On Windows a running devkit.exe is locked, which matters for upgrades.
+
+Spec: INST-001..009. Stop-gate: impact radius Stop (runs on users' machines), testability Stop in part (the real install needs a published release), new ADR 0031.
 <!-- SECTION:NOTES:END -->
