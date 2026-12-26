@@ -1,6 +1,6 @@
 ---
 id: TASK-112
-title: New release defaults
+title: New Plan/release defaults
 status: To Do
 assignee: []
 created_date: '2026-12-26T18:05:00Z'
