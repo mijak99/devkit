@@ -1,0 +1,85 @@
+# Builds devkit for each platform and, for a pushed release tag, publishes the
+# GitHub release. Started by hand it only builds: the archives are on the run's
+# page and nothing is published.
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          # musl: a static binary that runs on any distribution.
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-26-intel, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      # Windows without the Visual C++ runtime installed can run the binary too.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo test --locked --release --all --target "$TARGET"
+      - run: cargo build --locked --release -p devkit-cli --target "$TARGET"
+      - name: Check the version and pack
+        run: |
+          bin="target/$TARGET/release/devkit"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$bin.exe"; fi
+          version=$("$bin" --version)
+          version=${version#devkit }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::the binary reports $version, the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+          name="devkit-$version-$TARGET"
+          mkdir -p "dist/$name"
+          cp "$bin" README.md LICENSE "dist/$name"
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "$name.zip" "$name"
+          else
+            tar czf "$name.tar.gz" "$name"
+          fi
+          rm -r "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  # Runs only when every platform was built and tested.
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The checkout may hold the tag without its message.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          gh release create "$TAG" dist/* --verify-tag --notes-from-tag --title "devkit ${TAG#v}"
