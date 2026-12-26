@@ -62,7 +62,7 @@ Moving the selected ticket to the next or previous column SHALL change its statu
 
 ### TUI-004: Ticket view
 Status: approved
-Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, until it is closed. The description, plan, notes and final summary SHALL be shown as rendered Markdown: headings, bold, italic and struck text, bulleted, numbered and task lists, tables, code, block quotes, rules and links, with a link's or image's address after its text when the two differ. A line break in the text SHALL stay a line break. HTML SHALL be shown as text and HTML comments hidden. A list item, quote or code line that wraps SHALL keep its indentation. A table wider than the view SHALL wrap the text within its cells, and one with too many columns for that SHALL be shown as written, so that a narrow view cuts no cell's text. A section holding only comments SHALL be left out, and one whose Markdown shows nothing else SHALL be shown as written.
+Opening the selected ticket SHALL show, scrollable and full screen, its ID, title, status, priority, labels, assignees, milestone, planned release, blockers, description, acceptance criteria with their checked state, plan, notes and final summary, until it is closed. The description, plan, notes and final summary SHALL be shown as rendered Markdown: headings, bold, italic and struck text, bulleted, numbered and task lists, tables, code, block quotes, rules and links, with a link's or image's address after its text when the two differ. A line break in the text SHALL stay a line break. HTML SHALL be shown as text and HTML comments hidden. A list item, quote or code line that wraps SHALL keep its indentation. A table wider than the view SHALL wrap the text within its cells, and one with too many columns for that SHALL be shown as written, so that a narrow view cuts no cell's text. A section holding only comments SHALL be left out, and one whose Markdown shows nothing else SHALL be shown as written.
 
 #### Scenario: Table
 - GIVEN a description holding a table whose cells are longer than a 40-column terminal can show on one line
@@ -76,12 +76,22 @@ Opening the selected ticket SHALL show, scrollable and full screen, its ID, titl
 
 ### TUI-005: Edit and create
 Status: approved
-From the board or the ticket view a person SHALL be able to edit a ticket's title, status, priority, labels, assignees and milestone, each by a one-line prompt holding the current value, with status and priority chosen from their allowed values, and its description in the editor named by `VISUAL` or `EDITOR`. A person SHALL be able to create a ticket from a title; whichever column is selected, it takes the system's default status (`default_status` in `backlog/config.yml`), as `task create` without a status does. The selection SHALL move to it when the board shows it. Every write SHALL go through the same core operations as `task edit` and `task create`, so the same change yields the same file content (WEB-004). A prompt SHALL take every character the keyboard types, including those typed with AltGr. The editor named by `VISUAL` or `EDITOR` SHALL be read as a command: words separated by spaces, a double-quoted part kept whole, and a value that names an existing file taken as the program alone. The text SHALL go to a file with a name that cannot be guessed, a plain text file when the editor is Windows Notepad, so that typed Markdown is saved as typed, and a Markdown file otherwise; that file SHALL stay, with its path shown, when the editor ends with an error or the text could not be saved. A value the core refuses SHALL write nothing and show the core's message.
+From the board or the ticket view a person SHALL be able to edit a ticket's title, status, priority, labels, assignees, milestone, blockers (LINK-003) and planned release, each by a one-line prompt holding the current value, with status, priority and release chosen from their allowed values, and its description, plan, notes and final summary in the editor named by `VISUAL` or `EDITOR`. A person SHALL be able to add an acceptance criterion and to remove one chosen from the ticket's, the others being renumbered as CLI-011 says. A person SHALL be able to create a ticket from a title; whichever column is selected, it takes the system's default status (`default_status` in `backlog/config.yml`), as `task create` without a status does. The selection SHALL move to it when the board shows it. Every write SHALL go through the same core operations as `task edit` and `task create`, so the same change yields the same file content (WEB-004). A prompt SHALL take every character the keyboard types, including those typed with AltGr. The editor named by `VISUAL` or `EDITOR` SHALL be read as a command: words separated by spaces, a double-quoted part kept whole, and a value that names an existing file taken as the program alone. The text SHALL go to a file with a name that cannot be guessed, a plain text file when the editor is Windows Notepad, so that typed Markdown is saved as typed, and a Markdown file otherwise; that file SHALL stay, with its path shown, when the editor ends with an error or the text could not be saved. A value the core refuses SHALL write nothing and show the core's message.
 
 #### Scenario: New ticket while another column is selected
 - GIVEN a default status of `To Do` and the `Done` column selected
 - WHEN a ticket is created from a title
 - THEN it is in `To Do` and selected
+
+#### Scenario: Planned release
+- GIVEN planned releases `0.4.0` and `0.5.0` and the made release `0.3.0`
+- WHEN a person edits the release of a ticket in none
+- THEN `0.5.0`, `0.4.0` and none are offered
+
+#### Scenario: Removing a criterion
+- GIVEN a ticket with acceptance criteria 1, 2 and 3
+- WHEN criterion 2 is chosen for removal
+- THEN the ticket has two, numbered 1 and 2, as `task edit --remove-ac 2` leaves it
 
 #### Scenario: Empty title
 - GIVEN the title prompt

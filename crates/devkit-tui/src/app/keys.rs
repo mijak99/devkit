@@ -1,7 +1,8 @@
 //! Key handling: the board, ticket, modal and edit keys.
 
-use super::{App, Choice, Effect, FILTERS, Field, Modal, PRIORITIES, Prompt, Then, View};
+use super::{App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Prompt, Then, View};
 use devkit_core::item::{Item, Kind, Location};
+use devkit_core::{Checklist, Section, TicketDoc, plans, relations};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
@@ -198,9 +199,19 @@ impl App {
             '#' => Field::Labels,
             'a' => Field::Assignees,
             'm' => Field::Milestone,
-            'E' => {
+            'b' => Field::Blockers,
+            'R' => Field::Release,
+            '+' => Field::AddCriterion,
+            '-' => Field::RemoveCriterion,
+            'E' | 'P' | 'N' | 'S' => {
+                let section = match c {
+                    'E' => Section::Description,
+                    'P' => Section::Plan,
+                    'N' => Section::Notes,
+                    _ => Section::FinalSummary,
+                };
                 let n = self.current()?;
-                return Some(self.edit_description(n));
+                return Some(self.edit_section(n, section));
             }
             'A' => {
                 let n = self.current()?;
@@ -220,6 +231,7 @@ impl App {
             }
         };
         let (id, t) = (item.id.clone(), item.ticket.clone().unwrap_or_default());
+        let doc = TicketDoc::parse(&base);
         let then = Then::Field(id, field.clone(), base);
         let prompt =
             |label: &str, text: String| Modal::Prompt(Prompt::new(label, text, then.clone()));
@@ -244,11 +256,46 @@ impl App {
             Field::Priority => choice(
                 "Priority",
                 PRIORITIES.iter().map(|s| s.to_string()).collect(),
-                Some(t.priority.as_deref().unwrap_or("none")),
+                Some(t.priority.as_deref().unwrap_or(NONE)),
             ),
             Field::Labels => prompt("Labels (comma-separated)", t.labels.join(", ")),
             Field::Assignees => prompt("Assignees (comma-separated)", t.assignee.join(", ")),
             Field::Milestone => prompt("Milestone", t.milestone.clone().unwrap_or_default()),
+            Field::Blockers => {
+                let refs = doc.frontmatter().map(relations::blockers);
+                let refs = refs.unwrap_or_default().join(", ");
+                prompt("Blocked by (IDs, comma-separated)", refs)
+            }
+            Field::Release => {
+                let found = match plans::plans(&self.ws, &item.system) {
+                    Ok(p) => p,
+                    // The release the ticket has can still be cleared.
+                    Err(_) if t.release.is_some() => Vec::new(),
+                    Err(e) => {
+                        self.notice(e, true);
+                        return Some(Effect::None);
+                    }
+                };
+                let open = found.into_iter().filter(|p| !p.tagged);
+                let mut options: Vec<String> = open.map(|p| p.version).collect();
+                // The release the ticket has, though it is made or not planned.
+                let now = t.release.clone().unwrap_or_else(|| NONE.into());
+                if now != NONE && !options.contains(&now) {
+                    options.insert(0, now.clone());
+                }
+                options.push(NONE.into());
+                choice("Release", options, Some(&now))
+            }
+            Field::AddCriterion => prompt("New acceptance criterion", String::new()),
+            Field::RemoveCriterion => {
+                let criteria = doc.body().checklist(Checklist::AcceptanceCriteria);
+                if criteria.is_empty() {
+                    self.notice("no acceptance criteria", false);
+                    return Some(Effect::None);
+                }
+                let options = criteria.iter().map(|c| format!("#{} {}", c.index, c.text));
+                choice("Remove acceptance criterion", options.collect(), None)
+            }
         });
         Some(Effect::None)
     }

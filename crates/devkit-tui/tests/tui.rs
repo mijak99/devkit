@@ -1458,3 +1458,140 @@ fn reordering_skips_tickets_kept_elsewhere() {
     press(&mut a, "v");
     assert!(ids(&a, 2).is_empty());
 }
+
+// TUI-005, LINK-003: blockers are typed, in this system and others, and keep other relations.
+#[test]
+fn blockers_are_edited_as_the_cli_writes_them() {
+    let dir = repo(true);
+    let r = dir.path();
+    let t1 = file(r, "task-1").replace(
+        "labels:",
+        "dependencies: [TASK-3]\nrelations: [relates TASK-2, 'blocked by worker:TASK-4']\nlabels:",
+    );
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    let mut a = app(r);
+    press(&mut a, "b");
+    let Some(Modal::Prompt(p)) = &a.modal else {
+        panic!("no prompt")
+    };
+    assert_eq!(p.text, "TASK-3, worker:TASK-4");
+    press(&mut a, ", 2");
+    code(&mut a, KeyCode::Enter);
+    let ws = devkit_index::open(r).unwrap();
+    let edit = TicketEdit {
+        dependencies: Some(vec!["TASK-3".into(), "worker:TASK-4".into(), "2".into()]),
+        ..TicketEdit::default()
+    };
+    let want = tickets::edit(&ws, ws.system("app").unwrap(), &t1, &edit).unwrap();
+    let got = file(r, "task-1");
+    assert_eq!(without_dates(&got), without_dates(&want));
+    assert!(
+        got.contains("relates TASK-2") && got.contains("blocked by worker:TASK-4"),
+        "{got}"
+    );
+}
+
+// TUI-005, REL-016
+#[test]
+fn the_release_is_chosen_from_the_planned_ones() {
+    let dir = git_repo("");
+    let r = dir.path();
+    let toml = fs::read_to_string(r.join("devkit.toml")).unwrap();
+    write(r, "devkit.toml", &format!("{toml}tag = \"v{{version}}\"\n"));
+    for v in ["0.3.0", "0.4.0", "0.5.0"] {
+        let plan = format!("---\nversion: {v}\n---\n");
+        write(r, &format!("backlog/releases/{v}.md"), &plan);
+    }
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "plans"]);
+    git(r, &["tag", "v0.3.0"]);
+    let mut a = app(r);
+    press(&mut a, "R");
+    assert_eq!(options(&a), ["0.5.0", "0.4.0", "none"]);
+    press(&mut a, "k");
+    code(&mut a, KeyCode::Enter);
+    assert!(file(r, "task-1").contains("release: 0.4.0"));
+    code(&mut a, KeyCode::Enter);
+    assert!(screen(&mut a, 80, 24).contains("Release:    0.4.0"));
+    press(&mut a, "Rj");
+    code(&mut a, KeyCode::Enter);
+    assert!(!file(r, "task-1").contains("release:"));
+
+    // A made release the ticket already has is shown, not silently dropped.
+    let t1 = file(r, "task-1").replace("labels:", "release: 0.3.0\nlabels:");
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    a.tick();
+    press(&mut a, "R");
+    assert_eq!(options(&a), ["0.3.0", "0.5.0", "0.4.0", "none"]);
+    code(&mut a, KeyCode::Esc);
+
+    // Without a tag pattern there are no plans to choose, but the release can be cleared.
+    write(r, "devkit.toml", &toml);
+    a.tick();
+    press(&mut a, "R");
+    assert_eq!(options(&a), ["0.3.0", "none"]);
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    assert!(!file(r, "task-1").contains("release:"));
+    press(&mut a, "R");
+    assert!(a.modal.is_none() && a.message.as_ref().unwrap().error);
+}
+
+// TUI-005
+#[test]
+fn plan_notes_and_summary_go_through_the_editor() {
+    let dir = repo(true);
+    let r = dir.path();
+    let mut a = app(r);
+    for (key, name, marker) in [
+        ('P', "plan", "PLAN"),
+        ('N', "notes", "NOTES"),
+        ('S', "final summary", "FINAL_SUMMARY"),
+    ] {
+        let Effect::Edit(req) = a.key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::SHIFT))
+        else {
+            panic!("no editor for {key}")
+        };
+        assert_eq!(req.text, "");
+        assert!(!a.finish_edit(req, &format!("My {name}\n"), &r.join("e.md")));
+        let text = file(r, "task-1");
+        let want =
+            format!("<!-- SECTION:{marker}:BEGIN -->\nMy {name}\n<!-- SECTION:{marker}:END -->");
+        assert!(text.contains(&want), "{text}");
+        assert!(text.contains("Lock accounts"));
+        let said = &a.message.as_ref().unwrap().text;
+        assert!(said.contains(&format!("{name} saved")), "{said}");
+    }
+}
+
+// TUI-005, CLI-011
+#[test]
+fn acceptance_criteria_are_added_and_removed() {
+    let dir = repo(true);
+    let r = dir.path();
+    let mut a = app(r);
+    for text in ["Second", "Third"] {
+        press(&mut a, "+");
+        press(&mut a, text);
+        code(&mut a, KeyCode::Enter);
+    }
+    assert!(file(r, "task-1").contains("- [ ] #2 Second\n- [ ] #3 Third\n"));
+    press(&mut a, "-");
+    assert_eq!(options(&a), ["#1 Works", "#2 Second", "#3 Third"]);
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    assert!(file(r, "task-1").contains("- [ ] #1 Works\n- [ ] #2 Third\n<!--"));
+
+    let before = file(r, "task-1");
+    press(&mut a, "+ ");
+    code(&mut a, KeyCode::Enter);
+    assert!(a.message.as_ref().unwrap().text.contains("empty"));
+    assert_eq!(file(r, "task-1"), before);
+    for _ in 0..2 {
+        press(&mut a, "-");
+        code(&mut a, KeyCode::Enter);
+    }
+    press(&mut a, "-");
+    assert!(a.modal.is_none());
+    assert_eq!(a.message.as_ref().unwrap().text, "no acceptance criteria");
+}

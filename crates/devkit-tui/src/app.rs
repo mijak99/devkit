@@ -8,8 +8,8 @@ mod keys;
 mod lines;
 
 use crate::markdown::Row;
-use devkit_core::Workspace;
 use devkit_core::search::Filter;
+use devkit_core::{Section, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -46,6 +46,11 @@ pub enum Field {
     Labels,
     Assignees,
     Milestone,
+    Blockers,
+    Release,
+    AddCriterion,
+    /// Chosen from the criteria as `#n text`.
+    RemoveCriterion,
 }
 
 /// What a finished prompt or choice is for.
@@ -96,9 +101,10 @@ pub enum Effect {
     Edit(EditRequest),
 }
 
-/// A description to edit outside the terminal (TUI-005).
+/// A ticket's text to edit outside the terminal (TUI-005).
 pub struct EditRequest {
     pub id: String,
+    pub section: Section,
     pub path: PathBuf,
     /// The ticket file as read, which the write is checked against.
     pub base: String,
@@ -106,7 +112,9 @@ pub struct EditRequest {
 }
 
 pub const FILTERS: [&str; 5] = ["label", "assignee", "milestone", "priority", "release"];
-const PRIORITIES: [&str; 4] = ["high", "medium", "low", "none"];
+/// The choice that clears a field.
+const NONE: &str = "none";
+const PRIORITIES: [&str; 4] = ["high", "medium", "low", NONE];
 const MESSAGE_SECONDS: u64 = 4;
 
 pub struct App {

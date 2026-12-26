@@ -14,7 +14,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 const COLUMN_WIDTH: u16 = 24;
 const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  ? help  q quit";
-const TICKET_KEYS: &str = "j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  E description  A archive  Esc back";
+const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  E description  Esc back";
 const HELP: &[&str] = &[
     "Board",
     "  h l / j k    column / card (arrows too)    g G  first / last",
@@ -27,9 +27,12 @@ const HELP: &[&str] = &[
     "  Tab          next system      q  quit",
     "Edit (board or ticket)",
     "  t s p # a m  title status priority labels assignees milestone",
-    "  E            description in $VISUAL or $EDITOR",
+    "  b R          blocked by, planned release",
+    "  E P N S      description plan notes summary in $VISUAL or $EDITOR",
+    "  + -          add / remove an acceptance criterion",
     "  A            archive, or bring an archived ticket back",
-    "Ticket: j k scroll, r relations (the ticket and what it relates to), Esc back.",
+    "Ticket",
+    "  j k scroll   r relations   Esc back",
     "Any key closes this.",
 ];
 
@@ -390,7 +393,9 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
             f.set_cursor_position(Position::new(inner.x + cells(shown) as u16, inner.y));
         }
         Modal::Choice(c) => {
-            let rect = centered(area, 40, c.options.len() as u16 + 2);
+            let longest = c.options.iter().map(|o| cells(o)).max().unwrap_or(0);
+            let width = (longest + 4).clamp(40, 100) as u16;
+            let rect = centered(area, width, c.options.len() as u16 + 2);
             f.render_widget(Clear, rect);
             let block = Block::bordered()
                 .title(format!(" {} ", c.label))

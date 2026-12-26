@@ -44,12 +44,14 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 | board | `q` or Ctrl+C | quit |
 | ticket | `j` `k` or ↓ ↑, PgDn PgUp | scroll |
 | ticket | `t` `s` `p` `#` `a` `m` | edit title, status, priority, labels, assignees, milestone |
-| ticket | `E` | edit the description in the editor |
+| ticket | `b` `R` | edit what blocks it (IDs), choose its planned release |
+| ticket | `E` `P` `N` `S` | edit the description, plan, notes, final summary in the editor |
+| ticket | `+` `-` | add an acceptance criterion; choose one to remove |
 | ticket | `A` | archive the ticket, or bring an archived one back |
 | ticket | `r` | switch between the ticket and its relationships |
 | ticket | `Esc` or `q` | back to the board |
 
-The editing keys, `E` and `A` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
+All of these but scrolling, `r` and `Esc` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
 
 ## Ticket view
 
@@ -74,10 +76,11 @@ Line breaks are kept as written. Acceptance criteria and Definition of Done show
 
 ## Editing and creating
 
-- A one-line prompt shows the field name and the current value, editable with the usual keys: characters, Backspace, ← →, Home, End. Enter saves, Esc discards. Lists (labels, assignees) are comma-separated; an empty value clears.
-- **Status** and **priority** show the allowed values as a list: ↑ ↓ and Enter choose, Esc discards. Status lists the configured statuses; priority lists high, medium, low and none.
+- A one-line prompt shows the field name and the current value, editable with the usual keys: characters, Backspace, ← →, Home, End. Enter saves, Esc discards. Lists (labels, assignees, the IDs a ticket is blocked by, `system:ID` for another system's) are comma-separated; an empty value clears.
+- **Status**, **priority** and **release** show the allowed values as a list: ↑ ↓ and Enter choose, Esc discards. Status lists the configured statuses; priority lists high, medium, low and none; release lists the planned releases that are not made, highest version first, then none. A release the ticket has that is made or not planned stands first.
+- `+` asks for the text of a new acceptance criterion; an empty one is refused with "the criterion is empty". `-` lists the criteria, and Enter removes the chosen one; without any it says "no acceptance criteria".
 - `n` asks for a title and creates the ticket in the default status, whichever column is selected, with the Definition of Done items `task create` adds, then selects it.
-- `E` hands the terminal to the editor on the description; closing it saves. Unchanged text saves nothing.
+- `E` hands the terminal to the editor on the description, `P` on the plan, `N` on the notes and `S` on the final summary; closing it saves. Unchanged text saves nothing.
 - A refused value shows the core's message ("unknown status `Bogus`; statuses: …") and writes nothing.
 
 ## Search and filter
@@ -132,7 +135,7 @@ With `auto_commit: true` in the system's `backlog/config.yml`, each write is com
 
 ## Changes made elsewhere
 
-Edits from the CLI, an editor, `git pull` or the web board appear within about a second, keeping the selection on the same ticket. A message says "reloaded" only when the shown tickets changed. A write that meets a changed file is refused with "the ticket changed on disk" and the board reloads. A description edit that is refused keeps its text in a temporary file whose path is shown.
+Edits from the CLI, an editor, `git pull` or the web board appear within about a second, keeping the selection on the same ticket. A message says "reloaded" only when the shown tickets changed. A write that meets a changed file is refused with "the ticket changed on disk" and the board reloads. A text edited in the editor whose save is refused stays in a temporary file whose path is shown.
 
 ## Small terminals and no terminal
 

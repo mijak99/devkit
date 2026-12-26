@@ -1,6 +1,7 @@
 //! Item pages: text, relations and rendered Markdown (WEB-008, WEB-010).
 
 use devkit_core::item::{Item, Kind, ReqStatus};
+use devkit_core::relations;
 use devkit_core::search;
 use devkit_core::{Checklist, End, Resolution, Section, TicketDoc, Workspace};
 use serde_json::{Value as Json, json};
@@ -121,12 +122,7 @@ pub(crate) fn detail(ws: &Workspace, item: &Item, text: &str) -> Json {
     let fm = doc.frontmatter();
     let s = |k: &str| fm.and_then(|f| f.get_str(k).ok().flatten());
     let l = |k: &str| fm.and_then(|f| f.get_list(k).ok()).unwrap_or_default();
-    let mut blockers = l("dependencies");
-    blockers.extend(l("relations").iter().filter_map(|e| {
-        e.trim()
-            .strip_prefix("blocked by ")
-            .map(|r| r.trim().to_string())
-    }));
+    let blockers = fm.map(relations::blockers).unwrap_or_default();
     let body = doc.body();
     let items = |c| {
         body.checklist(c)

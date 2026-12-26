@@ -1,6 +1,6 @@
 //! What the keys do: moving, editing and creating tickets, and handling failed writes.
 
-use super::{App, Choice, EditRequest, Effect, FILTERS, Field, Modal, Prompt, Then, list};
+use super::{App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Then, list};
 use devkit_core::item::{Kind, Location};
 use devkit_core::releases;
 use devkit_core::tickets::{self, TicketEdit};
@@ -125,15 +125,16 @@ impl App {
 
     // ---- editing and creating (TUI-005) ----
 
-    pub(super) fn edit_description(&mut self, n: usize) -> Effect {
+    pub(super) fn edit_section(&mut self, n: usize, section: Section) -> Effect {
         let item = &self.ws.items[n];
         let path = item.path.clone();
         match std::fs::read_to_string(self.root.join(&path)) {
             Ok(base) => Effect::Edit(EditRequest {
                 id: item.id.clone(),
+                section,
                 text: TicketDoc::parse(&base)
                     .body()
-                    .section(Section::Description)
+                    .section(section)
                     .unwrap_or_default(),
                 path,
                 base,
@@ -145,7 +146,7 @@ impl App {
         }
     }
 
-    /// Writes the description the editor returned. True when `tmp`, which
+    /// Writes the text the editor returned. True when `tmp`, which
     /// holds the text, must stay because the write was refused (TUI-007).
     pub fn finish_edit(&mut self, req: EditRequest, edited: &str, tmp: &Path) -> bool {
         let edited = edited.trim();
@@ -160,10 +161,14 @@ impl App {
         let Some(sys) = self.ws.system(&self.ws.items[n].system) else {
             return true;
         };
-        let edit = TicketEdit {
-            description: Some(edited.to_string()),
-            ..TicketEdit::default()
+        let mut edit = TicketEdit::default();
+        let (field, name) = match req.section {
+            Section::Description => (&mut edit.description, "description"),
+            Section::Plan => (&mut edit.plan, "plan"),
+            Section::Notes => (&mut edit.notes, "notes"),
+            Section::FinalSummary => (&mut edit.final_summary, "final summary"),
         };
+        *field = Some(edited.to_string());
         let text = match tickets::edit(&self.ws, sys, &req.base, &edit) {
             Ok(t) => t,
             Err(e) => {
@@ -184,7 +189,7 @@ impl App {
             &req.id,
         ) {
             Ok(saved) => {
-                self.saved(saved, format!("{}: description saved", req.id));
+                self.saved(saved, format!("{}: {name} saved", req.id));
                 false
             }
             Err(e) => {
@@ -266,7 +271,7 @@ impl App {
             Field::Title => edit.title = Some(text.to_string()),
             Field::Status => edit.status = Some(text.to_string()),
             Field::Priority => {
-                edit.priority = Some(if text == "none" {
+                edit.priority = Some(if text == NONE {
                     String::new()
                 } else {
                     text.to_string()
@@ -275,6 +280,24 @@ impl App {
             Field::Labels => edit.labels = Some(list(text)),
             Field::Assignees => edit.assignee = Some(list(text)),
             Field::Milestone => edit.milestone = Some(text.trim().to_string()),
+            Field::Blockers => edit.dependencies = Some(list(text)),
+            Field::Release => {
+                edit.release = Some(if text == NONE {
+                    String::new()
+                } else {
+                    text.to_string()
+                })
+            }
+            Field::AddCriterion => {
+                if text.trim().is_empty() {
+                    return self.notice("the criterion is empty", true);
+                }
+                edit.add_ac = vec![text.trim().to_string()];
+            }
+            Field::RemoveCriterion => {
+                let number = text.trim_start_matches('#').split(' ').next();
+                edit.remove_ac = number.and_then(|n| n.parse().ok()).into_iter().collect();
+            }
         }
         let Some(item) = self.find(id).map(|n| &self.ws.items[n]) else {
             return self.notice(format!("{id} is gone"), true);

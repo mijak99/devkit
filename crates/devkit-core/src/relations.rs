@@ -176,6 +176,20 @@ pub(crate) fn parse_entry(entry: &str) -> Option<(&str, &str)> {
     Some((name.trim(), reference))
 }
 
+/// The references a ticket gives as blocking it, as written: its
+/// `dependencies` and the `blocked by` entries of its `relations:`. What
+/// `set_blockers` takes.
+pub fn blockers(fm: &Frontmatter) -> Vec<String> {
+    let mut out = fm.get_list("dependencies").unwrap_or_default();
+    let relations = fm.get_list("relations").unwrap_or_default();
+    out.extend(relations.iter().filter_map(|e| {
+        let (name, reference) = parse_entry(e)?;
+        name.eq_ignore_ascii_case("blocked by")
+            .then(|| reference.to_string())
+    }));
+    out
+}
+
 /// Sets the tickets a ticket of `system` is blocked by: references within
 /// the system go to Backlog.md's `dependencies`, others to `blocked by`
 /// entries in `relations:` (LINK-003). Other `relations:` entries are kept.
@@ -241,5 +255,6 @@ mod tests {
             fm.get_list("relations").unwrap(),
             ["relates TASK-9", "blocked by worker:TASK-4"]
         );
+        assert_eq!(blockers(fm), ["TASK-2", "TASK-3", "worker:TASK-4"]);
     }
 }

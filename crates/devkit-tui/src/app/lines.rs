@@ -45,6 +45,7 @@ impl App {
             field("Labels:", l("labels").join(", ")),
             field("Assignees:", l("assignee").join(", ")),
             field("Milestone:", s("milestone")),
+            field("Release:", s("release")),
             field("Blocked by:", blockers.join(", ")),
         ];
         let body = doc.body();
