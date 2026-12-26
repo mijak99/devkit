@@ -4,7 +4,7 @@ title: 'TUI: releases view, and make a release'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T19:03:00Z'
+updated_date: '2026-12-26T19:10:00Z'
 labels:
   - feat
 dependencies: []
@@ -39,4 +39,6 @@ The terminal board cannot show or make releases (ADR 0033).
 Spec required, and a UX design. Ambiguity high, impact low, a pushed tag is hard to reverse, UI impact new.
 
 Corrected with TASK-108: composite releases are hand-written files that devkit only shows.
+
+UX design drafted in docs/design/tui-views-ux.md, not committed. Waiting for the user's approval before the spec and the build (flow-deliver Gate B).
 <!-- SECTION:NOTES:END -->
