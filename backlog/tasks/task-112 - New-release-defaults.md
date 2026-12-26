@@ -4,7 +4,7 @@ title: New Plan/release defaults
 status: To Do
 assignee: []
 created_date: '2026-12-26T18:05:00Z'
-updated_date: '2026-12-26T18:08:00Z'
+updated_date: '2026-12-26T18:09:00Z'
 labels: []
 dependencies: []
 ---
@@ -16,6 +16,11 @@ WHEN IN Planning/Release/New release the kit has a placeholder text saying ´0.2
 
 The placeholder text should say 'e.g. 0.2.0', but the field should also have a pre-filled default value with the recommended next version.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 When empty, the placeholder text shows an example, clearly marking is as such
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
