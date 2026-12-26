@@ -9,6 +9,12 @@ labels: []
 dependencies: []
 ---
 
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+today, Releases tab always starts with Version "unreleased" preselected.
+<!-- SECTION:DESCRIPTION:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 cargo test passes
