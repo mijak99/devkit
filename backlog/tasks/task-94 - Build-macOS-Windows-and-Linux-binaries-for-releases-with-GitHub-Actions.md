@@ -1,10 +1,10 @@
 ---
 id: TASK-94
 title: Build macOS, Windows and Linux binaries for releases with GitHub Actions
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-26T12:29:00Z'
-updated_date: '2026-12-26T13:02:00Z'
+updated_date: '2026-12-26T13:32:00Z'
 labels:
   - ci
 dependencies: []
