@@ -4,7 +4,7 @@ title: 'CLI: Definition of Done flags on task create and edit'
 status: In Progress
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-26T18:33:00Z'
+updated_date: '2026-12-26T18:35:00Z'
 labels:
   - feat
 dependencies: []
@@ -31,3 +31,9 @@ Tickets carry a Definition of Done checklist (between DOD:BEGIN and DOD:END), an
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Spec: CLI-015. Golden files recorded from Backlog.md 1.55.3 in a scratch repository. Two shared differences found and closed for acceptance criteria too: the section goes with its last item, and a blank item adds nothing. flow-deliver now says to tick the items that hold.
+<!-- SECTION:NOTES:END -->
