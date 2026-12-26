@@ -4,11 +4,12 @@ title: 'TUI: tick checklist items on the ticket view'
 status: To Do
 assignee: []
 created_date: '2026-12-11T19:46:00Z'
-updated_date: '2026-12-11T19:46:00Z'
+updated_date: '2026-12-26T18:15:00Z'
 labels:
   - feat
 dependencies:
   - TASK-27
+release: 0.4.0
 ---
 
 ## Description
