@@ -4,7 +4,7 @@ title: Releases tab in Web UI preselects next planned version when available
 status: To Do
 assignee: []
 created_date: '2026-12-26T18:10:00Z'
-updated_date: '2026-12-26T18:10:00Z'
+updated_date: '2026-12-26T18:11:00Z'
 labels: []
 dependencies: []
 ---
@@ -14,6 +14,11 @@ dependencies: []
 <!-- SECTION:DESCRIPTION:BEGIN -->
 today, Releases tab always starts with Version "unreleased" preselected.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 When there is a planned version underway, the version field holds the next planned release as default
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
