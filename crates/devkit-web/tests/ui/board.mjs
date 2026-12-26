@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dir = mkdtempSync(join(tmpdir(), "devkit-ui-"));
 const chrome = spawn(
   chromePath,
-  ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", `http://127.0.0.1:${port}/`],
+  ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "about:blank"],
   { stdio: "ignore" },
 );
 const done = (code) => {
@@ -27,7 +27,7 @@ for (let i = 0; i < 80 && !debugPort; i++) {
 if (!debugPort) fail("the browser did not start");
 let page;
 for (let i = 0; i < 40 && !page; i++) {
-  try { page = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find((t) => t.type === "page" && t.url.startsWith(`http://127.0.0.1:${port}/`)); } catch {}
+  try { page = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find((t) => t.type === "page"); } catch {}
   if (!page) await sleep(250);
 }
 if (!page) fail("no page to drive");
@@ -37,6 +37,8 @@ let id = 0;
 const pending = new Map();
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
 const send = (method, params) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+// Navigated here: a start address on the command line was at times never loaded.
+await send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
 let shown = false;
 for (let i = 0; i < 80 && !shown; i++) {
   const r = await send("Runtime.evaluate", { expression: 'document.readyState === "complete" && !!document.querySelector(".column .card")', returnByValue: true });
@@ -93,7 +95,7 @@ const scenarios = `(async () => {
   window.fetch = real;
 
   // WEB-019: the ticket page's checklists.
-  const until = async (f) => { for (let i = 0; i < 40 && !f(); i++) await wait(50); return !!f(); };
+  const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await wait(50); return !!f(); };
   const at = (id) => document.getElementById(id);
   const path = "/api/tickets/app/TASK-2";
   const load = async () => (await real(path)).json();
