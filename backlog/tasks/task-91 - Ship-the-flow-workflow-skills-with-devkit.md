@@ -1,10 +1,10 @@
 ---
 id: TASK-91
 title: Ship the flow workflow skills with devkit
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T12:22:00Z'
-updated_date: '2026-12-26T12:22:00Z'
+updated_date: '2026-12-26T12:26:00Z'
 labels:
   - feat
 dependencies: []
@@ -32,6 +32,12 @@ Move the six flow skills (triage, spec, design, adr, deliver, review) from the a
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Move the skills to skills/<name>/ (devkit from plugin/, flow-* from ai-skills 9761a9f), rename flow:x to flow-x, drop the backlog alternative, add the no-subagent fallback. Delivered in one commit with TASK-92, which reads the same files.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
