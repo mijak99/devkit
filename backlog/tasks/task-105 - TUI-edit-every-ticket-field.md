@@ -1,10 +1,10 @@
 ---
 id: TASK-105
 title: 'TUI: edit every ticket field'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T18:18:00Z'
 labels:
   - feat
 dependencies: []
