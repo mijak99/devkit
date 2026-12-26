@@ -1,10 +1,10 @@
 ---
 id: TASK-109
 title: 'Web: check findings, matrix and renumber'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T19:10:00Z'
+updated_date: '2026-12-26T20:33:00Z'
 labels:
   - feat
 dependencies:
