@@ -1,10 +1,10 @@
 ---
 id: TASK-98
 title: Describe how to upgrade devkit in the README
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T15:05:00Z'
-updated_date: '2026-12-26T15:08:00Z'
+updated_date: '2026-12-26T15:09:00Z'
 labels:
   - docs
 dependencies: []
