@@ -1,10 +1,10 @@
 ---
 id: TASK-82
 title: CLAUDE.md at init
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-21T15:17:00Z'
-updated_date: '2026-12-26T12:45:00Z'
+updated_date: '2026-12-26T13:16:00Z'
 labels:
   - feat
 dependencies:
