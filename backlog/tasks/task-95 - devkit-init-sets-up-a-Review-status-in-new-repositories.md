@@ -1,10 +1,10 @@
 ---
 id: TASK-95
 title: devkit init sets up a Review status in new repositories
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T12:39:00Z'
-updated_date: '2026-12-26T12:49:00Z'
+updated_date: '2026-12-26T13:16:00Z'
 labels:
   - feat
 dependencies: []
