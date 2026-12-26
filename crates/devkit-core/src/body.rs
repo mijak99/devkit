@@ -222,7 +222,8 @@ impl Body {
     }
 
     /// Deletes the items numbered `indexes` (all as numbered now, none
-    /// removed unless every one exists) and renumbers the rest from 1.
+    /// removed unless every one exists) and renumbers the rest from 1. The
+    /// section goes with its last item, as in Backlog.md.
     pub fn remove_items(&mut self, list: Checklist, indexes: &[u32]) -> Result<()> {
         let mut gone = Vec::new();
         for &index in indexes {
@@ -260,7 +261,44 @@ impl Body {
         for (s, e, n) in edits.into_iter().rev() {
             self.text.replace_range(s..e, &n.to_string());
         }
+        if n == 0 && !indexes.is_empty() && self.text[a..b].trim().is_empty() {
+            self.remove_section(Part::Checklist(list));
+        }
         Ok(())
+    }
+
+    /// Deletes a part's heading and everything up to the next heading, unless
+    /// there is text beside the part's own markers.
+    fn remove_section(&mut self, part: Part) {
+        let all = lines(&self.text);
+        let headings = self.headings(&all);
+        let Some(i) = headings.iter().position(|(_, t)| *t == part.title()) else {
+            return;
+        };
+        let start = all[headings[i].0].start;
+        let next = headings.get(i + 1).map(|(l, _)| all[*l].start);
+        let end = next.unwrap_or(self.text.len());
+        let (begin, close) = (
+            format!("<!-- {}:BEGIN -->", part.marker()),
+            format!("<!-- {}:END -->", part.marker()),
+        );
+        let own = |l: &Line| {
+            let s = self.text[l.start..l.content_end].trim();
+            s.is_empty() || s == begin || s == close
+        };
+        if !all
+            .iter()
+            .filter(|l| l.start > start && l.start < end)
+            .all(own)
+        {
+            return;
+        }
+        self.text.replace_range(start..end, "");
+        // The last section went: the blank line before it goes too.
+        let blank = format!("{0}{0}", self.eol);
+        if next.is_none() && self.text.ends_with(&blank) {
+            self.text.truncate(self.text.len() - self.eol.len());
+        }
     }
 
     /// Appends an unchecked item numbered one above the highest; returns its
@@ -569,6 +607,31 @@ mod tests {
                 .contains("<!-- AC:BEGIN -->\n- [x] #1 Second\n- [ ] #2 Third\n<!-- AC:END -->")
         );
         assert!(b.remove_items(Checklist::AcceptanceCriteria, &[3]).is_err());
+    }
+
+    // CLI-011
+    #[test]
+    fn the_section_goes_with_its_last_item_but_other_text_stays() {
+        let mut b = Body::new("## Acceptance Criteria\n- [ ] #1 A\n\n## Notes\nx\n", "\n");
+        b.remove_items(Checklist::AcceptanceCriteria, &[1]).unwrap();
+        assert_eq!(b.as_str(), "## Notes\nx\n");
+
+        // Renumbering #10 shortens the text; the section is still there.
+        let items = |r: std::ops::RangeInclusive<u32>| {
+            r.map(|i| format!("- [ ] #{i} A\n")).collect::<String>()
+        };
+        let mut b = Body::new(&format!("## Acceptance Criteria\n{}", items(1..=10)), "\n");
+        b.remove_items(Checklist::AcceptanceCriteria, &[1]).unwrap();
+        assert_eq!(
+            b.as_str(),
+            format!("## Acceptance Criteria\n{}", items(1..=9))
+        );
+
+        let beside =
+            "## Acceptance Criteria\nKeep me\n<!-- AC:BEGIN -->\n- [ ] #1 A\n<!-- AC:END -->\n";
+        let mut b = Body::new(beside, "\n");
+        b.remove_items(Checklist::AcceptanceCriteria, &[1]).unwrap();
+        assert_eq!(b.as_str(), beside.replace("- [ ] #1 A\n", ""));
     }
 
     // CLI-011

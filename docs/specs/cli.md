@@ -79,7 +79,7 @@ Status: approved
 
 ### CLI-011: Remove an acceptance criterion
 Status: approved
-`task edit --remove-ac <n>` SHALL delete acceptance criterion `n` and renumber the criteria after it, so they run from 1 without a gap. Several numbers, comma-separated or repeated, SHALL all refer to the numbering before the edit. A number with no criterion SHALL be an error with nothing written (CLI-004). The web UI SHALL offer the same removal.
+`task edit --remove-ac <n>` SHALL delete acceptance criterion `n` and renumber the criteria after it, so they run from 1 without a gap. Several numbers, comma-separated or repeated, SHALL all refer to the numbering before the edit. A number with no criterion SHALL be an error with nothing written (CLI-004). Removing the last criterion SHALL remove the section, unless it holds other text. A blank `--ac` adds nothing. The web UI SHALL offer the same removal.
 
 #### Scenario: Remove the first of three
 - GIVEN a ticket with criteria #1 A, #2 B, #3 C
@@ -90,6 +90,15 @@ Status: approved
 - GIVEN criteria #1 A, #2 B, #3 C
 - WHEN `task edit 1 --remove-ac 1,3` runs
 - THEN the ticket holds only #1 B
+
+### CLI-015: Definition of Done items
+Status: approved
+`task create` and `task edit` SHALL take `--dod <item>`, repeatable, adding an item to the ticket's Definition of Done, on create after the items the configuration adds. `task edit` SHALL take `--check-dod`, `--uncheck-dod` and `--remove-dod` with item numbers, comma-separated or repeated, which behave as `--check-ac`, `--uncheck-ac` and `--remove-ac` do for acceptance criteria (CLI-011). Each flag SHALL write the same content as Backlog.md's flag of the same name; a blank item adds nothing.
+
+#### Scenario: A number that names no item
+- GIVEN a ticket with one Definition of Done item
+- WHEN `task edit 1 --check-dod 1,9` runs
+- THEN it exits 1 naming item 9, and item 1 is not checked
 
 ### CLI-006: MCP adapter
 Status: future

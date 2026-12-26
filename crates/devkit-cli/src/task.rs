@@ -246,6 +246,7 @@ impl Fields {
             notes: self.notes.clone(),
             final_summary: self.final_summary.clone(),
             add_ac: self.ac.clone(),
+            add_dod: self.dod.clone(),
             ..TicketEdit::default()
         }
     }
@@ -387,6 +388,9 @@ pub(crate) fn edit(ws: &Workspace, scope: Option<&SystemDecl>, a: &EditArgs) -> 
         check_ac: a.check_ac.clone(),
         uncheck_ac: a.uncheck_ac.clone(),
         remove_ac: a.remove_ac.clone(),
+        check_dod: a.check_dod.clone(),
+        uncheck_dod: a.uncheck_dod.clone(),
+        remove_dod: a.remove_dod.clone(),
         ..a.fields.edit()
     };
     let text = tickets::edit(ws, sys, &src, &edit).map_err(ctx)?;

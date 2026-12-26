@@ -43,6 +43,11 @@ pub struct TicketEdit {
     pub uncheck_ac: Vec<u32>,
     /// Criteria to delete, numbered as before this edit (CLI-011).
     pub remove_ac: Vec<u32>,
+    /// The same for the Definition of Done (CLI-015).
+    pub add_dod: Vec<String>,
+    pub check_dod: Vec<u32>,
+    pub uncheck_dod: Vec<u32>,
+    pub remove_dod: Vec<u32>,
     /// Position on the board (Backlog.md's `ordinal`).
     pub ordinal: Option<i64>,
 }
@@ -76,10 +81,10 @@ pub fn create(
         title: None,
         ..edit.clone()
     };
-    apply(&mut doc, &sys.name, &cfg, &edit)?;
     for item in &cfg.definition_of_done {
         doc.body_mut().add_item(Checklist::DefinitionOfDone, item);
     }
+    apply(&mut doc, &sys.name, &cfg, &edit)?;
     let path = ws.tickets_dir(sys).join(ticket_file_name(&id, title));
     Ok((id, path, doc.render()))
 }
@@ -246,18 +251,34 @@ fn apply(
     for note in &e.append_notes {
         body.append_section(Section::Notes, note);
     }
-    for (indexes, checked) in [(&e.check_ac, true), (&e.uncheck_ac, false)] {
-        for &i in indexes {
-            body.set_checked(Checklist::AcceptanceCriteria, i, checked)
-                .map_err(|e| e.to_string())?;
+    for (list, check, uncheck, remove, add) in [
+        (
+            Checklist::AcceptanceCriteria,
+            &e.check_ac,
+            &e.uncheck_ac,
+            &e.remove_ac,
+            &e.add_ac,
+        ),
+        (
+            Checklist::DefinitionOfDone,
+            &e.check_dod,
+            &e.uncheck_dod,
+            &e.remove_dod,
+            &e.add_dod,
+        ),
+    ] {
+        for (indexes, checked) in [(check, true), (uncheck, false)] {
+            for &i in indexes {
+                body.set_checked(list, i, checked)
+                    .map_err(|e| e.to_string())?;
+            }
         }
-    }
-    // Numbers in check, uncheck and remove mean the criteria as they were
-    // before this edit, so the new ones are added last (CLI-011).
-    body.remove_items(Checklist::AcceptanceCriteria, &e.remove_ac)
-        .map_err(|e| e.to_string())?;
-    for ac in &e.add_ac {
-        body.add_item(Checklist::AcceptanceCriteria, ac);
+        // Numbers in check, uncheck and remove mean the items as they were
+        // before this edit, so the new ones are added last (CLI-011).
+        body.remove_items(list, remove).map_err(|e| e.to_string())?;
+        for text in add.iter().filter(|t| !t.trim().is_empty()) {
+            body.add_item(list, text);
+        }
     }
     Ok(())
 }

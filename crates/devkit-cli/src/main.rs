@@ -161,11 +161,11 @@ struct TaskArgs {
 #[derive(Subcommand)]
 enum TaskCmd {
     /// Create a ticket in the current system.
-    Create(CreateArgs),
+    Create(Box<CreateArgs>),
     /// List active tickets grouped by status.
     List(ListArgs),
     /// Change a ticket; nothing is written if any change fails.
-    Edit(EditArgs),
+    Edit(Box<EditArgs>),
     /// Order a ticket on the board: put it before or after another ticket of its column.
     /// `task edit -s` moves it to another column.
     Move(MoveArgs),
@@ -231,6 +231,9 @@ struct Fields {
     /// Add an acceptance criterion (repeatable).
     #[arg(long = "ac", visible_alias = "acceptance-criteria")]
     ac: Vec<String>,
+    /// Add a Definition of Done item (repeatable).
+    #[arg(long)]
+    dod: Vec<String>,
     /// Accepted for Backlog.md compatibility; output is always plain.
     #[arg(long, hide = true)]
     plain: bool,
@@ -266,6 +269,13 @@ struct EditArgs {
     /// the ones after are renumbered.
     #[arg(long, value_delimiter = ',')]
     remove_ac: Vec<u32>,
+    #[arg(long, value_delimiter = ',')]
+    check_dod: Vec<u32>,
+    #[arg(long, value_delimiter = ',')]
+    uncheck_dod: Vec<u32>,
+    /// Delete Definition of Done items by number, as --remove-ac does.
+    #[arg(long, value_delimiter = ',')]
+    remove_dod: Vec<u32>,
 }
 
 #[derive(Args)]

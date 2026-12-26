@@ -315,6 +315,77 @@ fn search_lists_matches_and_validates_json() {
     assert_eq!(out["results"][0]["location"], "active");
 }
 
+/// A file Backlog.md 1.55.3 wrote (tests/fixtures/dod/SOURCE.md).
+fn dod_golden(name: &str) -> String {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/dod");
+    fs::read_to_string(dir.join(format!("{name}.md"))).unwrap()
+}
+
+// CLI-015, CLI-011
+#[test]
+fn dod_flags_write_what_backlog_md_writes() {
+    let r = repo(&[("app", ".")]);
+    let d = r.path();
+    let path = d.join("backlog/tasks/task-5 - Five.md");
+    let undated = |s: &str| {
+        let keep = |l: &&str| !l.starts_with("updated_date:");
+        s.split_inclusive('\n').filter(keep).collect::<String>()
+    };
+    fs::write(&path, dod_golden("0-start")).unwrap();
+    for (flags, golden) in [
+        (
+            &["--dod", "First", "--dod", "  Second  ", "--dod", "a, b"][..],
+            "1-dod",
+        ),
+        (&["--check-dod", "1", "--check-dod", "3"], "2-check-dod"),
+        (&["--uncheck-dod", "1"], "3-uncheck-dod"),
+        (&["--remove-dod", "1"], "4-remove-dod"),
+        (
+            &["--remove-dod", "1", "--check-dod", "2", "--dod", "New"],
+            "5-combined",
+        ),
+        (&["--remove-dod", "1,2"], "6-remove-all"),
+        (&["--remove-ac", "1"], "7-remove-all-ac"),
+        (&["--dod", "Again", "--dod", " "], "8-again"),
+    ] {
+        ok(d, &[&["task", "edit", "5"], flags].concat());
+        let got = fs::read_to_string(&path).unwrap();
+        assert_eq!(undated(&got), undated(&dod_golden(golden)), "{golden}");
+    }
+
+    let before = fs::read_to_string(&path).unwrap();
+    for flag in ["--check-dod", "--uncheck-dod", "--remove-dod"] {
+        let out = devkit(d, &["task", "edit", "5", flag, "1,9"]);
+        assert_eq!(out.status.code(), Some(1));
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(
+            err.contains("Definition of Done") && err.contains('9'),
+            "{err}"
+        );
+    }
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+
+    // On create the items follow the configured ones.
+    let config = d.join("backlog/config.yml");
+    fs::write(&config, CONFIG.replace("tests pass", "Default A")).unwrap();
+    ok(
+        d,
+        &["task", "create", "Six", "-d", "Desc", "--dod", "Extra"],
+    );
+    let got = fs::read_to_string(d.join("backlog/tasks/task-6 - Six.md")).unwrap();
+    let golden = dod_golden("create-defaults");
+    let body = |s: &str| s[s.find("\n---\n").unwrap()..].to_string();
+    assert_eq!(body(&got), body(&golden));
+
+    // The Definition of Done as the file's last section; a blank criterion adds nothing.
+    ok(
+        d,
+        &["task", "edit", "6", "--remove-dod", "1,2", "--ac", " "],
+    );
+    let got = fs::read_to_string(d.join("backlog/tasks/task-6 - Six.md")).unwrap();
+    assert_eq!(body(&got), body(&dod_golden("remove-last-section")));
+}
+
 // CLI-014, CLI-010
 #[test]
 fn a_ticket_is_ordered_within_its_column() {
@@ -568,7 +639,7 @@ fn failing_edit_changes_nothing() {
     let out = devkit(d, &["task", "edit", "404", "-s", "Done"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("404"));
-    let out = devkit(d, &["task", "edit", "1", "--dod", "x"]);
+    let out = devkit(d, &["task", "edit", "1", "--clear-ac"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("backlog"));
     assert_eq!(fs::read(ticket(d)).unwrap(), before);

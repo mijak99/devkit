@@ -43,6 +43,6 @@ Autonomous mode only skips the pause, never the artifacts: spec, design, and ADR
 
 ## Definition of Done
 
-Label set; spec/design/ADR current and describing the end state; tests pass and cover requirement IDs; independent review run, blockers fixed, other findings fixed or noted; commit follows convention with `Task:` and `Req:` trailers; ticket notes appended and final summary written; status Review (the user closes it to Done).
+Label set; spec/design/ADR current and describing the end state; tests pass and cover requirement IDs; independent review run, blockers fixed, other findings fixed or noted; commit follows convention with `Task:` and `Req:` trailers; ticket notes appended and final summary written; acceptance criteria and Definition of Done items that hold ticked (`--check-ac`, `--check-dod`); status Review (the user closes it to Done).
 
 <!-- ISO27001 hook: compliance overlay adds DoD items here (security review recorded, evidence linked) for tickets labelled `security`. -->

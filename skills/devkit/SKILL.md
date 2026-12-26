@@ -34,7 +34,7 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit skills install [--project] [--force]` | write this guide and the flow skills to `.claude/skills` and `.agents/skills`, in the home folder or the repository; run it again after upgrading devkit |
 | `devkit instructions [topic]` | this guide, or one section of it |
 
-`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`, `--remove-ac n` (delete a criterion; the later ones are renumbered). Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags.
+`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`, `--remove-ac n` (delete a criterion; the later ones are renumbered), and the same for the Definition of Done: `--dod`, `--check-dod n`, `--uncheck-dod n`, `--remove-dod n`. Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags.
 
 In a repository with several systems, a command acts on `--system <name>`, else the system containing the working directory. Reads with neither cover every system; writes fail and list the systems.
 
