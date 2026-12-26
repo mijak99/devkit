@@ -4,7 +4,7 @@ title: 'TUI: search results across tickets, requirements, ADRs and design'
 status: In Progress
 assignee: []
 created_date: '2026-11-22T19:09:00Z'
-updated_date: '2026-12-26T18:55:00Z'
+updated_date: '2026-12-26T18:58:00Z'
 labels:
   - feat
 dependencies: []
@@ -31,3 +31,9 @@ The board's / search narrows tickets only, so a requirement, ADR or design doc n
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Spec: TUI-014 (a separate list; TUI-006 keeps the board's narrowing search) and CLI-009 (ID without its dash; the item named by the query first, in every UI). Key F.
+<!-- SECTION:NOTES:END -->
