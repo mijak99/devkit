@@ -1,5 +1,5 @@
 # Architecture
-Specs: STORE, SYS, CLI, LINK, TRACE, CHECK, IDS, GIT, REL, MIGR, WEB, TUI, AGENT, GATE
+Specs: STORE, SYS, CLI, LINK, TRACE, CHECK, IDS, GIT, REL, MIGR, WEB, TUI, AGENT, GATE, INST
 
 ## Context
 
@@ -31,6 +31,7 @@ One Rust binary ([ADR 0001](../adr/0001-rust-single-binary.md)) built from five 
 - **skills**: the usage guide and the flow workflow as agent skills, embedded in the binary and installed by it ([ADR 0030](../adr/0030-workflow-skills-ship-with-devkit.md)): [cli.md](cli.md#agent-guidance).
 - **web**: local HTTP API over core, change notification to open pages, and the embedded single-page UI (board, planning, releases, item pages, search, configuration): [web.md](web.md).
 - **tui**: the terminal board (view, search, edit, move and create tickets) over core, with no server: [tui.md](tui.md), [tui-ux.md](tui-ux.md).
+- **install scripts**: put a released binary on a user's machine; published with each release, outside the binary: [install.md](install.md).
 
 ## Data & state
 

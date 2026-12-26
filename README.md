@@ -50,7 +50,23 @@ From these, and the references in the documents and tests, devkit can answer whi
 
 ## Install
 
-**Download** the archive for your platform from [Releases](https://github.com/mijak99/devkit/releases) (releases after 0.2.0 have them), unpack it and put `devkit` (`devkit.exe`) in a folder on your `PATH`:
+One command installs the latest release for your user, without administrator rights (from release 0.3.0; earlier releases have no binaries).
+
+macOS and Linux, to `~/.local/bin`:
+
+```sh
+curl -fsSL https://github.com/mijak99/devkit/releases/latest/download/install.sh | sh
+```
+
+Windows, in PowerShell, to `%LOCALAPPDATA%\Programs\devkit`, which it adds to your `PATH`:
+
+```powershell
+irm https://github.com/mijak99/devkit/releases/latest/download/install.ps1 | iex
+```
+
+Run it again to upgrade. It checks the download against the release's checksum, and replaces an installed devkit only when the new one runs. To choose a version, set `DEVKIT_VERSION`: `curl ... | DEVKIT_VERSION=0.3.0 sh`, or `$env:DEVKIT_VERSION = '0.3.0'` before the PowerShell command (it holds until you close that window). To read the scripts first: [install.sh](install/install.sh), [install.ps1](install/install.ps1).
+
+**Or download** the archive for your platform from [Releases](https://github.com/mijak99/devkit/releases), unpack it and put `devkit` (`devkit.exe`) in a folder on your `PATH`:
 
 | Platform | Archive |
 |---|---|
@@ -59,7 +75,7 @@ From these, and the references in the documents and tests, devkit can answer whi
 | macOS, Apple silicon | `devkit-<version>-aarch64-apple-darwin.tar.gz` |
 | macOS, Intel | `devkit-<version>-x86_64-apple-darwin.tar.gz` |
 
-`SHA256SUMS` holds their checksums. The binaries are not signed, so Windows and macOS may warn about them; on macOS, `xattr -d com.apple.quarantine devkit` lifts the block.
+`SHA256SUMS` holds their checksums. With the [GitHub CLI](https://cli.github.com), `gh attestation verify <file> --repo mijak99/devkit` checks that this repository's release workflow built an archive or install script. The binaries are not signed, so Windows and macOS may warn about them; on macOS, `xattr -d com.apple.quarantine devkit` lifts the block.
 
 **Or build it**, with Rust and a C compiler (see [Build](#build)):
 
@@ -180,7 +196,7 @@ A release is a git tag on `main`; devkit makes it from a plan (`backlog/releases
 4. **Bump the version** in `Cargo.toml`, run the checks above, which also update `Cargo.lock`, and commit it all.
 5. **Push `main`** and wait for CI to pass.
 6. **Make the release** with everything committed: `devkit release create devkit 1.2.0`. It tags `HEAD` and then commits the tickets it changed, if any. It pushes nothing.
-7. **Push both:** `git push origin main v1.2.0`. The tag starts [release.yml](.github/workflows/release.yml), which tests and builds devkit for each platform and then publishes the GitHub release, with the tag's message, the archives and their checksums. If one platform fails, nothing is published.
+7. **Push both:** `git push origin main v1.2.0`. The tag starts [release.yml](.github/workflows/release.yml), which tests and builds devkit for each platform and then publishes the GitHub release, with the tag's message, the archives, the [install scripts](docs/design/install.md) and their checksums. If one platform fails, nothing is published. Last, it installs the published release with the commands under [Install](#install); if that fails, the release is out but its installation is broken.
 
 To try the builds without publishing, for instance before step 6, run `gh workflow run release.yml` once `main` is pushed; the archives are on the run's page.
 

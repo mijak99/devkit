@@ -69,17 +69,46 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # For the attestation.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      - run: |
+          cp install/install.sh install/install.ps1 dist/
+          cd dist && sha256sum -- * > SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           # The checkout may hold the tag without its message.
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          (cd dist && sha256sum -- * > SHA256SUMS)
           gh release create "$TAG" dist/* --verify-tag --notes-from-tag --title "devkit ${TAG#v}"
+
+  # The README's own commands, against the release that was just published.
+  install:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os != 'Windows'
+        run: |
+          sh -c "$(grep -m 1 '^curl .*/install.sh | sh$' README.md)"
+          test "$("$HOME/.local/bin/devkit" --version)" = "devkit ${GITHUB_REF_NAME#v}"
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Invoke-Expression (Select-String '^irm .*/install.ps1 \| iex$' README.md | Select-Object -First 1).Line
+          $version = & "$env:LOCALAPPDATA\Programs\devkit\devkit.exe" --version
+          if ($version -ne "devkit $($env:GITHUB_REF_NAME.Substring(1))") { throw "installed: $version" }
