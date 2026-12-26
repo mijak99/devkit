@@ -4,10 +4,11 @@ title: Web milestone and settings writes are not committed when auto_commit is t
 status: In Progress
 assignee: []
 created_date: '2026-12-11T17:59:00Z'
-updated_date: '2026-12-26T18:06:00Z'
+updated_date: '2026-12-26T18:13:00Z'
 labels:
   - fix
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
