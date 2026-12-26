@@ -1,10 +1,10 @@
 ---
 id: TASK-107
 title: 'TUI: releases view, and make a release'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T20:32:00Z'
+updated_date: '2026-12-26T21:48:00Z'
 labels:
   - feat
 dependencies: []
