@@ -1,10 +1,10 @@
 ---
 id: TASK-76
 title: Web milestone and settings writes are not committed when auto_commit is true
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T17:59:00Z'
-updated_date: '2026-12-11T19:46:00Z'
+updated_date: '2026-12-26T18:06:00Z'
 labels:
   - fix
 dependencies: []
