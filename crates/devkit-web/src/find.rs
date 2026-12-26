@@ -18,6 +18,7 @@ pub(crate) fn filter_from(query: &str) -> Filter {
         milestone: p("milestone"),
         assignee: p("assignee"),
         priority: p("priority"),
+        release: None,
     }
 }
 

@@ -80,7 +80,7 @@ Line breaks are kept as written. Acceptance criteria and Definition of Done show
 ## Search and filter
 
 - `/` opens a search line on the last line of the screen, so the board stays in view. Typing narrows the board as the person types; Enter keeps the words and returns to the board, Esc discards the line.
-- `f` asks which filter (label, assignee, milestone, priority) and then offers the values the shown system's tickets use, with Any first. Values match ignoring case. Filters and words combine; a ticket is shown only when it matches all.
+- `f` asks which filter (label, assignee, milestone, priority, release) and then offers the values the shown system's tickets use, with Any first and releases from the highest version down. Values match ignoring case. Filters and words combine; a ticket is shown only when it matches all.
 - The top line shows what is in force, for example `/lock  label:fix`. `Esc` on the board clears all. Column counts show the tickets shown.
 - When nothing matches, the columns are empty and the middle of the board says "no ticket matches".
 - The selection stays on its ticket while it is shown; when it is not, it stays at the same place in its column, or on the last card there.

@@ -2,6 +2,7 @@
 
 use super::{App, Choice, EditRequest, Effect, FILTERS, Field, Modal, Prompt, Then, list};
 use devkit_core::item::{Kind, Location};
+use devkit_core::releases;
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
 use devkit_core::{Error, Section, TicketDoc};
@@ -191,6 +192,7 @@ impl App {
                         "label" => t.labels,
                         "assignee" => t.assignee,
                         "milestone" => t.milestone.into_iter().collect(),
+                        "release" => t.release.into_iter().collect(),
                         _ => t.priority.into_iter().collect(),
                     };
                     for v in have {
@@ -199,7 +201,11 @@ impl App {
                         }
                     }
                 }
-                values.sort();
+                if key == "release" {
+                    values.sort_by(|a, b| releases::compare(b, a));
+                } else {
+                    values.sort();
+                }
                 values.insert(0, "Any".into());
                 self.modal = Some(Modal::Choice(Choice {
                     label: format!("Filter {key}"),

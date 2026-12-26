@@ -105,7 +105,7 @@ pub struct EditRequest {
     pub text: String,
 }
 
-pub const FILTERS: [&str; 4] = ["label", "assignee", "milestone", "priority"];
+pub const FILTERS: [&str; 5] = ["label", "assignee", "milestone", "priority", "release"];
 const PRIORITIES: [&str; 4] = ["high", "medium", "low", "none"];
 const MESSAGE_SECONDS: u64 = 4;
 
@@ -266,6 +266,7 @@ impl App {
             assignee: get("assignee"),
             milestone: get("milestone"),
             priority: get("priority"),
+            release: get("release"),
         }
     }
 

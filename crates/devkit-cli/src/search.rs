@@ -48,6 +48,7 @@ pub fn run(ws: &Workspace, scope: Option<&SystemDecl>, a: &SearchArgs) -> Result
         milestone: a.milestone.clone(),
         assignee: a.assignee.clone(),
         priority: a.priority.clone(),
+        release: None,
     };
     let q = Query::new(&a.query.join(" "), a.kind.as_deref(), systems, filter)?;
     let hits = search::search(ws, &q);

@@ -18,6 +18,7 @@ pub struct Filter {
     pub milestone: Option<String>,
     pub assignee: Option<String>,
     pub priority: Option<String>,
+    pub release: Option<String>,
 }
 
 impl Filter {
@@ -28,6 +29,7 @@ impl Filter {
             &self.milestone,
             &self.assignee,
             &self.priority,
+            &self.release,
         ]
         .iter()
         .any(|f| f.is_some())
@@ -47,6 +49,7 @@ impl Filter {
         one(&self.status, &t.status)
             && one(&self.milestone, &t.milestone)
             && one(&self.priority, &t.priority)
+            && one(&self.release, &t.release)
             && any(&self.label, &t.labels)
             && any(&self.assignee, &t.assignee)
     }

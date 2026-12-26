@@ -522,6 +522,43 @@ fn words_and_a_filter_narrow_the_board() {
 
 // TUI-006
 #[test]
+fn a_release_filter_offers_the_highest_version_first_and_combines() {
+    let dir = repo(true);
+    for (id, name, release) in [
+        ("task-1", "One", "0.10.0"),
+        ("task-2", "Two", "0.9.0"),
+        ("task-3", "Three", "0.10.0"),
+    ] {
+        let t =
+            file(dir.path(), id).replacen("labels:", &format!("release: {release}\nlabels:"), 1);
+        write(dir.path(), &format!("backlog/tasks/{id} - {name}.md"), &t);
+    }
+    write(
+        dir.path(),
+        "backlog/tasks/task-4 - Four.md",
+        &ticket("TASK-4", "To Do", None, "", "Lock windows"),
+    );
+    let mut a = app(dir.path());
+    press(&mut a, "f");
+    let at = options(&a).iter().position(|o| o == "release").unwrap();
+    for _ in 0..at {
+        code(&mut a, KeyCode::Down);
+    }
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(options(&a), ["Any", "0.10.0", "0.9.0"]);
+    code(&mut a, KeyCode::Down);
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 0), ["TASK-1"]);
+    assert_eq!(ids(&a, 1), ["TASK-3"]);
+    assert!(screen(&mut a, 100, 20).contains("release:0.10.0"));
+    press(&mut a, "/lock");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a, 0), ["TASK-1"]);
+    assert!(ids(&a, 1).is_empty(), "words and the release combine");
+}
+
+// TUI-006
+#[test]
 fn cancelling_a_search_restores_the_board_and_nothing_matching_says_so() {
     let dir = repo(true);
     let mut a = app(dir.path());

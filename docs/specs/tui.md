@@ -90,12 +90,17 @@ From the board or the ticket view a person SHALL be able to edit a ticket's titl
 
 ### TUI-006: Search and filter
 Status: approved
-A person SHALL be able to type words that narrow the board to the tickets whose ID, title or text hold every word, ignoring case, and to set a label, assignee, milestone or priority filter that narrows it to the tickets matching all filters set. Words and filters SHALL combine and use the matching of `search` (CLI-009, WEB-006). The columns SHALL keep showing, with the number of tickets shown, and the words and filters in force SHALL be shown on the board until cleared. Moving a ticket within a column while the board is narrowed SHALL place it relative to the cards shown (TUI-003).
+A person SHALL be able to type words that narrow the board to the tickets whose ID, title or text hold every word, ignoring case, and to set a label, assignee, milestone, priority or release filter that narrows it to the tickets matching all filters set. Words and filters SHALL combine and use the matching of `search` (CLI-009, WEB-006). The columns SHALL keep showing, with the number of tickets shown, and the words and filters in force SHALL be shown on the board until cleared. Moving a ticket within a column while the board is narrowed SHALL place it relative to the cards shown (TUI-003).
 
 #### Scenario: Words and a filter
 - GIVEN tickets where two hold "lock", one of which is labelled `fix`
 - WHEN the words "lock" and the label `fix` are set
 - THEN only the labelled one is shown, and clearing the filter shows both
+
+#### Scenario: Release filter
+- GIVEN tickets in releases `0.9.0` and `0.10.0` and one in no release
+- WHEN a person filters on release
+- THEN `0.10.0` is offered before `0.9.0`, and choosing it shows only the tickets in that release
 
 #### Scenario: Nothing matches
 - GIVEN words that no ticket holds

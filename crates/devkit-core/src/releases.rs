@@ -443,7 +443,7 @@ fn version_of<'a>(pattern: &str, tag: &'a str) -> Option<&'a str> {
 /// never counts as the latest release), then a version with a pre-release
 /// suffix below the same version without one, suffixes dot-separated part by
 /// part with numbers below words.
-pub(crate) fn compare(a: &str, b: &str) -> Ordering {
+pub fn compare(a: &str, b: &str) -> Ordering {
     fn split(s: &str) -> (&str, Option<&str>) {
         s.split_once('-').map_or((s, None), |(c, p)| (c, Some(p)))
     }
