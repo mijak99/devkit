@@ -4,7 +4,7 @@ title: Allocate ticket and ADR IDs above those on other branches
 status: In Progress
 assignee: []
 created_date: '2026-12-26T17:42:00Z'
-updated_date: '2026-12-26T17:45:00Z'
+updated_date: '2026-12-26T17:46:00Z'
 labels:
   - feat
 dependencies: []
@@ -40,10 +40,22 @@ Not covered: requirement IDs, which need a content search across refs; two peopl
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. git.rs: added_files(dir, folders): one git log --branches --remotes --no-renames --diff-filter=A --name-only -z, literal pathspecs, GIT_NO_LAZY_FETCH=1; empty outside a repository.
+2. next_ticket_id and next_id (ADR) take the highest of the items and those file names; next_ticket_id returns a Result. Callers: tickets::create, renumber::plan, devkit next.
+3. Tests (IDS-001, IDS-003): number on another local branch, on a remote-tracking branch, archived there, deleted; no repository; repository without commits; renumber on a branch with main ahead.
+4. README: section for teams (renumber on the branch before merging, check in CI on the merge result, branches up to date).
+5. On approval: ADR 0032 Accepted, ADR 0012 Superseded by 0032. TASK-35's decision on check_active_branches stands.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec required (change IDS-001; IDS-003 uses the same allocation). Needs an ADR superseding 0012.
 Risk: ambiguity low, impact radius high (every ticket and ADR creation), reversibility easy, UI impact none.
 Open for design: TASK-35 decided that check_active_branches, active_branch_days and remote_operations are unsupported. Decide whether check_active_branches switches this on or off, after checking its semantics in Backlog.md, and update TASK-35 if so.
+
+Spec: IDS-001. Design: git log instead of the git ls-tree in the description. Measured on Windows, 500 branches, 20,500 commits, 1,000 tickets: git log 0.3 s, cat-file --batch 1.7 s, ls-tree per branch 1.3 s for 50 branches. devkit next task before the change: 0.04 s (warm).
 <!-- SECTION:NOTES:END -->
