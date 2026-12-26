@@ -4,11 +4,12 @@ title: Install devkit from the GitHub release with one command
 status: To Do
 assignee: []
 created_date: '2026-12-26T12:57:00Z'
-updated_date: '2026-12-26T12:57:00Z'
+updated_date: '2026-12-26T12:58:00Z'
 labels:
   - feat
 dependencies:
   - TASK-94
+release: 0.3.0
 ---
 
 ## Description
