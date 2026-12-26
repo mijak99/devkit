@@ -234,3 +234,12 @@ A ticket the web UI creates, edits, moves, archives or unarchives SHALL be commi
 - GIVEN `auto_commit: true` and a pre-commit hook that fails
 - WHEN a card is moved
 - THEN the ticket's file is written, no commit is made and the page shows "written but not committed"
+
+### WEB-019: Checklists on a ticket
+Status: approved
+A ticket's page SHALL let a person tick and untick each acceptance criterion and Definition of Done item, add one and remove one, writing what `task edit` writes for the same item (CLI-011, CLI-015). A click on an item of a ticket whose file changed after it was shown SHALL be refused with nothing written, and the page SHALL then show the items as they are. Checkboxes in rendered text SHALL be read-only.
+
+#### Scenario: Changed on disk
+- GIVEN a ticket page showing Definition of Done items #1 A and #2 B, and #1 is removed in an editor
+- WHEN the box of #1 is clicked before the page has updated
+- THEN no file is written and the page shows #1 B

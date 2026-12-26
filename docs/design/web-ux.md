@@ -42,7 +42,7 @@ A rail on the left holds **Board**, **Planning**, **Releases**, **Search** and *
 ## Creating and editing
 
 - **New ticket** opens the ticket reader with the title and status fields; only the title is required. With several systems selected, a **System** choice also sets the statuses offered. Status defaults to the configured default; the Definition of Done defaults are added as `task create` adds them. **Create** makes the ticket, and the reader then shows it with all its fields.
-- Clicking a card opens the ticket reader beside the board. It shows and edits every field the CLI edits: title, status, labels, assignee, milestone, blockers, description, acceptance criteria (check, uncheck, add, remove), implementation plan, notes (edit, or append without touching earlier text), final summary. **Open full page** in its menu shows the same reader at the ticket's item address.
+- Clicking a card opens the ticket reader beside the board. It shows and edits every field the CLI edits: title, status, labels, assignee, milestone, blockers, description, acceptance criteria and Definition of Done (check, uncheck, add, remove), implementation plan, notes (edit, or append without touching earlier text), final summary. **Open full page** in its menu shows the same reader at the ticket's item address.
 - A field saves when it loses focus, writing only that field, and shows **Saved** or the reason it was refused. Esc closes the reader; there is no Save, Cancel or discard prompt ([web-workspace-ux.md](web-workspace-ux.md)).
 - Server messages appear beside the field as the CLI states them ("unknown status `Bogus`; statuses: …").
 

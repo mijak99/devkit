@@ -189,12 +189,12 @@ fn a_move_on_a_large_repository_is_quick() {
     assert_eq!(get(port, "/api/tickets/app/TASK-4")["status"], "Done");
 }
 
-// WEB-017: in a real browser, so it is ignored by default. Run it with
+// WEB-017, WEB-019: in a real browser, so it is ignored by default. Run it with
 // `cargo test -p devkit-web -- --ignored`; it needs Node 22 or newer and Chrome
 // or Edge (DEVKIT_CHROME names the program when it is not in a usual place).
 #[test]
 #[ignore = "needs node and a browser"]
-fn the_board_answers_a_drop_at_once() {
+fn the_page_in_a_browser() {
     let usual = [
         "C:/Program Files/Google/Chrome/Application/chrome.exe",
         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -400,6 +400,38 @@ fn board_and_moves() {
     );
     assert_eq!(s, 400);
     assert!(body.contains("unknown status `Bogus`"), "{body}");
+}
+
+// WEB-019, WEB-005: a checklist edit is the core's, and a stale one is refused.
+#[test]
+fn checklist_items_are_ticked_added_and_removed() {
+    let r = repo();
+    let d = r.path();
+    let port = start(d);
+    let path = "/api/tickets/app/TASK-1";
+    let put = |version: &Value, edit: Value| {
+        let body = json!({"version": version, "edit": edit});
+        let (s, body) = call(port, "PUT", path, Some(&body), &[]);
+        (s, serde_json::from_str::<Value>(&body).unwrap())
+    };
+    let first = get(port, path)["version"].clone();
+    let (s, t) = put(&first, json!({"add_dod": ["A", "B"], "check_ac": [1]}));
+    assert_eq!(s, 200, "{t}");
+    let (s, t) = put(&t["version"], json!({"check_dod": [2]}));
+    assert_eq!(s, 200, "{t}");
+    let (s, t) = put(&t["version"], json!({"remove_dod": [1], "uncheck_ac": [1]}));
+    assert_eq!(s, 200, "{t}");
+    let file = d.join("backlog/tasks/task-1 - One.md");
+    let text = fs::read_to_string(&file).unwrap();
+    let dod = "\n## Definition of Done\n<!-- DOD:BEGIN -->\n- [x] #1 B\n<!-- DOD:END -->\n";
+    assert!(
+        text.contains("- [ ] #1 Works\n") && text.ends_with(dod),
+        "{text}"
+    );
+    let (s, t) = put(&first, json!({"uncheck_dod": [1]}));
+    assert_eq!(s, 409);
+    assert_eq!(t["current"]["definition_of_done"][0]["checked"], true);
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
 }
 
 // WEB-003, WEB-005: edit every field; a stale edit is refused with the current version.

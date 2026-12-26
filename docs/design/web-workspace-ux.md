@@ -1,5 +1,5 @@
 # Web workspace: UX
-Specs: WEB-002, WEB-003, WEB-005, WEB-006, WEB-007, WEB-008, WEB-011, WEB-015
+Specs: WEB-002, WEB-003, WEB-005, WEB-006, WEB-007, WEB-008, WEB-011, WEB-015, WEB-019
 
 How the web UI is laid out and how a ticket is read and edited. The page chrome (rail, header, filters), the palette and the ticket reader are specified here; the content of the board, planning, release, search and settings views is in [web-ux.md](web-ux.md) and [planning-ux.md](planning-ux.md).
 
@@ -42,9 +42,9 @@ How the web UI is laid out and how a ticket is read and edited. The page chrome 
 One component shows a ticket, beside the board (split view) or full width at its item address. Other items (requirements, ADRs, design documents, commits) keep the read-only item page.
 
 - Clicking a card or pressing Enter on it opens the reader on the right; the board stays visible and keeps its scroll position. Esc or the close button closes it. The selected card is highlighted. With several tickets opened in turn, the reader shows the latest one; there is no stack.
-- Sections, top to bottom: title; a facts bar (status, priority, milestone, assignee, labels, blockers); description; acceptance criteria; implementation plan; notes; final summary; relations with their graph; the ticket's file as written (collapsed).
+- Sections, top to bottom: title; a facts bar (status, priority, milestone, assignee, labels, blockers); description; acceptance criteria; Definition of Done; implementation plan; notes; final summary; relations with their graph; the ticket's file as written (collapsed).
 - Text sections show rendered Markdown. Clicking one, or pressing Enter on it, turns it into a text box with the Markdown; leaving it saves it.
-- Acceptance criteria are a checklist: a box checks or unchecks at once, **Add** appends a criterion, and the **×** beside one removes it (CLI-011). Dependencies are edited in the facts bar.
+- Acceptance criteria and the Definition of Done are checklists: a box checks or unchecks at once, **Add** appends an item, and the **×** beside one removes it (CLI-011, CLI-015). Dependencies are edited in the facts bar.
 - **Archive** or **Unarchive** and **Move up / Move down** are in the reader's menu, beside **Open full page**. **Open full page** goes to the item address, which shows the same reader at full width.
 - Below 760px the reader covers the page and **Back** closes it.
 
@@ -52,7 +52,7 @@ One component shows a ticket, beside the board (split view) or full width at its
 
 - A field saves when it loses focus, a checkbox when it changes, and a status choice when chosen. Priority is a choice (none, high, medium, low) saved when chosen. Each save sends the ticket's current version with only that field (WEB-004: the same file content as the equivalent CLI command).
 - A small indicator by the field shows **Saving**, then **Saved**, or the server's reason when it refuses. A refused field keeps what was typed.
-- When the file changed on disk since the reader loaded it, the save is refused (WEB-005) and the reader shows the current value of the field in a notice above the form, with **Use current** and **Keep mine**. **Keep mine** saves the typed value against the current version. A change on disk that touches no field being edited updates the reader in place.
+- When the file changed on disk since the reader loaded it, the save is refused (WEB-005) and the reader shows the current value of the field in a notice above the form, with **Use current** and **Keep mine**. **Keep mine** saves the typed value against the current version. A refused click on a checklist item offers no such choice, because the item's number may mean another one: the list shows the items as they are, marked "Changed on disk, not saved". Clicks may follow each other without waiting; one whose item is no longer at its number when its turn comes is refused the same way, marked "The list changed, not saved". A change on disk that touches no field being edited updates the reader in place.
 - A field being edited is never replaced by a refresh; when the file changes on disk meanwhile, the reader keeps the typed text and the version it was based on, says so, and the save then shows both versions. There is no Save, Cancel or discard confirmation: leaving a field saves it, and Esc inside a field restores the saved value.
 - **New ticket** opens the reader with the title, status and (with several systems) system fields and a **Create** button; the ticket exists once created. Its other fields become editable straight after, and nothing else needs an explicit save.
 

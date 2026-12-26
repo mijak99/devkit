@@ -107,19 +107,42 @@ const mark_ = () => el("span", { class: "state", role: "status" });
 function stateOf(m, kind, msg) { m.textContent = msg || "";
   m.className = "state" + (kind === "bad" ? " bad" : ""); }
 
-// Save one field. Saves queue, so each carries the version the one before returned.
-function saveField(edit, m, onOk) {
+// The checklists filled from `d`, which they then go by (`o.listed`); other fields keep the version
+// they were based on.
+function showLists(d) {
+  const o = state.open;
+  o.listed = d;
+  for (const fn of o.syncs) if (fn.list) fn(d);
+}
+
+// Save one field. Saves queue, so each carries the version the one before returned. An edit that
+// names a checklist item by number passes `holds`: whether, in the ticket the lists show when the
+// edit's turn comes, the number still means the item that was clicked (WEB-019).
+function saveField(edit, m, onOk, holds) {
   const o = state.open;
   const run = async () => {
+    if (holds && !holds(o.listed)) {
+      showLists(o.listed);
+      return stateOf(m, "bad", "The list changed, not saved");
+    }
+    const base = holds ? o.listed.version : o.version;
     stateOf(m, "", "Saving");
     const r = await api("PUT", `/api/tickets/${enc(o.system)}/${enc(o.id)}`,
-      { version: o.version, edit });
+      { version: base, edit });
     if (state.open !== o) return;
+    if (!r.ok && holds) {
+      const current = r.data && r.data.current;
+      showLists(current || o.listed);
+      return stateOf(m, "bad", current ? "Changed on disk, not saved" :
+        r.data ? r.data.error : "saving failed");
+    }
     if (r.status === 409 && r.data && r.data.current) { stateOf(m, "bad", "Changed on disk");
       return stale(r.data.current, edit, m, onOk); }
     if (!r.ok) return stateOf(m, "bad", r.data ? r.data.error : "saving failed");
     stateOf(m, "", "Saved");
-    sync(r.data);
+    // Lists newer than the other fields: those still have to meet the change on disk themselves.
+    if (base !== o.version && holds) showLists(r.data);
+    else sync(r.data);
     if (onOk) onOk();
     refresh();
   };
@@ -199,28 +222,36 @@ function textSection(title, name, opts) {
     opts.after ? opts.after : null);
 }
 
-function acSection() {
+// A checklist of the ticket: `key` is its field, `short` ends the names of its edits (`check_ac`).
+function checklist(title, key, short, one) {
   const o = state.open;
   const m = mark_();
   const rows = el("div", { class: "rows" });
-  const fill = (d) => rows.replaceChildren(...d.acceptance_criteria.map((a) =>
+  const save = (verb, items, at) => saveField({ [`${verb}_${short}`]: [items[at].index] }, m, null,
+    (now) => items.slice(0, at + 1).every((x, i) => now[key][i] && now[key][i].text === x.text));
+  const fill = (d) => rows.replaceChildren(...d[key].map((a, at) =>
     el("div", { class: "ac" },
-    el("input", { type: "checkbox", checked: a.checked, id: `ac${a.index}`, onchange: (e) =>
-      saveField({ [e.target.checked ? "check_ac" : "uncheck_ac"]: [a.index] }, m) }),
-    el("label", { for: `ac${a.index}` }, `#${a.index} ${a.text}`),
-    el("button", { type: "button", class: "rm", title: "Remove this criterion",
-      "aria-label": `Remove criterion ${a.index}`, onclick: () =>
-      saveField({ remove_ac: [a.index] }, m) }, "×"))));
-  fill(o.orig);
-  o.syncs.push((d) => { if (!rows.contains(document.activeElement)) fill(d); });
+    el("input", { type: "checkbox", checked: a.checked, id: `${short}${a.index}`, onchange: (e) =>
+      save(e.target.checked ? "check" : "uncheck", d[key], at) }),
+    el("label", { for: `${short}${a.index}` }, `#${a.index} ${a.text}`),
+    el("button", { type: "button", class: "rm", id: `rm-${short}${a.index}`,
+      title: `Remove this ${one}`, "aria-label": `Remove ${one} ${a.index}`,
+      onclick: () => save("remove", d[key], at) }, "×"))));
   const add = el("input",
-    { type: "text", placeholder: "Add an acceptance criterion",
-    "aria-label": "Add an acceptance criterion" });
+    { type: "text", placeholder: `Add a ${one}`, "aria-label": `Add a ${one}` });
+  o.listed = o.orig;
+  fill(o.orig);
+  const refill = (d) => {
+    const at = rows.contains(document.activeElement) && document.activeElement.id;
+    fill(d);
+    if (at) ($(at) || add).focus();
+  };
+  refill.list = true;
+  o.syncs.push(refill);
   const go = () => { const v = add.value.trim(); if (!v) return; add.value = "";
-    saveField({ add_ac: [v] }, m); };
+    saveField({ [`add_${short}`]: [v] }, m); };
   add.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-  return el("section", { class: "sec", "aria-label": "Acceptance criteria" },
-    el("h2", {}, "Acceptance criteria", m), rows,
+  return el("section", { class: "sec", "aria-label": title }, el("h2", {}, title, m), rows,
     el("div", { class: "add" }, add, el("button", { type: "button", onclick: go }, "Add")));
 }
 
@@ -276,7 +307,9 @@ function ticketBody(t, statuses) {
     text_("Blocked by", "dependencies", (d) => d.dependencies.join(", "), lists("dependencies")));
   o.relations = el("div", { class: "extras" });
   const body = el("div", { class: "ticket" }, facts,
-    textSection("Description", "description"), acSection(),
+    textSection("Description", "description"),
+    checklist("Acceptance criteria", "acceptance_criteria", "ac", "criterion"),
+    checklist("Definition of Done", "definition_of_done", "dod", "Definition of Done item"),
     textSection("Implementation plan", "plan"),
     textSection("Implementation notes", "notes", { after: appendNote() }),
     textSection("Final summary", "final_summary"),
@@ -299,6 +332,7 @@ function sync(d, force) {
   if (!o) return;
   o.orig = d;
   o.version = d.version;
+  o.listed = d;
   for (const n of o.notice.querySelectorAll(".changed")) n.remove();
   if (force) o.editing.clear();
   for (const fn of o.syncs) fn(d);
