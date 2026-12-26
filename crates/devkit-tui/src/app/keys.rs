@@ -19,11 +19,70 @@ impl App {
             self.modal_key(m, k);
             return Effect::None;
         }
-        if matches!(self.view, View::Ticket { .. }) {
-            self.ticket_key(k)
-        } else {
-            self.board_key(k)
+        if k.code == KeyCode::Char('F') {
+            let words = self.found.as_ref().map(|f| f.words.clone());
+            self.modal = Some(Modal::Prompt(Prompt::new(
+                "Find in tickets, requirements, ADRs and design documents",
+                words.unwrap_or_default(),
+                Then::Find,
+            )));
+            return Effect::None;
         }
+        match self.view {
+            View::Board => self.board_key(k),
+            View::Results => self.results_key(k),
+            View::Ticket { .. } | View::Item { .. } => self.page_key(k),
+        }
+    }
+
+    fn results_key(&mut self, k: KeyEvent) -> Effect {
+        let page = usize::from(self.height.saturating_sub(4) / 2).max(1);
+        let Some(f) = &mut self.found else {
+            self.view = View::Board;
+            return Effect::None;
+        };
+        let last = f.hits.len().saturating_sub(1);
+        match k.code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.found = None;
+                self.view = View::Board;
+            }
+            KeyCode::Down | KeyCode::Char('j') => f.at = (f.at + 1).min(last),
+            KeyCode::Up | KeyCode::Char('k') => f.at = f.at.saturating_sub(1),
+            KeyCode::PageDown => f.at = (f.at + page).min(last),
+            KeyCode::PageUp => f.at = f.at.saturating_sub(page),
+            KeyCode::Char('g') => f.at = 0,
+            KeyCode::Char('G') => f.at = last,
+            KeyCode::Char('?') => self.modal = Some(Modal::Help),
+            KeyCode::Enter => {
+                if let Some(n) = f.hits.get(f.at).map(|h| h.0) {
+                    self.open_item(n);
+                }
+            }
+            _ => {}
+        }
+        Effect::None
+    }
+
+    /// Opens item `n`: a ticket in the ticket view, any other as its text.
+    fn open_item(&mut self, n: usize) {
+        let item = &self.ws.items[n];
+        let (kind, id) = (item.kind, item.id.clone());
+        self.view = if kind == Kind::Ticket {
+            View::Ticket {
+                id,
+                scroll: 0,
+                lines: self.ticket_lines(n),
+                graph: false,
+            }
+        } else {
+            View::Item {
+                kind,
+                id,
+                scroll: 0,
+                lines: self.item_lines(n),
+            }
+        };
     }
 
     pub(super) fn board_key(&mut self, k: KeyEvent) -> Effect {
@@ -58,12 +117,7 @@ impl App {
             KeyCode::Char('G') => self.row = rows.saturating_sub(1),
             KeyCode::Enter => {
                 if let Some(n) = self.current_board() {
-                    self.view = View::Ticket {
-                        id: self.ws.items[n].id.clone(),
-                        scroll: 0,
-                        lines: self.ticket_lines(n),
-                        graph: false,
-                    };
+                    self.open_item(n);
                 }
             }
             KeyCode::Char('H') => self.move_column(-1),
@@ -132,24 +186,29 @@ impl App {
         Effect::None
     }
 
-    pub(super) fn ticket_key(&mut self, k: KeyEvent) -> Effect {
+    /// The keys of an open ticket or other item.
+    pub(super) fn page_key(&mut self, k: KeyEvent) -> Effect {
         let page = usize::from(self.height.saturating_sub(4)).max(1);
         let max = self.max_scroll();
-        if let View::Ticket { scroll, graph, .. } = &mut self.view {
+        let ticket = matches!(self.view, View::Ticket { .. });
+        if let View::Ticket { graph, scroll, .. } = &mut self.view
+            && k.code == KeyCode::Char('r')
+        {
+            *graph = !*graph;
+            *scroll = 0;
+            return Effect::None;
+        }
+        if let View::Ticket { scroll, .. } | View::Item { scroll, .. } = &mut self.view {
             match k.code {
-                KeyCode::Esc | KeyCode::Char('q') => self.view = View::Board,
+                KeyCode::Esc | KeyCode::Char('q') => self.back(),
                 KeyCode::Down | KeyCode::Char('j') => *scroll = (*scroll + 1).min(max),
                 KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
                 KeyCode::PageDown => *scroll = (*scroll + page).min(max),
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(page),
                 KeyCode::Char('g') => *scroll = 0,
                 KeyCode::Char('G') => *scroll = max,
-                KeyCode::Char('r') => {
-                    *graph = !*graph;
-                    *scroll = 0;
-                }
                 KeyCode::Char('?') => self.modal = Some(Modal::Help),
-                KeyCode::Char(c) => return self.edit_key(c).unwrap_or(Effect::None),
+                KeyCode::Char(c) if ticket => return self.edit_key(c).unwrap_or(Effect::None),
                 _ => {}
             }
         }

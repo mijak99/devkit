@@ -60,7 +60,7 @@ Tickets are archived, not deleted. **Archive** in the ticket reader's menu moves
 
 - The palette (**Ctrl+K**) searches as the person types and opens the chosen item. The **Search** page has its own search box and **Kind** choice, updating as the person types; Enter does the same at once.
 - It searches tickets (active, completed and archived), requirements, ADRs and design documents of the selected systems. A **Kind** choice, or `kind:<kind>` in the palette, narrows it to one of them. Every word must appear, in any order, ignoring case, in the item's ID, title or text: a ticket's file, a requirement's section, an ADR's or design document's file.
-- Each result shows its kind, `ID` (or `system:ID`), title, a dimmed `completed` or `archived` mark where it applies, and the line with the first match, the words highlighted. Items whose title matches come first, then by kind (tickets, requirements, ADRs, design documents), then by ID. At most 200 results are shown, with the total count.
+- Each result shows its kind, `ID` (or `system:ID`), title, a dimmed `completed` or `archived` mark where it applies, and the line with the first match, the words highlighted. The item whose ID was typed (`WEB-006`, or `WEB006`) comes first, then those whose title matches, then by kind (tickets, requirements, ADRs, design documents), then by ID. At most 200 results are shown, with the total count.
 - An empty search box with filters set lists every matching ticket, so the search view doubles as a filtered ticket list.
 - A result opens the item's page.
 

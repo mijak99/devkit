@@ -8,6 +8,7 @@ mod keys;
 mod lines;
 
 use crate::markdown::Row;
+use devkit_core::item::Kind;
 use devkit_core::search::Filter;
 use devkit_core::{CheckItem, Checklist, Section, TicketDoc, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -36,6 +37,23 @@ pub enum View {
         /// Showing the relationship picture instead of the text (TUI-009).
         graph: bool,
     },
+    /// The list in `App::found` (TUI-014).
+    Results,
+    /// A requirement, ADR or design document opened from the results.
+    Item {
+        kind: Kind,
+        id: String,
+        scroll: usize,
+        lines: Vec<Part>,
+    },
+}
+
+/// A search over every kind; kept while one of its results is open.
+pub struct Found {
+    pub words: String,
+    /// Indexes into `ws.items`, each with the line that matched.
+    pub hits: Vec<(usize, String)>,
+    pub at: usize,
 }
 
 #[derive(Clone)]
@@ -62,6 +80,7 @@ pub enum Then {
         before: String,
     },
     Create,
+    Find,
     /// The ticket, the field and the file as it was when the prompt opened.
     Field(String, Field, String),
     FilterKey,
@@ -148,6 +167,7 @@ pub struct App {
     /// Whether completed and archived tickets are shown too (TUI-012).
     pub all: bool,
     pub view: View,
+    pub found: Option<Found>,
     pub modal: Option<Modal>,
     pub message: Option<Message>,
     pub width: u16,
@@ -259,6 +279,7 @@ impl App {
             filters: Vec::new(),
             all: false,
             view: View::Board,
+            found: None,
             modal: None,
             message: None,
             width: 80,
@@ -321,7 +342,8 @@ impl App {
         if stamp.is_some_and(|s| s != self.stamp) {
             let before = self.shown_items();
             self.reload();
-            if self.shown_items() != before {
+            let failed = self.message.as_ref().is_some_and(|m| m.error);
+            if self.shown_items() != before && !failed {
                 self.notice("reloaded", false);
             }
             dirty = true;

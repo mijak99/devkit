@@ -219,3 +219,12 @@ From the board or the ticket view a person SHALL be able to tick and untick the 
 - GIVEN a ticket with one unticked criterion and one unticked Definition of Done item
 - WHEN the list is opened and both are chosen, one after the other
 - THEN both are ticked in the file and the list is still open
+
+### TUI-014: Find every kind
+Status: approved
+A person SHALL be able to type words and get a list of the tickets, requirements, ADRs and design documents of the shown system that `search` finds for them, in its order (CLI-009), each with its kind and the line that matched. Choosing a result SHALL open it: a ticket in the ticket view, where it can be edited (TUI-005), any other item as its rendered text, read only. Closing it SHALL return to the list, and closing the list to the board, whose own words and filters are unchanged. The list and an open item SHALL follow changes on disk (TUI-007).
+
+#### Scenario: A requirement named in a ticket
+- GIVEN a requirement `WEB-006` and tickets naming it
+- WHEN `web006` is searched for and the first result is opened
+- THEN the text of requirement `WEB-006` is shown

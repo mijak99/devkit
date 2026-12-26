@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014
 
 What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -13,7 +13,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
  │ fix · 2/5        │ │ feat · 0/7       │ │                 │ │ ...         │
  │▶APP-14          │ │                  │ │                 │ │             │
  └──────────────────┘ └──────────────────┘ └─────────────────┘ └─────────────┘
- h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  q quit
+ ? help  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  F find all  …
 ```
 
 - The top line names the system (with several), the words and filters in force, and `?` for the key list.
@@ -49,6 +49,7 @@ What a person sees and presses in `devkit tui`. How it is built: [tui.md](tui.md
 | ticket | `x` | tick or untick acceptance criteria and Definition of Done items |
 | ticket | `+` `D` `-` | add an acceptance criterion, add a Definition of Done item, choose one of either to remove |
 | ticket | `A` | archive the ticket, or bring an archived one back |
+| any | `F` | find in tickets, requirements, ADRs and design documents |
 | ticket | `r` | switch between the ticket and its relationships |
 | ticket | `Esc` or `q` | back to the board |
 
@@ -89,6 +90,7 @@ Line breaks are kept as written. Acceptance criteria and Definition of Done show
 
 - `/` opens a search line on the last line of the screen, so the board stays in view. Typing narrows the board as the person types; Enter keeps the words and returns to the board, Esc discards the line.
 - `f` asks which filter (label, assignee, milestone, priority, release) and then offers the values the shown system's tickets use, with Any first and releases from the highest version down. Values match ignoring case. Filters and words combine; a ticket is shown only when it matches all.
+- `F` asks for words and lists every ticket, requirement, ADR and design document of the shown system that holds them, on the whole screen, two lines each: ID, title and kind (with `completed` or `archived`), then the line that matched. The item named by its ID comes first. `j` `k` choose, Enter opens: a ticket in the ticket view, anything else as rendered text to read. Esc goes back to the list, then to the board, which is as it was. `F` again starts from the same words. No match says "nothing found".
 - The top line shows what is in force, for example `/lock  label:fix`. `Esc` on the board clears all. Column counts show the tickets shown.
 - When nothing matches, the columns are empty and the middle of the board says "no ticket matches".
 - The selection stays on its ticket while it is shown; when it is not, it stays at the same place in its column, or on the last card there.

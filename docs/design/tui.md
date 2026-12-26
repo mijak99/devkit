@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -9,7 +9,7 @@ How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md
 
 The code is three layers:
 
-- **model**: `App` holds the opened workspace, the shown system, the selection by ticket ID, the search words and filters, and the current mode (board, ticket view, prompt, choice). It knows nothing of the terminal.
+- **model**: `App` holds the opened workspace, the shown system, the selection by ticket ID, the search words and filters, and the current mode (board, results, ticket or item view, prompt, choice). It knows nothing of the terminal.
 - **update**: `App::key(key) -> Effect` changes the model, performs the writes through core, and returns what is left to do outside it: nothing, run the editor, or quit.
 - **view**: `draw(&App, &mut Frame)` renders the model and returns nothing.
 
@@ -20,7 +20,7 @@ Tests drive `key` with scripted keys on a temporary repository, assert on the fi
 The workspace is opened through the index like every command ([index.md](index.md)). The board's tickets, their order, filters and search come from core:
 
 - `tickets::order`, the board order shared with the web board;
-- `search::Filter` and `search::Query`, the matching of `search` ([web.md](web.md#search)); the board keeps the tickets of the shown system among the hits.
+- `search::Filter` and `search::Query`, the matching of `search` ([web.md](web.md#search)); the board keeps the tickets of the shown system among the hits. `F` runs the same query over every kind (`App::found`) and again on each reload; `search::content` gives the text of an item that is not a ticket.
 
 ## Writing
 

@@ -1,7 +1,7 @@
 //! The terminal board, driven with keys against temporary repositories.
 
 use devkit_core::tickets::{self, TicketEdit};
-use devkit_tui::app::{App, Effect, Modal};
+use devkit_tui::app::{App, Effect, Modal, View};
 use devkit_tui::view;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -161,7 +161,7 @@ fn the_web_address_keeps_the_end_of_the_last_line() {
     app.web = Some("http://127.0.0.1:7777/".into());
     let l = last(screen(&mut app, 100, 20));
     assert!(l.ends_with("http://127.0.0.1:7777/"), "{l}");
-    assert!(l.starts_with(" h/l column"), "{l}");
+    assert!(l.starts_with(" ? help  h/l column"), "{l}");
     // Too narrow for the address: left out.
     assert!(!last(screen(&mut app, 20, 20)).contains("http://"));
 }
@@ -1689,4 +1689,127 @@ fn checklist_items_are_ticked_from_a_list_that_stays_open() {
         "{text}"
     );
     assert!(text.contains("- [ ] #1 Works\n"));
+}
+
+/// `repo` with a requirement, an ADR and a design document that hold "lock".
+fn documented() -> tempfile::TempDir {
+    let dir = repo(true);
+    let r = dir.path();
+    write(
+        r,
+        "docs/specs/auth.md",
+        "---\ncode: AUTH\n---\n# Auth\n\n### AUTH-006: Lockout\nStatus: approved\n**Five** failures lock.\n\n### AUTH-007: Other\nStatus: approved\n",
+    );
+    write(
+        r,
+        "docs/adr/0001-lock.md",
+        "# 0001. Lock in core\nStatus: Accepted\n",
+    );
+    write(r, "docs/design/login.md", "# Login\nIt may lock.\n");
+    let t = file(r, "task-2").replace("Lock doors", "Lock doors as AUTH-006 says");
+    write(r, "backlog/tasks/task-2 - Two.md", &t);
+    dir
+}
+
+/// The IDs in the results list, in order.
+fn found(a: &App) -> Vec<String> {
+    let hits = &a.found.as_ref().unwrap().hits;
+    let ids = hits.iter().map(|(n, _)| a.ws.items[*n].id.clone());
+    ids.collect()
+}
+
+// TUI-014, CLI-009
+#[test]
+fn every_kind_is_found_and_opened_from_the_board() {
+    let dir = documented();
+    let mut a = app(dir.path());
+    press(&mut a, "Flock");
+    code(&mut a, KeyCode::Enter);
+    assert_eq!(found(&a), ["AUTH-006", "0001", "TASK-1", "TASK-2", "login"]);
+    let s = screen(&mut a, 100, 24);
+    assert!(s.contains("lock (5)"), "{s}");
+    assert!(s.contains("▶AUTH-006 Lockout (requirement)"), "{s}");
+    press(&mut a, "Gj");
+    code(&mut a, KeyCode::Enter);
+    assert!(screen(&mut a, 100, 24).contains("It may lock."));
+    // Editing keys belong to tickets.
+    press(&mut a, "tx");
+    assert!(a.modal.is_none());
+    code(&mut a, KeyCode::Esc);
+    assert_eq!(a.found.as_ref().unwrap().at, 4, "back on the same result");
+    code(&mut a, KeyCode::Esc);
+    assert!(matches!(a.view, View::Board) && a.found.is_none());
+
+    // The item the words name comes first, its ID also written without the dash.
+    for words in ["AUTH-006", "auth006"] {
+        press(&mut a, "F");
+        press(&mut a, words);
+        code(&mut a, KeyCode::Enter);
+        assert_eq!(found(&a), ["AUTH-006", "TASK-2"], "{words}");
+        code(&mut a, KeyCode::Enter);
+        let s = screen(&mut a, 100, 24);
+        assert!(s.contains("Five failures lock."), "{s}");
+        assert!(!s.contains("AUTH-007"), "{s}");
+        code(&mut a, KeyCode::Esc);
+        // A ticket opens as from the board, and closes to the results.
+        press(&mut a, "j");
+        code(&mut a, KeyCode::Enter);
+        assert!(matches!(&a.view, View::Ticket { id, .. } if id == "TASK-2"));
+        code(&mut a, KeyCode::Esc);
+        assert!(matches!(a.view, View::Results));
+        code(&mut a, KeyCode::Esc);
+    }
+
+    press(&mut a, "Fnowhere");
+    code(&mut a, KeyCode::Enter);
+    assert!(screen(&mut a, 100, 24).contains("nothing found"));
+    code(&mut a, KeyCode::Enter);
+    assert!(matches!(a.view, View::Results));
+}
+
+// TUI-014, TUI-007
+#[test]
+fn the_chosen_result_stays_chosen_when_the_list_changes() {
+    let dir = documented();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "Flock");
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "jj");
+    code(&mut a, KeyCode::Enter);
+    write(
+        r,
+        "docs/adr/0002-more.md",
+        "# 0002. Lock more\nStatus: Accepted\n",
+    );
+    a.tick();
+    code(&mut a, KeyCode::Esc);
+    let at = a.found.as_ref().unwrap().at;
+    assert_eq!(found(&a)[at], "TASK-1", "{:?}", found(&a));
+    assert_eq!(at, 3);
+
+    // A ticket deleted while open says so, also when the board's cards changed.
+    code(&mut a, KeyCode::Enter);
+    fs::remove_file(r.join("backlog/tasks/task-1 - One.md")).unwrap();
+    a.tick();
+    assert_eq!(a.message.as_ref().unwrap().text, "TASK-1 is gone");
+}
+
+// TUI-014, TUI-007
+#[test]
+fn an_open_result_follows_the_files() {
+    let dir = documented();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "Flogin");
+    code(&mut a, KeyCode::Enter);
+    code(&mut a, KeyCode::Enter);
+    write(r, "docs/design/login.md", "# Login\nIt never locks.\n");
+    a.tick();
+    assert!(screen(&mut a, 100, 24).contains("It never locks."));
+    fs::remove_file(r.join("docs/design/login.md")).unwrap();
+    a.tick();
+    assert!(matches!(a.view, View::Results));
+    assert_eq!(a.message.as_ref().unwrap().text, "login is gone");
+    assert!(found(&a).is_empty());
 }

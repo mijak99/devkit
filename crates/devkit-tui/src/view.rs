@@ -13,7 +13,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 const COLUMN_WIDTH: u16 = 24;
 const CARD_HEIGHT: u16 = 3;
-const BOARD_KEYS: &str = "h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  f filter  n new  ? help  q quit";
+const BOARD_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  F find all  f filter  n new  q quit";
 const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  x tick  E description  Esc back";
 const HELP: &[&str] = &[
     "Board",
@@ -23,6 +23,7 @@ const HELP: &[&str] = &[
     "  K J          move up / down in the column",
     "  n            new ticket",
     "  / f Esc      search / filter / clear both",
+    "  F            find in tickets, requirements, ADRs and design documents",
     "  v            show or hide completed and archived tickets",
     "  Tab          next system      q  quit",
     "Edit (board or ticket)",
@@ -90,10 +91,12 @@ pub fn draw(app: &App, f: &mut Frame) {
     f.render_widget(Paragraph::new(header(app)), top);
     if app.width < 40 || app.height < 10 {
         f.render_widget(Paragraph::new("terminal too small"), body);
-    } else if matches!(app.view, View::Ticket { .. }) {
-        reader(app, f, body);
     } else {
-        board(app, f, body);
+        match app.view {
+            View::Board => board(app, f, body),
+            View::Results => results(app, f, body),
+            View::Ticket { .. } | View::Item { .. } => reader(app, f, body),
+        }
     }
     match &app.modal {
         // The search line sits at the bottom, so the board stays in view.
@@ -153,6 +156,8 @@ fn footer(app: &App) -> Line<'static> {
         (Some(Modal::Help), _) => "any key closes",
         (None, View::Ticket { .. }) => TICKET_KEYS,
         (None, View::Board) => BOARD_KEYS,
+        (None, View::Results) => "j/k choose  Enter open  F find again  ? all keys  Esc board",
+        (None, View::Item { .. }) => "j/k scroll  F find again  ? all keys  Esc results",
     };
     Line::styled(format!(" {keys}"), dim())
 }
@@ -283,12 +288,52 @@ fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Te
     Text::from(vec![first, title, Line::from(spans)])
 }
 
-fn reader(app: &App, f: &mut Frame, area: Rect) {
-    let View::Ticket {
-        id, scroll, graph, ..
-    } = &app.view
-    else {
+/// The results of a search over every kind, two lines each (TUI-014).
+fn results(app: &App, f: &mut Frame, area: Rect) {
+    let Some(found) = &app.found else {
         return;
+    };
+    let title = format!(" {} ({}) ", found.words.trim(), found.hits.len());
+    let block = Block::bordered().title(title);
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    if found.hits.is_empty() {
+        f.render_widget(Paragraph::new("nothing found").centered(), inner);
+        return;
+    }
+    let per = usize::from(inner.height / 2).max(1);
+    let start = (found.at + 1).saturating_sub(per);
+    let width = usize::from(inner.width);
+    let mut lines = Vec::new();
+    for (i, (n, snippet)) in found.hits.iter().enumerate().skip(start).take(per) {
+        let item = &app.ws.items[*n];
+        let this = i == found.at;
+        let mark = if this { "▶" } else { " " };
+        let place = match item.location {
+            Location::Active => "",
+            Location::Completed => ", completed",
+            Location::Archived => ", archived",
+        };
+        let kind = format!("({}{place})", item.kind.name());
+        let head = cut(&format!("{mark}{} {} {kind}", item.id, item.title), width);
+        let style = if this {
+            Style::new().add_modifier(Modifier::REVERSED)
+        } else {
+            Style::new()
+        };
+        lines.push(Line::styled(head, style));
+        lines.push(Line::styled(cut(&format!("   {snippet}"), width), dim()));
+    }
+    f.render_widget(Paragraph::new(lines), inner);
+}
+
+fn reader(app: &App, f: &mut Frame, area: Rect) {
+    let (id, scroll, graph) = match &app.view {
+        View::Ticket {
+            id, scroll, graph, ..
+        } => (id, scroll, graph),
+        View::Item { id, scroll, .. } => (id, scroll, &false),
+        View::Board | View::Results => return,
     };
     let title = if *graph {
         format!(" {id} · relationships ")

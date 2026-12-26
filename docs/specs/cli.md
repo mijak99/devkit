@@ -38,7 +38,7 @@ Changing a ticket's status with `task edit -s` SHALL remove its ordinal, as movi
 
 ### CLI-009: Search
 Status: approved
-`search <words>` SHALL list the tickets, requirements, ADRs and design documents whose ID, title or text holds every word, ignoring case, with the first line holding a word. `--kind` SHALL narrow it to one kind; a status, label, milestone, assignee or priority filter SHALL narrow it to the tickets matching all filters given. It SHALL cover the system given by `--system` or containing the working directory, else every system, and `--limit` SHALL cut the list while `--json` still reports the total. The web UI's search (WEB-006) SHALL return the same results.
+`search <words>` SHALL list the tickets, requirements, ADRs and design documents whose ID, title or text holds every word, ignoring case, with the first line holding a word. A word of letters and digits, such as `WEB006`, SHALL also match the ID written with its dash, `WEB-006`. The item whose ID is the whole query SHALL come first, then the items whose ID and title hold every word. `--kind` SHALL narrow it to one kind; a status, label, milestone, assignee or priority filter SHALL narrow it to the tickets matching all filters given. It SHALL cover the system given by `--system` or containing the working directory, else every system, and `--limit` SHALL cut the list while `--json` still reports the total. The web UI's search (WEB-006) SHALL return the same results.
 
 #### Scenario: Words in any order
 - GIVEN a requirement whose text holds `lock` and `accounts`

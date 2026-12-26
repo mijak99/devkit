@@ -5,8 +5,10 @@ use crate::graph;
 use crate::markdown::{self, Face, Ink, Row};
 use devkit_core::body::is_comment;
 use devkit_core::relations::End;
+use devkit_core::search;
 use devkit_core::star;
 use devkit_core::{Checklist, Section, TicketDoc};
+use std::collections::HashMap;
 
 impl App {
     // ---- the ticket view (TUI-004) ----
@@ -88,12 +90,28 @@ impl App {
         out
     }
 
-    /// The ticket view's lines wrapped to the screen.
+    /// A requirement, ADR or design document: its text as the file has it (TUI-014).
+    pub(super) fn item_lines(&self, n: usize) -> Vec<Part> {
+        let item = &self.ws.items[n];
+        let text = search::content(&self.ws, item, &mut HashMap::new()).unwrap_or_else(|e| e);
+        let file = item.path.to_string_lossy().replace('\\', "/");
+        let line = |s: String, ink: Ink| Part::Line(vec![(s, ink.into())]);
+        vec![
+            line(format!("{}  {}", item.id, item.title), Ink::Title),
+            line(format!("{}, {file}", item.kind.name()), Ink::Name),
+            line(String::new(), Ink::Plain),
+            Part::Markdown(text),
+        ]
+    }
+
+    /// The open item's lines wrapped to the screen.
     pub fn wrapped(&self) -> Vec<Row> {
-        let View::Ticket { lines, graph, .. } = &self.view else {
-            return Vec::new();
+        let (lines, graph) = match &self.view {
+            View::Ticket { lines, graph, .. } => (lines, *graph),
+            View::Item { lines, .. } => (lines, false),
+            View::Board | View::Results => return Vec::new(),
         };
-        if *graph {
+        if graph {
             let rows = graph::plain(&self.graph_rows());
             return rows
                 .into_iter()

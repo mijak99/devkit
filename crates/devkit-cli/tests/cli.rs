@@ -284,6 +284,37 @@ fn json_output_validates_against_schema() {
     );
 }
 
+// CLI-009
+#[test]
+fn search_puts_the_named_item_first_and_takes_an_id_without_its_dash() {
+    let r = traced_repo();
+    let d = r.path();
+    ok(
+        d,
+        &[
+            "--system",
+            "app",
+            "task",
+            "edit",
+            "1",
+            "-t",
+            "After AUTH-002",
+        ],
+    );
+    for words in ["AUTH-002", "auth002"] {
+        let out = ok(d, &["--system", "app", "search", words]);
+        let ids: Vec<_> = out.lines().filter(|l| !l.starts_with(' ')).collect();
+        assert_eq!(
+            ids,
+            [
+                "AUTH-002 - Untested (requirement)",
+                "TASK-1 - After AUTH-002 (ticket)"
+            ],
+            "{words}"
+        );
+    }
+}
+
 // CLI-009, CLI-003
 #[test]
 fn search_lists_matches_and_validates_json() {

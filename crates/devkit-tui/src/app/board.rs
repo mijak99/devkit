@@ -1,9 +1,9 @@
 //! Building the board from the repository and keeping the selection.
 
-use super::{App, Column, View};
+use super::{App, Column, Found, View};
 use devkit_core::Workspace;
 use devkit_core::item::{Item, Kind, Location};
-use devkit_core::search::{self, Query};
+use devkit_core::search::{self, Filter, Query};
 use devkit_core::tickets;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -125,6 +125,7 @@ impl App {
         match &self.view {
             View::Ticket { id, .. } => self.find(id),
             View::Board => self.current_board(),
+            View::Results | View::Item { .. } => None,
         }
     }
 
@@ -135,9 +136,40 @@ impl App {
             .collect()
     }
 
+    // ---- every kind (TUI-014) ----
+
+    /// Lists every item of the shown system that holds `words`.
+    pub(super) fn find_all(&mut self, words: String, at: usize) {
+        let systems = vec![self.system.clone()];
+        let hits = match Query::new(&words, None, systems, Filter::default()) {
+            Ok(q) => search::search(&self.ws, &q),
+            Err(e) => return self.notice(e, true),
+        };
+        let place = |h: &Item| self.ws.items.iter().position(|i| std::ptr::eq(i, h));
+        let hits: Vec<(usize, String)> = hits
+            .into_iter()
+            .filter_map(|h| Some((place(h.item)?, h.snippet)))
+            .collect();
+        let at = at.min(hits.len().saturating_sub(1));
+        self.found = Some(Found { words, hits, at });
+    }
+
+    /// Closes what is open: to the results it was opened from, else the board.
+    pub(super) fn back(&mut self) {
+        self.view = match self.found {
+            Some(_) => View::Results,
+            None => View::Board,
+        };
+    }
+
     // ---- reloading (TUI-007) ----
 
     pub(super) fn reload(&mut self) {
+        // The chosen result is found again by its ID, wherever it is listed then.
+        let chosen = self.found.as_ref().and_then(|f| {
+            let item = &self.ws.items[f.hits.get(f.at)?.0];
+            Some((item.kind, item.id.clone()))
+        });
         // Stamp first, as in `open`.
         let stamp = Workspace::change_stamp(&self.root);
         match devkit_index::open(&self.root) {
@@ -146,6 +178,40 @@ impl App {
         }
         self.stamp = stamp;
         self.rebuild();
+        if let Some(f) = self.found.take() {
+            self.find_all(f.words, f.at);
+            if let Some(f) = &mut self.found {
+                let is = |(n, _): &(usize, String)| {
+                    let item = &self.ws.items[*n];
+                    chosen
+                        .as_ref()
+                        .is_some_and(|(k, id)| item.kind == *k && item.id == *id)
+                };
+                f.at = f.hits.iter().position(is).unwrap_or(f.at);
+            }
+        }
+        if let View::Item {
+            kind, id, scroll, ..
+        } = &self.view
+        {
+            let (kind, id, scroll) = (*kind, id.clone(), *scroll);
+            let found = |i: &Item| i.kind == kind && i.system == self.system && i.id == id;
+            match self.ws.items.iter().position(found) {
+                Some(n) => {
+                    let lines = self.item_lines(n);
+                    self.view = View::Item {
+                        kind,
+                        id,
+                        scroll,
+                        lines,
+                    };
+                }
+                None => {
+                    self.back();
+                    self.notice(format!("{id} is gone"), true);
+                }
+            }
+        }
         if let View::Ticket {
             id, scroll, graph, ..
         } = &self.view
@@ -162,7 +228,7 @@ impl App {
                     };
                 }
                 None => {
-                    self.view = View::Board;
+                    self.back();
                     self.notice(format!("{id} is gone"), true);
                 }
             }

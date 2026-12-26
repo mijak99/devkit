@@ -1,7 +1,8 @@
 //! What the keys do: moving, editing and creating tickets, and handling failed writes.
 
 use super::{
-    App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Then, check_items, list,
+    App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Then, View, check_items,
+    list,
 };
 use devkit_core::item::{Kind, Location};
 use devkit_core::releases;
@@ -211,6 +212,11 @@ impl App {
         match p.then {
             Then::Search { .. } => {}
             Then::Create => self.create(p.text),
+            Then::Find if p.text.trim().is_empty() => {}
+            Then::Find => {
+                self.find_all(p.text, 0);
+                self.view = View::Results;
+            }
             Then::Field(id, f, base) => {
                 self.edit_field(&id, f, &p.text, &base);
             }

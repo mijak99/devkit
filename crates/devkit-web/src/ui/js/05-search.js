@@ -108,6 +108,8 @@ document.addEventListener("keydown", (e) => {
 
 // `text` with each of `words` wrapped in <mark>, as DOM nodes (never HTML).
 function mark(text, words) {
+  // The search also takes an ID without its dash: web006 finds web-006 (CLI-009).
+  words = words.flatMap((w) => (/^\p{L}+\d+$/u.test(w) ? [w, w.replace(/(\d+)$/, "-$1")] : [w]));
   const out = [], low = text.toLowerCase();
   let i = 0;
   while (words.length) {

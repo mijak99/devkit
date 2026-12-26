@@ -57,7 +57,8 @@ impl Filter {
 
 /// What to search for, and where.
 pub struct Query {
-    words: Vec<String>,
+    /// Each word with the other way to write it, if any (`dashed`).
+    words: Vec<Vec<String>>,
     kinds: Vec<Kind>,
     systems: Vec<String>,
     filter: Filter,
@@ -85,7 +86,12 @@ impl Query {
         let words = text
             .to_lowercase()
             .split_whitespace()
-            .map(String::from)
+            .map(|w| {
+                [Some(w.to_string()), dashed(w)]
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            })
             .collect();
         Ok(Query {
             words,
@@ -94,6 +100,17 @@ impl Query {
             filter,
         })
     }
+}
+
+/// `web006` as `web-006`: a word of letters then digits may be an ID written
+/// without its dash.
+fn dashed(word: &str) -> Option<String> {
+    let at = word.find(|c: char| c.is_ascii_digit())?;
+    let (code, number) = word.split_at(at);
+    let id = !code.is_empty()
+        && code.chars().all(char::is_alphabetic)
+        && number.chars().all(|c| c.is_ascii_digit());
+    id.then(|| format!("{code}-{number}"))
 }
 
 /// An item that matched, with the first line of its text holding a word.
@@ -153,11 +170,12 @@ fn section(text: &str, line: usize) -> String {
 
 /// The line holding the first of `words` found in `text`, cut to 160
 /// characters around the match.
-fn snippet(text: &str, words: &[String]) -> String {
+fn snippet(text: &str, words: &[Vec<String>]) -> String {
     let Some((line, at)) = text.lines().find_map(|l| {
         let low = l.to_lowercase();
         words
             .iter()
+            .flatten()
             .find_map(|w| low.find(w.as_str()))
             .map(|at| (l.trim(), low[..at].chars().count()))
     }) else {
@@ -178,8 +196,9 @@ fn snippet(text: &str, words: &[String]) -> String {
 }
 
 /// Every word of the query, in any order and ignoring case, in an item's ID,
-/// title or text. Title matches first, then kind, then ID number, ID and
-/// system. No words and no filter find nothing; a filter alone lists the
+/// title or text; a word such as `web006` also matches `web-006`. The item
+/// whose ID is the whole query first, then title matches, then by kind, ID
+/// number, ID and system. No words and no filter find nothing; a filter alone lists the
 /// matching tickets without reading their files.
 // ponytail: reads every searched file per query; keep text in the index when repositories outgrow it.
 pub fn search<'a>(ws: &'a Workspace, q: &Query) -> Vec<Hit<'a>> {
@@ -203,10 +222,13 @@ pub fn search<'a>(ws: &'a Workspace, q: &Query) -> Vec<Hit<'a>> {
             content(ws, item, &mut cache).unwrap_or_default()
         };
         let low = text.to_lowercase();
-        if !q.words.iter().all(|w| title.contains(w) || low.contains(w)) {
+        let holds = |text: &str, w: &[String]| w.iter().any(|w| text.contains(w));
+        if !q.words.iter().all(|w| holds(&title, w) || holds(&low, w)) {
             continue;
         }
-        let title_hit = !q.words.is_empty() && q.words.iter().all(|w| title.contains(w));
+        let title_hit = !q.words.is_empty() && q.words.iter().all(|w| holds(&title, w));
+        let id = item.id.to_lowercase();
+        let named = matches!(&q.words[..], [w] if w.contains(&id));
         let rank = KINDS.iter().position(|k| *k == item.kind);
         let number = item
             .id
@@ -215,6 +237,7 @@ pub fn search<'a>(ws: &'a Workspace, q: &Query) -> Vec<Hit<'a>> {
             .and_then(|n| n.parse().ok())
             .unwrap_or(u64::MAX);
         let key = (
+            !named,
             !title_hit,
             rank,
             number,
