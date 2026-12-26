@@ -1,10 +1,10 @@
 ---
 id: TASK-95
 title: devkit init sets up a Review status in new repositories
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-26T12:39:00Z'
-updated_date: '2026-12-26T12:45:00Z'
+updated_date: '2026-12-26T12:49:00Z'
 labels:
   - feat
 dependencies: []
@@ -19,8 +19,8 @@ The flow skills hand tickets over in Review, but Backlog.md's default statuses a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After init in a folder without devkit.toml and backlog/config.yml, a ticket can be created and set to Review
-- [ ] #2 An existing backlog/config.yml is left unchanged, and nothing is written when devkit.toml already exists
+- [x] #1 After init in a folder without devkit.toml and backlog/config.yml, a ticket can be created and set to Review
+- [x] #2 An existing backlog/config.yml is left unchanged, and nothing is written when devkit.toml already exists
 <!-- AC:END -->
 
 ## Definition of Done
@@ -35,4 +35,12 @@ The flow skills hand tickets over in Review, but Backlog.md's default statuses a
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: feat, spec required (AGENT-009). Risk: ambiguity low, impact radius low, reversibility easy, UI impact none.
+
+Spec: AGENT-009. Independent review: no findings on this ticket.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+init writes backlog/config.yml with To Do, In Progress, Review and Done together with a new devkit.toml, and leaves an existing config alone. Follow-up candidate: without a .gitignore, .devkit/index.db can be committed by accident; the cache folder could hold its own .gitignore.
+<!-- SECTION:FINAL_SUMMARY:END -->
