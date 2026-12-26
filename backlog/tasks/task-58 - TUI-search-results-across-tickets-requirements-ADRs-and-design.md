@@ -4,10 +4,11 @@ title: 'TUI: search results across tickets, requirements, ADRs and design'
 status: Review
 assignee: []
 created_date: '2026-11-22T19:09:00Z'
-updated_date: '2026-12-26T19:02:00Z'
+updated_date: '2026-12-26T21:46:00Z'
 labels:
   - feat
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
