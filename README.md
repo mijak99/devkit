@@ -1,28 +1,103 @@
 # devkit
 
-In-repo tickets, specs, ADRs, design docs and releases as markdown, with a traceability graph between them. Single Rust binary: CLI plus local web UI. Reads and writes Backlog.md's ticket format.
+devkit keeps a project's tickets, specs, architecture decisions (ADRs) and design documents as Markdown files in the git repository, next to the code, and knows how they relate to each other and to the commits.
 
-- What it does: [docs/specs](docs/specs)
-- How it is built: [docs/design/architecture.md](docs/design/architecture.md)
-- Why: [docs/adr](docs/adr)
-- Work: `backlog/` (milestone `m-1` is the MVP)
+It is for developers, alone or in small teams, who build software together with AI coding agents. An agent works better when it can read what to build and why, and a person needs to see afterwards what was done and whether it matches. When tickets live in one tool, specs in another and decisions in a chat, both are guesswork. With devkit it is all in the repository: agents and people read and change the same files, every change is in git, and `devkit check` reports references that no longer hold.
+
+devkit is one program with a command line, a web board and a terminal board. It needs no server or account, and it reads and writes the ticket format of [Backlog.md](https://github.com/MrLesk/Backlog.md).
+
+## How work flows
+
+```mermaid
+flowchart LR
+  ticket[Ticket] --> triage[Triage] --> spec[Spec] --> design[Design + ADR] --> code[Code + tests] --> review[Review] --> release[Release]
+```
+
+1. **Ticket.** Someone writes down what is needed.
+2. **Triage** gives it a class (`feat`, `fix`, `docs`, ...) and decides which of the next steps it needs. A small fix goes straight to code.
+3. **Spec.** What the system shall do, as requirements with IDs such as `AUTH-003`.
+4. **Design and ADR.** How it does it, and why that way, when the structure changes.
+5. **Code and tests.** Tests name the requirements they verify.
+6. **Review** against the ticket, the spec and the design. A person sets the ticket to Done.
+7. **Release.** A git tag, with notes made from the tickets it ships.
+
+You can do each step by hand or let an agent do it: devkit comes with the workflow as [agent skills](#agent-skills), which stop and ask you when a decision is risky or unclear.
+
+The steps are linked by the files and commits themselves. A commit names its ticket, requirements and decisions in trailers:
+
+```
+feat(auth): lock accounts after failed logins
+
+Task: TASK-12
+Req: AUTH-003
+ADR: 0009
+```
+
+From these, and the references in the documents and tests, devkit can answer which tests verify a requirement, why a component looks as it does, or what a release contains.
+
+## Features
+
+- **Tickets**: create, edit, search and archive them, with acceptance criteria, dependencies, milestones and planned releases.
+- **Specs, ADRs and design documents**: plain Markdown; devkit gives out the next free ID, and renumbers with all references.
+- **Trace and matrix**: `devkit trace AUTH-003` follows an item's relations, `devkit matrix requirement test` shows what is covered and what is not.
+- **Check**: finds dangling references, duplicate IDs, edited decisions, requirements without tests and more, locally or in CI.
+- **Releases**: plan one, compare the plan with the commits, and tag it with its notes.
+- **Boards**: `devkit serve` opens a web board with planning, search, item pages and relationship graphs; `devkit tui` is a board in the terminal.
+- **Agent skills**: the workflow and a usage guide for Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI and OpenCode.
+- **Several systems in one repository**: each with its own tickets, documents and releases.
+
+## Install
+
+**Download** the archive for your platform from [Releases](https://github.com/mijak99/devkit/releases) (releases after 0.2.0 have them), unpack it and put `devkit` (`devkit.exe`) in a folder on your `PATH`:
+
+| Platform | Archive |
+|---|---|
+| Windows | `devkit-<version>-x86_64-pc-windows-msvc.zip` |
+| Linux (x86_64) | `devkit-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| macOS, Apple silicon | `devkit-<version>-aarch64-apple-darwin.tar.gz` |
+| macOS, Intel | `devkit-<version>-x86_64-apple-darwin.tar.gz` |
+
+`SHA256SUMS` holds their checksums. The binaries are not signed, so Windows and macOS may warn about them; on macOS, `xattr -d com.apple.quarantine devkit` lifts the block.
+
+**Or build it**, with Rust and a C compiler (see [Build](#build)):
+
+```sh
+cargo install --git https://github.com/mijak99/devkit devkit-cli
+```
+
+devkit also needs `git` on the `PATH`.
+
+## Quick start
+
+In your own git repository:
+
+```sh
+devkit init                # writes devkit.toml, backlog/config.yml and a pointer for agents in AGENTS.md and CLAUDE.md
+devkit hook install        # checks the references in commit messages
+devkit skills install      # the workflow, for your coding agent
+devkit task create "Lock accounts after failed logins" --ac "Five failed logins lock the account"
+devkit task list
+devkit serve               # the web board; Ctrl+C stops it
+```
+
+`devkit init` adds devkit's cache folder, `.devkit/`, to your `.gitignore`. If the repository has none, create one with that line before you commit.
+
+Then ask your agent to "deliver TASK-1", or do it yourself: `devkit task edit 1 -s "In Progress"`, commit with a `Task: TASK-1` trailer, and see `devkit trace TASK-1` list the commit. `devkit --help` shows all commands, and `devkit instructions` explains them.
 
 ## Agent skills
-
-devkit comes with a usage guide and the flow workflow (triage, spec, design, ADR, deliver, review) as agent skills:
 
 ```sh
 devkit skills install             # for you, in every repository
 devkit skills install --project   # in this repository, to commit for a team or cloud agents
 ```
 
-This writes them to `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode). Run it again after upgrading devkit. With `--project`, commit the `.devkit-skill` files too: they tell devkit which files it wrote. Skills you have edited are skipped; `--force` replaces them. The workflow hands tickets over in a `Review` status, so list one under `statuses` in `backlog/config.yml`:
+This writes the skills to `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode). Run it again after upgrading devkit. With `--project`, commit the `.devkit-skill` files too: they tell devkit which files it wrote. Skills you have edited are skipped; `--force` replaces them. If you have the older `flow@ai-skills` plugin in Claude Code, disable it, or both sets show up.
+
+The workflow hands tickets over in a `Review` status. `devkit init` sets it up in a new repository. In one that already had a `devkit.toml` or a `backlog/config.yml`, add it to `backlog/config.yml` yourself, creating the file if needed:
 
 ```yaml
 statuses: ["To Do", "In Progress", "Review", "Done"]
 ```
-
-Then ask your agent to deliver a ticket, such as "deliver TASK-12". If you have the older `flow@ai-skills` plugin in Claude Code, disable it, or both sets show up.
 
 ## Configuration
 
@@ -60,6 +135,13 @@ adr_baseline = "44f5081"      # ADR edits up to this git revision are not checke
 - The default is `["tests"]`. Tests that sit next to the source, or in `__tests__`, need a pattern of their own, such as `src/**/*.test.ts`.
 - A test names a requirement by writing its ID as a separate word: `TEAM-010`, `TEAM-010:` or `// TEAM-010` count, but `TEAM-010_frame_box` and `test_TEAM-010` do not. A test file only resolves IDs of its own system; write `other-system:TEAM-010` to name another's.
 
+## Documentation
+
+- What devkit does, as requirements: [docs/specs](docs/specs)
+- How it is built: [docs/design/architecture.md](docs/design/architecture.md)
+- Why: [docs/adr](docs/adr)
+- The work on devkit itself: `backlog/`
+
 ## Build
 
 Needs Rust 1.88 or newer (`rustup update stable`), a C compiler for the bundled SQLite (Visual Studio Build Tools on Windows, `build-essential` on Linux, Xcode tools on macOS), and git.
@@ -96,6 +178,12 @@ A release is a git tag on `main`; devkit makes it from a plan (`backlog/releases
 4. **Bump the version** in `Cargo.toml`, run the checks above, which also update `Cargo.lock`, and commit it all.
 5. **Push `main`** and wait for CI to pass.
 6. **Make the release** with everything committed: `devkit release create devkit 1.2.0`. It tags `HEAD` and then commits the tickets it changed, if any. It pushes nothing.
-7. **Push both:** `git push origin main v1.2.0`.
+7. **Push both:** `git push origin main v1.2.0`. The tag starts [release.yml](.github/workflows/release.yml), which tests and builds devkit for each platform and then publishes the GitHub release, with the tag's message, the archives and their checksums. If one platform fails, nothing is published.
+
+To try the builds without publishing, for instance before step 6, run `gh workflow run release.yml` once `main` is pushed; the archives are on the run's page.
 
 A tag can be deleted and made again until it is pushed. After that, make a new release instead.
+
+## License
+
+[MIT](LICENSE)
