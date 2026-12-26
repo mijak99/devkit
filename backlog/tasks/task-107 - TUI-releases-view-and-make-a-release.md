@@ -4,7 +4,7 @@ title: 'TUI: releases view, and make a release'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T19:03:00Z'
 labels:
   - feat
 dependencies: []
@@ -20,9 +20,9 @@ The terminal board cannot show or make releases (ADR 0033).
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A view lists releases, with notes and unreleased changes
-- [ ] #2 A release and a composite release can be made after a confirmation
-- [ ] #3 The result is the same as release create and the composite release command
-- [ ] #4 The spec is updated and a test names the requirement
+- [ ] #2 The spec is updated and a test names the requirement
+- [ ] #3 A release can be made after a confirmation, with the same result as release create
+- [ ] #4 Composite releases are shown as release show gives them (REL-006); there is no command that makes one
 <!-- AC:END -->
 
 ## Definition of Done
@@ -37,4 +37,6 @@ The terminal board cannot show or make releases (ADR 0033).
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required, and a UX design. Ambiguity high, impact low, a pushed tag is hard to reverse, UI impact new.
+
+Corrected with TASK-108: composite releases are hand-written files that devkit only shows.
 <!-- SECTION:NOTES:END -->
