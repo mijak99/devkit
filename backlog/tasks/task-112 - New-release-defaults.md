@@ -4,7 +4,7 @@ title: New Plan/release defaults
 status: To Do
 assignee: []
 created_date: '2026-12-26T18:05:00Z'
-updated_date: '2026-12-26T18:07:00Z'
+updated_date: '2026-12-26T18:08:00Z'
 labels: []
 dependencies: []
 ---
@@ -12,9 +12,9 @@ dependencies: []
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-WHEN IN Planning/Release/New release the kit has a placeholöder text saying ´0.2.0´
+WHEN IN Planning/Release/New release the kit has a placeholder text saying ´0.2.0´
 
-The placeholder text should say 'e.g. 0.2.0', but the field should also have a default pre-filled value with the
+The placeholder text should say 'e.g. 0.2.0', but the field should also have a pre-filled default value with the recommended next version.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
