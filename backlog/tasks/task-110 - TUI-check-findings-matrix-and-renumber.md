@@ -4,7 +4,7 @@ title: 'TUI: check findings, matrix and renumber'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T19:11:00Z'
 labels:
   - feat
 dependencies:
@@ -39,4 +39,6 @@ These are only on the CLI, but are part of keeping a repository's contents right
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required, and a UX design. Needs the core operation from the renumber commit ticket. Ambiguity high, impact low, easy to reverse, UI impact new.
+
+UX design drafted in docs/design/repository-check-ux.md, not committed. Waiting for the user's approval before the spec and the build (flow-deliver Gate B).
 <!-- SECTION:NOTES:END -->
