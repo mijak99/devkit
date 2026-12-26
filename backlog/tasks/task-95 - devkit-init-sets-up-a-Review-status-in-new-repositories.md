@@ -4,10 +4,11 @@ title: devkit init sets up a Review status in new repositories
 status: In Progress
 assignee: []
 created_date: '2026-12-26T12:39:00Z'
-updated_date: '2026-12-26T12:39:00Z'
+updated_date: '2026-12-26T12:45:00Z'
 labels:
   - feat
 dependencies: []
+release: 0.3.0
 ---
 
 ## Description
