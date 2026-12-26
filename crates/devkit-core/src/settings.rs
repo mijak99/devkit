@@ -7,6 +7,7 @@ use crate::backlog::ticket_file_name;
 use crate::config::{self, Config};
 use crate::item::{Item, Kind, Location};
 use crate::relations::{self, RelationType};
+use crate::tickets::{self, Saved};
 use crate::workspace::Change;
 use crate::yaml::double_quoted;
 use crate::{BacklogConfig, SystemDecl, Workspace};
@@ -301,27 +302,121 @@ fn active_list(ws: &Workspace, sys: &SystemDecl) -> Vec<Milestone> {
         .collect()
 }
 
-/// The file changes that add an active milestone titled `title` (WEB-011).
-pub fn add_milestone(ws: &Workspace, sys: &SystemDecl, title: &str) -> Result<Vec<Change>, String> {
+/// Why a save did not happen: the change is not allowed, or the files could
+/// not be written (one changed on disk, say).
+#[derive(Debug, thiserror::Error)]
+pub enum SaveError {
+    #[error("{0}")]
+    Refused(String),
+    #[error(transparent)]
+    Write(#[from] crate::Error),
+}
+
+impl From<String> for SaveError {
+    fn from(why: String) -> Self {
+        Self::Refused(why)
+    }
+}
+
+/// Adds an active milestone titled `title` (WEB-011) and returns its ID. This
+/// and the saves below write and commit as ticket changes are (WEB-018, ADR
+/// 0033).
+pub fn add_milestone(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    title: &str,
+) -> Result<(String, Saved), SaveError> {
     let mut list = active_list(ws, sys);
     list.push(Milestone {
         id: None,
         title: title.into(),
     });
-    milestones(ws, sys, &list)
+    let changes = milestones(ws, sys, &list)?;
+    // The new file's name starts with the ID it was given.
+    let name = changes.last().and_then(|c| c.path.file_name());
+    let name = name.unwrap_or_default().to_string_lossy();
+    let id = name.split(' ').next().unwrap_or_default().to_string();
+    let saved = tickets::save_many(ws, sys, &changes, &format!("add milestone {id}"), &[])?;
+    Ok((id, saved))
 }
 
-/// The file changes that close milestone `id`: its file moves to
-/// `backlog/archive/milestones`, refused while unfinished tickets name it
-/// (WEB-011). Its tickets keep their `milestone` value.
-pub fn close_milestone(ws: &Workspace, sys: &SystemDecl, id: &str) -> Result<Vec<Change>, String> {
+/// Closes milestone `id`: its file moves to `backlog/archive/milestones`,
+/// refused while unfinished tickets name it (WEB-011). Its tickets keep
+/// their `milestone` value.
+pub fn close_milestone(ws: &Workspace, sys: &SystemDecl, id: &str) -> Result<Saved, SaveError> {
     let mut list = active_list(ws, sys);
     let at = list
         .iter()
         .position(|m| m.id.as_deref().is_some_and(|i| i.eq_ignore_ascii_case(id)))
         .ok_or_else(|| format!("no active milestone `{id}`"))?;
-    list.remove(at);
-    milestones(ws, sys, &list)
+    let id = list.remove(at).id.unwrap_or_default();
+    let changes = milestones(ws, sys, &list)?;
+    let what = format!("close milestone {id}");
+    Ok(tickets::save_many(ws, sys, &changes, &what, &[])?)
+}
+
+/// Makes `sys`'s active milestones `new` (WEB-009); see `milestones`.
+pub fn save_milestones(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    new: &[Milestone],
+) -> Result<Saved, SaveError> {
+    let changes = milestones(ws, sys, new)?;
+    let what = "update milestones";
+    Ok(tickets::save_many(ws, sys, &changes, what, &[])?)
+}
+
+/// `sys`'s `config.yml`, relative to the root.
+pub fn config_yml(ws: &Workspace, sys: &SystemDecl) -> PathBuf {
+    backlog_dir(ws, sys).join("config.yml")
+}
+
+/// Saves `new` in `sys`'s `config.yml`, whose text was `text` (empty when
+/// there is no file) (WEB-009).
+pub fn save_backlog(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    text: &str,
+    new: &BacklogSettings,
+) -> Result<Saved, SaveError> {
+    let out = backlog(ws, sys, text, new)?;
+    save_file(ws, sys, config_yml(ws, sys), text, out, "update settings")
+}
+
+/// Saves the systems and relation types in `devkit.toml`, whose text was
+/// `text` (WEB-009). The file belongs to no system, so the first declared
+/// one's `auto_commit` decides.
+pub fn save_devkit(
+    ws: &Workspace,
+    text: &str,
+    systems: &[System],
+    relations: &[RelationType],
+) -> Result<Saved, SaveError> {
+    let out = devkit(ws, text, systems, relations)?;
+    let path = PathBuf::from(config::FILE_NAME);
+    let first = &ws.config.systems[0];
+    save_file(ws, first, path, text, out, "update devkit.toml")
+}
+
+fn save_file(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    path: PathBuf,
+    old: &str,
+    new: String,
+    what: &str,
+) -> Result<Saved, SaveError> {
+    if new == old {
+        return Ok(Saved::default());
+    }
+    // Text was read, so the file must still be there and hold it.
+    let existed = !old.is_empty() || ws.root.join(&path).is_file();
+    let change = Change {
+        expected: existed.then(|| old.to_string()),
+        path,
+        text: Some(new),
+    };
+    Ok(tickets::save_many(ws, sys, &[change], what, &[])?)
 }
 
 /// `src` with its frontmatter `title:` line set to `title`.

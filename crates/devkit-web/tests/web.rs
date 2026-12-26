@@ -1786,6 +1786,160 @@ fn web_writes_are_committed_when_auto_commit_is_on() {
     );
 }
 
+/// Adds and closes a milestone, then saves every settings section; `after`
+/// gets each response and the subject its commit should have.
+fn milestone_and_settings_writes(port: u16, mut after: impl FnMut(Value, &str)) {
+    let mut send = |method: &str, path: &str, body: Value, subject: &str| {
+        let (s, body) = call(port, method, path, Some(&body), &[]);
+        assert!(s == 200 || s == 201, "{path}: {body}");
+        after(serde_json::from_str(&body).unwrap(), subject);
+    };
+    let config = || get(port, "/api/config?system=app");
+    send(
+        "POST",
+        "/api/milestones/app",
+        json!({"title": "Next"}),
+        "chore(backlog): add milestone m-0",
+    );
+    send(
+        "POST",
+        "/api/milestones/app/m-0/close",
+        json!({}),
+        "chore(backlog): close milestone m-0",
+    );
+    send(
+        "PUT",
+        "/api/config/app/milestones",
+        json!({"version": config()["milestones"]["version"], "list": [{"id": null, "title": "MVP"}]}),
+        "chore(backlog): update milestones",
+    );
+    send(
+        "PUT",
+        "/api/config/app/backlog",
+        json!({"version": config()["backlog"]["version"], "default_status": "To Do",
+               "statuses": ["To Do", "In Progress", "Review", "Done"], "labels": ["feat"]}),
+        "chore(backlog): update settings",
+    );
+    let c = config();
+    let mut systems = c["devkit"]["systems"].clone();
+    systems[0]["tag"] = json!("rel-{version}");
+    send(
+        "PUT",
+        "/api/config/devkit",
+        json!({"version": c["devkit"]["version"], "systems": systems,
+               "relations": c["devkit"]["relations"]}),
+        "chore(backlog): update devkit.toml",
+    );
+}
+
+// WEB-018: milestone and settings writes are committed like ticket writes.
+#[test]
+fn milestone_and_settings_writes_are_committed() {
+    let dir = git_repo("auto_commit: true\n");
+    let r = dir.path();
+    write(r, "other.txt", "staged by someone else");
+    git(r, &["add", "other.txt"]);
+    let mut files = Vec::new();
+    let mut n = 1;
+    milestone_and_settings_writes(start(r), |v, subject| {
+        n += 1;
+        assert_eq!(v["committed"], subject);
+        assert_eq!(commits(r), n);
+        assert_eq!(gitout(r, &["log", "-1", "--format=%s"]), subject);
+        let show = ["show", "--no-renames", "--name-only", "--format=", "HEAD"];
+        files.push(gitout(r, &show));
+    });
+    assert_eq!(
+        files,
+        [
+            "backlog/milestones/m-0 - next.md",
+            "backlog/archive/milestones/m-0 - next.md\nbacklog/milestones/m-0 - next.md",
+            "backlog/milestones/m-1 - mvp.md",
+            "backlog/config.yml",
+            "devkit.toml",
+        ]
+    );
+    assert_eq!(gitout(r, &["diff", "--cached", "--name-only"]), "other.txt");
+}
+
+// WEB-018: git's refusal reaches the page, and `bypass_git_hooks` skips the hook.
+#[test]
+fn milestone_and_settings_writes_when_a_hook_refuses() {
+    for bypass in [false, true] {
+        let dir = git_repo(&format!("auto_commit: true\nbypass_git_hooks: {bypass}\n"));
+        let r = dir.path();
+        let hook = r.join(".git/hooks/pre-commit");
+        fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        milestone_and_settings_writes(start(r), |v, subject| {
+            if bypass {
+                assert_eq!(v["committed"], subject);
+            } else {
+                let w = v["warning"].as_str().unwrap();
+                assert!(
+                    w.starts_with("written but not committed: "),
+                    "{subject}: {w}"
+                );
+            }
+        });
+        assert_eq!(commits(r), if bypass { 6 } else { 1 });
+    }
+}
+
+// WEB-018: devkit.toml belongs to no system; the first declared one decides, not the one shown.
+#[test]
+fn the_first_system_decides_for_devkit_toml() {
+    for (first, expected) in [("true", 2), ("false", 1)] {
+        let dir = git_repo(&format!("auto_commit: {first}\n"));
+        let r = dir.path();
+        let toml = fs::read_to_string(r.join("devkit.toml")).unwrap();
+        write(
+            r,
+            "devkit.toml",
+            &format!("{toml}[[system]]\nname = \"worker\"\npath = \"worker\"\n"),
+        );
+        let second = if first == "true" { "false" } else { "true" };
+        write(
+            r,
+            "worker/backlog/config.yml",
+            &format!("statuses: [\"To Do\", \"Done\"]\nauto_commit: {second}\n"),
+        );
+        git(r, &["add", "-A"]);
+        git(r, &["commit", "-q", "--amend", "-m", "init"]);
+        let port = start(r);
+        let c = get(port, "/api/config?system=worker");
+        let mut systems = c["devkit"]["systems"].clone();
+        systems[0]["tag"] = json!("rel-{version}");
+        let (s, body) = call(
+            port,
+            "PUT",
+            "/api/config/devkit?system=worker",
+            Some(
+                &json!({"version": c["devkit"]["version"], "systems": systems,
+                           "relations": c["devkit"]["relations"]}),
+            ),
+            &[],
+        );
+        assert_eq!(s, 200, "{body}");
+        assert_eq!(commits(r), expected);
+    }
+}
+
+// WEB-018
+#[test]
+fn milestone_and_settings_writes_stay_uncommitted_when_auto_commit_is_off() {
+    let dir = git_repo("");
+    let r = dir.path();
+    milestone_and_settings_writes(start(r), |v, _| {
+        assert!(v.get("committed").is_none() && v.get("warning").is_none());
+        assert_eq!(commits(r), 1);
+    });
+}
+
 // WEB-018
 #[test]
 fn nothing_is_committed_when_auto_commit_is_off() {

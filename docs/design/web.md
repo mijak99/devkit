@@ -47,7 +47,7 @@ A version is a hash of the file's content as read. An edit based on another vers
 
 ## Configuration
 
-Settings are edited by core operations in `settings.rs`, each taking a section's new value and returning the new file text or file changes. The server compares the version the page was shown with the file's current one first, and writes through `Workspace::write` or `write_all`, so a file changed in between is refused too. Nothing is written unless every check passes.
+Settings are edited by core operations in `settings.rs`, each taking a section's new value, validating it, writing it and committing it as a ticket change is ([ADR 0033](../adr/0033-every-operation-in-core-and-offered-by-every-ui.md), WEB-018). The server compares the version the page was shown with the file's current one first; the write refuses a file changed in between. Nothing is written unless every check passes.
 
 - **`backlog/config.yml`**: statuses, default status and labels. Only the changed keys' lines are rewritten, in Backlog.md's style (`statuses: ["To Do", "Done"]`); a missing key is appended. Other keys, their order and anything devkit does not read stay as they are. Names are trimmed, non-empty and unique ignoring case, and the default status is one of the statuses.
 - **Milestones**: files in `backlog/milestones`, as Backlog.md keeps them. Adding one writes `m-<n> - <title in lower case>.md`, `n` one above the highest of the system's active and archived milestones (`m-0` for the first), with a `title:` and a `## Description`. Renaming rewrites the frontmatter's `title:` line and keeps the file name. Archiving moves the file to `backlog/archive/milestones`; closing one from planning is the same edit.

@@ -145,7 +145,9 @@ fn closing_and_adding_milestones() {
     let ws = Workspace::open(r).unwrap();
     let app = ws.system("app").unwrap();
 
-    let err = settings::close_milestone(&ws, app, "m-1").unwrap_err();
+    let err = settings::close_milestone(&ws, app, "m-1")
+        .unwrap_err()
+        .to_string();
     assert!(
         err.contains("`m-1` is used by TASK-1") && err.contains("unfinished"),
         "{err}"
@@ -167,8 +169,7 @@ fn closing_and_adding_milestones() {
     let err =
         settings::milestones(&ws, app, &[keep("m-1", "Other"), keep("m-2", "Later")]).unwrap_err();
     assert!(err.contains("renamed") && err.contains("TASK-1"), "{err}");
-    ws.write_all(&settings::close_milestone(&ws, app, "m-1").unwrap())
-        .unwrap();
+    settings::close_milestone(&ws, app, "m-1").unwrap();
     assert!(r.join("backlog/archive/milestones/m-1 - mvp.md").is_file());
     assert!(!r.join("backlog/milestones/m-1 - mvp.md").exists());
     assert!(
@@ -181,8 +182,7 @@ fn closing_and_adding_milestones() {
     let ws = Workspace::open(r).unwrap();
     let app = ws.system("app").unwrap();
     assert!(settings::add_milestone(&ws, app, "  ").is_err());
-    ws.write_all(&settings::add_milestone(&ws, app, "Next").unwrap())
-        .unwrap();
+    assert_eq!(settings::add_milestone(&ws, app, "Next").unwrap().0, "m-3");
     assert!(
         r.join("backlog/milestones/m-3 - next.md").is_file(),
         "the next ID counts the closed milestone"

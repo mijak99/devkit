@@ -225,8 +225,8 @@ fn route(req: &mut tiny_http::Request, ctx: &Ctx) -> Reply {
         }
         (tiny_http::Method::Get, ["api", "config"]) => json_ok(200, config_view(ctx, query)?),
         (tiny_http::Method::Put, ["api", "config", section @ ..]) => {
-            save_config(ctx, section, &body)?;
-            json_ok(200, config_view(ctx, query)?)
+            let saved = save_config(ctx, section, &body)?;
+            json_ok(200, writes::with_saved(config_view(ctx, query)?, &saved))
         }
         _ => Err((404, format!("no such page: {path}"))),
     }
