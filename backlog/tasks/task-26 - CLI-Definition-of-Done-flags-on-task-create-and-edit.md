@@ -4,10 +4,11 @@ title: 'CLI: Definition of Done flags on task create and edit'
 status: Review
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-26T18:38:00Z'
+updated_date: '2026-12-26T21:46:00Z'
 labels:
   - feat
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
