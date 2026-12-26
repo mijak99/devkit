@@ -1,10 +1,10 @@
 ---
 id: TASK-110
 title: 'TUI: check findings, matrix and renumber'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T21:17:00Z'
+updated_date: '2026-12-26T21:47:00Z'
 labels:
   - feat
 dependencies:
