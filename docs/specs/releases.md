@@ -108,6 +108,15 @@ Status: approved
 - WHEN `release create app 1.3.0` is run
 - THEN `TASK-3` has `release: 1.3.0`
 
+### REL-021: Version offered for a plan
+Status: approved
+A form that plans a release SHALL offer a version, which the person can change: the suggested one (REL-013), or the next minor version after the latest release when there are no unreleased changes (`0.1.0` without a release). When a planned release has that version or a higher one, it SHALL be the next minor version after the highest planned one.
+
+#### Scenario: A plan has the suggested version
+- GIVEN the latest release `0.3.0`, unreleased features and a planned release `0.4.0`
+- WHEN a release is to be planned
+- THEN `0.5.0` is offered
+
 ### REL-020: Promoting a milestone
 Status: approved
 `release plan <system> <version> --from-milestone <milestone>` SHALL create the plan of `<version>` from an active milestone (by ID or title): the milestone's title as the plan's goal, its description as the draft notes (nothing when it is only the line devkit writes), and `release: <version>` on its active and completed tickets that have no release. It SHALL be refused, and write nothing, when a ticket is planned in a release that is not made, naming the tickets, or when the plan exists. Tickets that name a made release SHALL be left alone. The milestone and its tickets' `milestone` SHALL be unchanged and nothing SHALL link the plan to the milestone afterwards.

@@ -212,7 +212,19 @@ fn the_page_in_a_browser() {
         })
         .expect("no browser found: set DEVKIT_CHROME");
     let r = repo();
-    let port = start(r.path());
+    let d = r.path();
+    write(
+        d,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\ntag = \"v{version}\"\n",
+    );
+    write(d, "backlog/releases/0.2.0.md", "---\nversion: 0.2.0\n---\n");
+    git(d, &["init", "-q"]);
+    git(d, &["config", "user.email", "t@example.com"]);
+    git(d, &["config", "user.name", "T"]);
+    git(d, &["add", "-A"]);
+    git(d, &["commit", "-q", "-m", "chore: start"]);
+    let port = start(d);
     let out = std::process::Command::new("node")
         .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/ui/board.mjs"))
         .args([port.to_string(), chrome])
@@ -1448,6 +1460,9 @@ fn planned_releases_through_the_api() {
     let post = |path: &str, body: Value| call(port, "POST", path, Some(&body), &[]);
     let put = |path: &str, body: Value| call(port, "PUT", path, Some(&body), &[]);
 
+    // REL-021: the version offered for a plan.
+    let next = || get(port, "/api/release/app")["next_version"].clone();
+    assert_eq!(next(), "0.1.0");
     // New release: refused for a bad version, created otherwise.
     let (s, body) = post("/api/plans/app", json!({"version": "1.2", "title": "x"}));
     assert_eq!(s, 422, "{body}");
@@ -1460,6 +1475,8 @@ fn planned_releases_through_the_api() {
     let list = get(port, "/api/release/app");
     assert_eq!(list["planned"][0]["version"], "0.2.0");
     assert_eq!(list["planned"][0]["title"], "Goal");
+    assert_eq!(next(), "0.3.0");
+    assert_eq!(get(port, "/api/planning")["next_version"], "0.3.0");
     assert_eq!(list["versions"], json!([]));
 
     // Planning by release: its own column, a drop is a ticket edit with `release`.

@@ -31,7 +31,7 @@ Board order lives in each ticket's `ordinal`, as in Backlog.md ([ADR 0016](../ad
 | `POST /api/tickets/<system>/<id>/move` | status and position (`after`, `before` ticket IDs) |
 | `POST /api/tickets/<system>/<id>/archive`, `/unarchive` | move the file to or from `backlog/archive/tasks` (CLI-007) |
 | `GET /api/planning?system=&by=&completed=&archived=&<filters>` | the milestone columns of a system, or with `by=release` its release columns (see below), each with its progress and cards |
-| `GET /api/release/<system>` | the system's released versions, newest first, its `planned` releases and its `composites` (`releases::composites`); `error` when it has no tag pattern |
+| `GET /api/release/<system>` | the system's released versions, newest first, its `planned` releases and its `composites` (`releases::composites`) and the `next_version` to plan (`plans::next_version`, also in `/api/planning`); `error` when it has no tag pattern |
 | `POST /api/release/<system>` | `{version, notes}`: tag HEAD as `releases::create` does; 201 with the tag, commit and warnings, 422 with the reason when refused |
 | `POST /api/plans/<system>` | `{version, title?, notes?}`: plan a release (`plans::edit`), 201; 422 when refused |
 | `PUT /api/plans/<system>/<version>` | `{title?, notes?, rename?}`: change a plan (`""` clears the title); 409 when the file changed |

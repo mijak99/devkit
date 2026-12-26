@@ -131,6 +131,9 @@ const scenarios = `(async () => {
   // Clicks made before the first one is answered act on the items they were made on, or not at all.
   const texts = async () => (await load()).definition_of_done.map((i) => i.text).join();
   const add = (text) => { section.querySelector(".add input").value = text; section.querySelector(".add button").click(); };
+  // Adding goes by the other fields' version, which waits for the change on disk while a field has focus.
+  document.activeElement.blur();
+  sync(await load());
   ["A", "B", "C", "D"].forEach(add);
   await state.open.queue;
   at("dod1").click(); at("dod3").click();
@@ -184,6 +187,35 @@ const scenarios = `(async () => {
   await state.open.queue;
   t = await (await real(one)).json();
   check(t.title === "Theirs", "a title typed during a refused tick is refused too: " + t.title);
+
+  // WEB-012, WEB-011, REL-021: Releases opens the next planned release and keeps it; the version to
+  // plan is filled in, and an emptied field shows an example.
+  const heading = () => document.querySelector(".page.release h1")?.textContent;
+  location.hash = "#/release/app";
+  check(await until(() => heading() === "app 0.2.0 (planned)"), "Releases opens the next planned release: " + heading());
+  const next = () => document.querySelector('input[aria-label="Version of the new release"]');
+  check(next().value === "0.3.0" && next().placeholder === "e.g. 0.2.0", "the version to plan is filled in: " + next().value);
+  await real("/api/plans/app", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version: "0.1.5", title: "" }) });
+  await refresh();
+  check(heading() === "app 0.2.0 (planned)", "a lower plan made meanwhile does not replace the page: " + heading());
+  await real("/api/plans/app/0.2.0", { method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rename: "0.2.5" }) });
+  await refresh();
+  check(await until(() => heading() === "app 0.1.5 (planned)"), "when its plan goes, the next one is shown: " + heading());
+  location.hash = "#/release/app/-";
+  check(await until(() => heading() === "app unreleased"), "Unreleased can still be chosen: " + heading());
+  const none = (u) => real(u).then(async (r) => new Response(JSON.stringify({ ...await r.json(), planned: [] })));
+  window.fetch = (u, o) => (u === "/api/release/app" ? none(u) : real(u, o));
+  location.hash = "#/release/app";
+  await wait(500);
+  check(await until(() => heading() === "app unreleased"), "without a plan, Releases opens Unreleased: " + heading());
+  window.fetch = real;
+  await real("/api/milestones/app", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Later" }) });
+  location.hash = "#/planning";
+  const promote = () => document.querySelector('input[aria-label="Version of the release"]');
+  check(await until(promote) && promote().value === "0.3.0", "Promote to release is filled in: " + promote()?.value);
   return out.join("\\n");
 })()`;
 const r = await send("Runtime.evaluate", { expression: scenarios, awaitPromise: true, returnByValue: true });

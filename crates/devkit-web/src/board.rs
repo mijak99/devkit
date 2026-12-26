@@ -216,7 +216,8 @@ pub(crate) fn planning(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     }
     Ok(
         json!({"system": sys.name, "by": if by_release { "release" } else { "milestone" },
-              "done_status": done, "columns": out}),
+              "done_status": done, "next_version": plans::next_version(&ws, &sys.name).ok(),
+              "columns": out}),
     )
 }
 
@@ -397,6 +398,7 @@ pub(crate) fn release(
         };
         return Ok(
             json!({"system": sys.name, "versions": versions, "planned": planned,
+                         "next_version": plans::next_version(&ws, &sys.name).ok(),
                          "composites": composites, "error": error.or(planned_error).or(composite_error)}),
         );
     };

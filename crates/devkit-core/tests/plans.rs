@@ -177,6 +177,27 @@ fn planning_a_release() {
     assert!(plans::tickets(&open(r), "app", "1.1.0").is_empty());
 }
 
+// REL-021
+#[test]
+fn the_version_offered_for_a_plan() {
+    let dir = repo();
+    let r = dir.path();
+    let next = || plans::next_version(&open(r), "app").unwrap();
+    let made = releases::versions(&open(r), "app").unwrap();
+    assert_eq!(made, ["1.0.0"]);
+    let offered = next();
+    assert_eq!(offered, "1.1.0");
+    plan(r, &offered, PlanEdit::default()).unwrap();
+    assert_eq!(next(), "1.2.0", "a plan has the suggested version");
+    plan(r, "1.4.0", PlanEdit::default()).unwrap();
+    assert_eq!(next(), "1.5.0", "after the highest plan");
+    // The plans are committed as they are saved.
+    git(r, &["tag", "v2.0.0"]);
+    assert_eq!(next(), "2.1.0", "nothing unreleased, and only lower plans");
+    commit(r, "src/z.rs", "z", "fix: z");
+    assert_eq!(next(), "2.0.1", "the suggested version");
+}
+
 // REL-017: ready, not finished, not planned, no commits, and warnings.
 #[test]
 fn reviewing_a_plan() {

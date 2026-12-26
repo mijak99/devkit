@@ -30,8 +30,9 @@ async function loadPlanning() {
       : ["Milestones are renamed and archived in ", el("a", { href: "#/settings" }, "Settings"),
         "."]),
     ...plans.flatMap((p) => {
-      const columns = el("div", { class: "board" }, p.columns.map((c) => milestoneEl(p.system, c, p.by)));
-      const add = p.by === "release" ? newRelease(p.system) : newMilestone(p.system);
+      const columns = el("div", { class: "board" }, p.columns.map((c) =>
+        milestoneEl(p.system, c, p.by, p.next_version)));
+      const add = p.by === "release" ? newRelease(p.system, p.next_version) : newMilestone(p.system);
       return many ? el("section", { class: "lane", "aria-label": p.system }, el("h2", {}, p.system),
         add, columns) : [add, columns];
     }));
@@ -65,9 +66,9 @@ async function closeMilestone(system, c) {
 }
 
 // WEB-011: a milestone becomes a planned release; its tickets without a release join it.
-function promoteForm(system, c) {
+function promoteForm(system, c, next) {
   const version = el("input", { type: "text", "aria-label": "Version of the release",
-    placeholder: "0.2.0", required: true });
+    placeholder: "e.g. 0.2.0", value: next ?? "", required: true });
   return el("details", { class: "promote" }, el("summary", {}, "Promote to release"),
     el("form", { onsubmit: async (e) => {
       e.preventDefault();
@@ -80,13 +81,14 @@ function promoteForm(system, c) {
 }
 
 // WEB-011: New release plans a release (its version and goal); its notes are written on its page.
+// An untouched version follows the one the server offers (REL-021).
 const newReleaseDrafts = {};
-function newRelease(system) {
-  const d = newReleaseDrafts[system] ??= { open: false, version: "", title: "" };
-  const input = (key, label, attrs) => el("input", { type: "text", "aria-label": label, value: d[key],
+function newRelease(system, next) {
+  const d = newReleaseDrafts[system] ??= { open: false, title: "" };
+  const input = (key, label, attrs) => el("input", { type: "text", "aria-label": label, value: d[key] ?? "",
     oninput: (e) => { d[key] = e.target.value; }, ...attrs });
-  const version = input("version", "Version of the new release", { placeholder: "0.2.0",
-    required: true });
+  const version = input("version", "Version of the new release", { placeholder: "e.g. 0.2.0",
+    value: d.version ?? next ?? "", required: true });
   const title = input("title", "Goal of the new release", { placeholder: "Goal (optional)" });
   return el("details", { class: "new-milestone", open: d.open,
     ontoggle: (e) => { d.open = e.target.open; } }, el("summary", {}, "New release"),
@@ -103,7 +105,7 @@ function newRelease(system) {
 
 // Columns come in the order the server gives: none, active milestones by ID (or planned releases
 // by version), then unknown values.
-function milestoneEl(system, c, by) {
+function milestoneEl(system, c, by, next) {
   const release = by === "release";
   const head = c.id
     ? [el("h2", {}, `${c.id}${c.title ? " · " + c.title : ""} `,
@@ -115,7 +117,7 @@ function milestoneEl(system, c, by) {
       el("a", { href: `#/release/${enc(system)}/${enc(c.id)}` }, "Open"))
       : [c.all_done ? el("div", { class: "all-done" }, el("span", { class: "tag" }, "All done"),
         el("button", { type: "button", onclick: () => closeMilestone(system, c) }, "Close")) : null,
-      promoteForm(system, c)]]
+      promoteForm(system, c, next)]]
     : el("h2", {}, c.title, " ", el("span", { class: "count" }, c.tickets.length));
   const col = el("section", { class: "column", "data-milestone": c.key }, head,
     el("ul", { class: "cards" }, c.tickets.map((t) => card(t, true))));
@@ -153,12 +155,25 @@ const RELEASE_SECTIONS = ["Saved notes", "Release notes", "Create release"];
 // The sections of a planned release's page.
 const PLAN_SECTIONS = ["Plan", "Review", "Release this plan"];
 
+// What an address without a version shows: the next planned release, else the unreleased changes.
+// It stays while it exists, so a new plan does not replace the page.
+let releaseChoice = null;
+
 async function loadRelease() {
-  const system = state.item[0] || state.selected[0], version = state.item[1] || "-";
-  const [f, rel] = await Promise.all([
-    api("GET", `/api/release/${enc(system)}`),
+  const at = state.item, system = at[0] || state.selected[0];
+  const releases = api("GET", `/api/release/${enc(system)}`);
+  let version = at[1];
+  if (!version) {
+    const { planned = [], versions = [] } = (await releases).data || {};
+    const c = releaseChoice;
+    const stays = c && c.at === at && c.system === system && (c.version === "-" ||
+      versions.includes(c.version) || planned.some((p) => p.version === c.version));
+    if (!stays) releaseChoice = { at, system, version: planned[0]?.version || "-" };
+    version = releaseChoice.version;
+  }
+  const [f, rel] = await Promise.all([releases,
     api("GET", `/api/release/${enc(system)}/${enc(version)}`)]);
-  if (state.view !== "release") return;
+  if (state.item !== at || system !== (at[0] || state.selected[0])) return;
   if (!f.ok) { paint(); return say(f.data ? f.data.error : "cannot load the release"); }
   const planned = rel.ok && rel.data.plan;
   const out = [el("h1", {}, `${system} ${version === "-" ? "unreleased" : version}${planned ? " (planned)" : ""}`),
@@ -199,7 +214,7 @@ function releaseForm(f, version) {
     `${p.version} (planned)`)),
   f.versions.map((v) => el("option", { value: v, selected: v === version }, v)));
   return el("div", {}, el("form", { onsubmit: (e) => e.preventDefault() }, sys,
-    el("label", {}, "Version ", ver)), newRelease(f.system));
+    el("label", {}, "Version ", ver)), newRelease(f.system, f.next_version));
 }
 
 function createdNotice(c) {

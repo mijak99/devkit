@@ -130,6 +130,30 @@ pub fn plan(ws: &Workspace, system_name: &str, version: &str) -> Result<Option<P
         .find(|p| p.version == version))
 }
 
+/// REL-021: the version to offer for a new plan: the suggested one, or the
+/// next minor version after the latest release when nothing is unreleased; the
+/// next minor version after the highest planned one when that is not lower.
+pub fn next_version(ws: &Workspace, system_name: &str) -> Result<String, String> {
+    let minor = |v: &str| {
+        let mut p = v.split('.').map(|n| n.parse::<u64>().unwrap_or(0));
+        let (major, minor) = (p.next().unwrap_or(0), p.next().unwrap_or(0));
+        format!("{major}.{}.0", minor.saturating_add(1))
+    };
+    let unreleased = releases::release(ws, system_name, None)?;
+    let next = releases::suggest(ws, &unreleased).map_or_else(
+        || {
+            let made = releases::versions(ws, system_name)?;
+            Ok::<_, String>(made.first().map_or_else(|| "0.1.0".into(), |v| minor(v)))
+        },
+        Ok,
+    )?;
+    let planned = plans(ws, system_name)?.into_iter().find(|p| !p.tagged);
+    Ok(match planned {
+        Some(p) if releases::compare(&p.version, &next).is_ge() => minor(&p.version),
+        _ => next,
+    })
+}
+
 /// How many of the tickets planned in `version` are done, and how many there are.
 pub fn progress(ws: &Workspace, system_name: &str, version: &str) -> (usize, usize) {
     let done = ws.done_status(system_name).ok().flatten();
