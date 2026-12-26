@@ -4,7 +4,7 @@ title: 'TUI: archive and unarchive tickets'
 status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:14:00Z'
+updated_date: '2026-12-26T18:16:00Z'
 labels:
   - feat
 dependencies: []
@@ -37,4 +37,6 @@ The CLI and web archive tickets; the terminal board does not (ADR 0033).
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required. Ambiguity low, impact low, easy to reverse, UI impact adjust.
+
+Spec: TUI-012. UX: A archives or brings back, v shows completed and archived tickets together (the web has a toggle for each).
 <!-- SECTION:NOTES:END -->
