@@ -4,7 +4,7 @@ title: 'TUI: edit settings'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T19:11:00Z'
 labels:
   - feat
 dependencies:
@@ -38,4 +38,6 @@ The web edits statuses, labels, systems, relation types and tag patterns; the te
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required, and a UX design. Build after TASK-76. Ambiguity high, impact low, easy to reverse, UI impact new.
+
+UX design drafted in docs/design/tui-settings-ux.md, not committed. Waiting for the user's approval before the spec and the build (flow-deliver Gate B).
 <!-- SECTION:NOTES:END -->
