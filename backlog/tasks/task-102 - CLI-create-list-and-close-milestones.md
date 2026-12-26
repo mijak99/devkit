@@ -4,7 +4,7 @@ title: 'CLI: create, list and close milestones'
 status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:24:00Z'
+updated_date: '2026-12-26T18:26:00Z'
 labels:
   - feat
 dependencies:
@@ -38,4 +38,6 @@ Milestones can be created and closed only in the web. Agents only have the CLI (
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required. Build after TASK-76. Ambiguity low, impact low, easy to reverse, UI impact new (commands).
+
+Spec: CLI-013. active_milestones moved from the web crate to core settings.
 <!-- SECTION:NOTES:END -->
