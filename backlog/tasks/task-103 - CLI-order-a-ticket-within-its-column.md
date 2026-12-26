@@ -4,10 +4,11 @@ title: 'CLI: order a ticket within its column'
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T17:58:00Z'
+updated_date: '2026-12-26T18:14:00Z'
 labels:
   - feat
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
