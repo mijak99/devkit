@@ -1,10 +1,10 @@
 ---
 id: TASK-104
 title: 'TUI: archive and unarchive tickets'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T18:14:00Z'
 labels:
   - feat
 dependencies: []
