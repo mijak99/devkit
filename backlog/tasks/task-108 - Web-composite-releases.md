@@ -1,10 +1,10 @@
 ---
 id: TASK-108
 title: 'Web: composite releases'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T19:02:00Z'
 labels:
   - feat
 dependencies: []
@@ -19,9 +19,9 @@ Composite releases can be made only from the CLI (ADR 0033, REL-006).
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Releases page shows and makes composite releases
-- [ ] #2 The result is the same as the CLI command's, including its compatibility checks
-- [ ] #3 The spec is updated and a test names the requirement
+- [ ] #1 The spec is updated and a test names the requirement
+- [ ] #2 The Releases page shows the system's composite releases
+- [ ] #3 They are shown as release show gives them, not validated (REL-006)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -36,4 +36,6 @@ Composite releases can be made only from the CLI (ADR 0033, REL-006).
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required. Ambiguity low, impact low, a pushed tag is hard to reverse, UI impact adjust.
+
+Corrected: the ticket said composite releases can be made from the CLI and are checked for compatibility. They cannot: release show only displays a hand-written releases/<name>.toml, and compatibility checks are REL-007, status future. So this ticket is about showing them.
 <!-- SECTION:NOTES:END -->
