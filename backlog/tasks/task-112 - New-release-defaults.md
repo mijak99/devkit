@@ -1,11 +1,12 @@
 ---
 id: TASK-112
 title: New Plan/release defaults
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T18:05:00Z'
-updated_date: '2026-12-26T18:13:00Z'
-labels: []
+updated_date: '2026-12-26T20:06:00Z'
+labels:
+  - feat
 dependencies: []
 release: 0.4.0
 ---
