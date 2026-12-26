@@ -20,6 +20,7 @@ The placeholder text should say 'e.g. 0.2.0', but the field should also have a p
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 When empty, the placeholder text shows an example, clearly marking is as such
+- [ ] #2 The default value of the release name is prefilled with suggested next version
 <!-- AC:END -->
 
 ## Definition of Done
