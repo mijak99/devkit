@@ -1,10 +1,10 @@
 ---
 id: TASK-80
 title: Filter on release in tui
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-20T19:53:00Z'
-updated_date: '2026-12-26T13:22:00Z'
+updated_date: '2026-12-26T13:31:00Z'
 labels:
   - feat
 dependencies: []
