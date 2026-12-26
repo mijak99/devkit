@@ -4,10 +4,11 @@ title: Build macOS, Windows and Linux binaries for releases with GitHub Actions
 status: In Progress
 assignee: []
 created_date: '2026-12-26T12:29:00Z'
-updated_date: '2026-12-26T12:39:00Z'
+updated_date: '2026-12-26T12:45:00Z'
 labels:
   - ci
 dependencies: []
+release: 0.3.0
 ---
 
 ## Description
