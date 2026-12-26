@@ -1,10 +1,10 @@
 ---
 id: TASK-99
 title: Allocate ticket and ADR IDs above those on other branches
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T17:42:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T21:48:00Z'
 labels:
   - feat
 dependencies: []
