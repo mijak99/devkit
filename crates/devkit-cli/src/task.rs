@@ -272,7 +272,7 @@ pub(crate) fn create(ws: &Workspace, sys: &SystemDecl, a: &CreateArgs) -> Result
 
 /// CLI-010: says what `tickets::save` committed; a refused commit is a
 /// warning, not an error, because the files are written.
-fn report(saved: &tickets::Saved) {
+pub(crate) fn report(saved: &tickets::Saved) {
     if let Some(subject) = &saved.committed {
         println!("Committed: {subject}");
     }

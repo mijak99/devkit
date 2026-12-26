@@ -38,3 +38,12 @@ Status: approved
 ### IDS-004: Commit history untouched
 Status: approved
 `renumber` SHALL NOT rewrite commits. It SHALL record the old and new ID in the renumbered ticket's notes so trailers in earlier commits still resolve.
+
+### IDS-005: Renumber commits
+Status: approved
+`renumber` SHALL commit the files it wrote, and only those files, as CLI-010 commits a ticket change, with the subject `chore(backlog): renumber <OLD> to <NEW>` and, for a ticket, a `Task: <NEW>` trailer, qualified as GIT-002 says when files of several systems change. The `auto_commit` and `bypass_git_hooks` settings of the item's system SHALL decide, also when files of other systems change. When git refuses the commit the files stay written and the command SHALL print a warning and exit 0.
+
+#### Scenario: A renumbered ticket is committed
+- GIVEN `auto_commit: true`, a ticket `TASK-2` that depends on `TASK-1`, and another file staged
+- WHEN `renumber TASK-1` gives it `TASK-3`
+- THEN one commit holds the renamed ticket file and `TASK-2`'s file, and the other file is still staged

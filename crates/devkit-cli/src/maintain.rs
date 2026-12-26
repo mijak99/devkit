@@ -1,6 +1,7 @@
 //! Repository-wide commands: check, commit-msg hook, ID allocation, migration, renumbering.
 
 use crate::common::{find, print_json, slash};
+use crate::task::report;
 use crate::{CheckArgs, NextArgs, RenumberArgs, SCHEMA};
 use devkit_core::{Kind, SystemDecl, Workspace};
 use serde_json::{Value as Json, json};
@@ -153,7 +154,7 @@ pub(crate) fn migrate(ws: &Workspace, dry_run: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// IDS-003, IDS-004
+/// IDS-003, IDS-004, IDS-005
 pub(crate) fn renumber(
     ws: &Workspace,
     scope: Option<&SystemDecl>,
@@ -171,7 +172,7 @@ pub(crate) fn renumber(
         .map(|p| p.replace('\\', "/").into())
         .collect();
     let plan = devkit_core::renumber::plan(ws, n, &rewrite)?;
-    ws.write_all(&plan.changes)
+    let saved = devkit_core::renumber::apply(ws, n, &plan)
         .map_err(|e| format!("renumbering {}: {e}; nothing written", plan.old))?;
     let mut s = format!("Renumbered {} to {}\n", plan.old, plan.new);
     if let Some((from, to)) = &plan.moved {
@@ -190,5 +191,6 @@ pub(crate) fn renumber(
         }
     }
     print!("{s}");
+    report(&saved);
     Ok(())
 }

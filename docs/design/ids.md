@@ -1,5 +1,5 @@
 # IDs
-Specs: IDS-001, IDS-002, IDS-003, IDS-004
+Specs: IDS-001, IDS-002, IDS-003, IDS-004, IDS-005
 
 How `next` allocates IDs and `renumber` moves an item to a new one.
 
@@ -23,7 +23,7 @@ How `next` allocates IDs and `renumber` moves an item to a new one.
 - **Shared IDs.** When another item of the same kind and system has the same ID, references cannot be told apart. They are left unchanged and returned as file and line, except in files given with `--rewrite`. Links to an ADR name its file, so they are always rewritten. The item is then named by its file path.
 - **The item.** A ticket gets the new `id` and a line `Renumbered: OLD -> NEW (YYYY-MM-DD)` appended to its notes, which keeps old commit trailers resolvable. A requirement's heading and an ADR's `# NNNN.` heading change. Ticket and ADR files whose name starts with the old ID are renamed.
 
-Commits are never touched.
+`renumber::apply` writes the plan and commits it as ticket changes are committed (IDS-005, [ADR 0033](../adr/0033-every-operation-in-core-and-offered-by-every-ui.md)). Existing commits are never touched.
 
 ## Writing everything or nothing
 

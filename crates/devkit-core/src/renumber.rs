@@ -1,8 +1,9 @@
-//! ID allocation and renumbering (IDS-001..004).
+//! ID allocation and renumbering (IDS-001..005).
 
 use crate::backlog::now_utc;
 use crate::item::{Item, Kind};
 use crate::relations::{End, Relation, file_links, parse_entry};
+use crate::tickets::{self, Saved};
 use crate::workspace::{Change, adr_number};
 use crate::{Section, TicketDoc, Value, Workspace, git};
 use std::collections::{BTreeMap, BTreeSet};
@@ -148,6 +149,25 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
     own_file(&ren, item, &mut plan)?;
     plan.updated.sort();
     Ok(plan)
+}
+
+/// Writes the plan for `item` as one operation, committed as ticket changes
+/// are (IDS-005, ADR 0033): the settings of the item's system decide, also
+/// for the files of other systems.
+pub fn apply(ws: &Workspace, item: usize, plan: &Renumbering) -> crate::Result<Saved> {
+    let it = &ws.items[item];
+    let sys = ws.system(&it.system).expect("an item's system is declared");
+    let what = format!("renumber {} to {}", plan.old, plan.new);
+    // GIT-002: a commit that changes files of several systems names its ticket as `system:ID`.
+    let elsewhere = plan
+        .changes
+        .iter()
+        .any(|c| ws.system_of(&c.path).is_some_and(|s| s.name != it.system));
+    let ticket = (it.kind == Kind::Ticket).then(|| match elsewhere {
+        true => format!("{}:{}", it.system, plan.new),
+        false => plan.new.clone(),
+    });
+    tickets::save_many(ws, sys, &plan.changes, &what, ticket.as_slice())
 }
 
 /// Where references to the item are: (file, line), 0 for a whole file.

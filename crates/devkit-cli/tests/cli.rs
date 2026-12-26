@@ -1343,6 +1343,110 @@ fn auto_commit_is_off_by_default_and_can_bypass_hooks() {
     assert_eq!(git(d, &["log", "--oneline"]).lines().count(), 2);
 }
 
+// IDS-005: renumber commits the files it wrote, as ticket changes are committed.
+#[test]
+fn renumber_commits_only_its_files() {
+    let dir = git_repo("auto_commit: true\n");
+    let d = dir.path();
+    ok(d, &["task", "create", "Uses it", "--dep", "1"]);
+    fs::write(d.join("other.txt"), "x").unwrap();
+    git(d, &["add", "other.txt"]);
+    let text = ok(d, &["renumber", "TASK-1"]);
+    let subject = "chore(backlog): renumber TASK-1 to TASK-3";
+    assert!(text.ends_with(&format!("Committed: {subject}\n")), "{text}");
+    assert_eq!(
+        git(
+            d,
+            &["show", "--no-renames", "--name-only", "--format=%B", "HEAD"]
+        )
+        .trim(),
+        format!(
+            "{subject}\n\nTask: TASK-3\n\n\nbacklog/tasks/task-1 - First.md\n\
+             backlog/tasks/task-2 - Uses-it.md\nbacklog/tasks/task-3 - First.md"
+        )
+    );
+    assert_eq!(
+        git(d, &["diff", "--cached", "--name-only"]).trim(),
+        "other.txt"
+    );
+
+    fs::create_dir_all(d.join("docs/adr")).unwrap();
+    fs::write(
+        d.join("docs/adr/0001-x.md"),
+        "# 0001. X\nStatus: Accepted\n",
+    )
+    .unwrap();
+    ok(d, &["renumber", "0001"]);
+    assert_eq!(
+        git(d, &["log", "-1", "--format=%B"]).trim(),
+        "chore(backlog): renumber 0001 to 0002",
+        "only a ticket gets a Task: trailer"
+    );
+
+    let dir = git_repo("");
+    let d = dir.path();
+    ok(d, &["renumber", "TASK-1"]);
+    assert_eq!(git(d, &["log", "--oneline"]).lines().count(), 1);
+}
+
+// IDS-005, GIT-002: the item's system decides, and a commit over several systems names
+// the ticket as `system:ID`.
+#[test]
+fn renumber_across_systems() {
+    for (app, worker, commits) in [("true", "false", 2), ("false", "true", 1)] {
+        let dir = repo(&[("app", "."), ("worker", "worker")]);
+        let d = dir.path();
+        for (path, on) in [("backlog", app), ("worker/backlog", worker)] {
+            let config = format!("{CONFIG}auto_commit: {on}\n");
+            fs::write(d.join(path).join("config.yml"), config).unwrap();
+        }
+        let uses = d.join("worker/backlog/tasks/task-1 - First.md");
+        let text = fs::read_to_string(&uses).unwrap();
+        fs::write(
+            &uses,
+            text.replace("dependencies: []", "dependencies: ['app:TASK-1']"),
+        )
+        .unwrap();
+        git(d, &["init", "-q"]);
+        git(d, &["config", "user.email", "t@example.com"]);
+        git(d, &["config", "user.name", "T"]);
+        git(d, &["add", "-A"]);
+        git(d, &["commit", "-q", "-m", "init"]);
+        ok(d, &["renumber", "app:TASK-1"]);
+        assert!(fs::read_to_string(&uses).unwrap().contains("app:TASK-2"));
+        assert_eq!(git(d, &["log", "--oneline"]).lines().count(), commits);
+        if commits == 2 {
+            assert!(git(d, &["log", "-1", "--format=%B"]).contains("\nTask: app:TASK-2\n"));
+            ok(d, &["check", "--since", "HEAD~1"]);
+        }
+    }
+}
+
+// IDS-005: a refused commit is a warning and the files stay; `bypass_git_hooks` skips the hook.
+#[test]
+fn renumber_when_a_hook_refuses() {
+    for (config, commits) in [
+        ("auto_commit: true\n", 1),
+        ("auto_commit: true\nbypass_git_hooks: true\n", 2),
+    ] {
+        let dir = git_repo(config);
+        let d = dir.path();
+        let hook = d.join(".git/hooks/pre-commit");
+        fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let out = devkit(d, &["renumber", "TASK-1"]);
+        assert!(out.status.success());
+        let warned = String::from_utf8_lossy(&out.stderr).contains("written but not committed");
+        assert_eq!(warned, commits == 1);
+        assert!(d.join("backlog/tasks/task-2 - First.md").is_file());
+        assert_eq!(git(d, &["log", "--oneline"]).lines().count(), commits);
+    }
+}
+
 // TUI-001: without a terminal nothing is drawn, the reason is on stderr, exit 1.
 #[test]
 fn tui_needs_a_terminal() {
