@@ -1,10 +1,10 @@
 ---
 id: TASK-91
 title: Ship the flow workflow skills with devkit
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T12:22:00Z'
-updated_date: '2026-12-26T12:45:00Z'
+updated_date: '2026-12-26T13:16:00Z'
 labels:
   - feat
 dependencies: []
