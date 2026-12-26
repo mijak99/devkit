@@ -244,7 +244,7 @@ pub struct App {
     pub releases: Option<Releases>,
     work: Vec<Work>,
     /// Release notes written and not used yet.
-    draft: Option<Draft>,
+    drafts: Vec<Draft>,
     /// The text a finished key wants edited, on its way to the event loop.
     edit: Option<EditRequest>,
     pub modal: Option<Modal>,
@@ -363,7 +363,7 @@ impl App {
             found: None,
             releases: None,
             work: Vec::new(),
-            draft: None,
+            drafts: Vec::new(),
             edit: None,
             modal: None,
             message: None,

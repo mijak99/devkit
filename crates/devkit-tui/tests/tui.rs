@@ -2194,6 +2194,14 @@ fn releases_without_a_tag_pattern() {
     assert!(screen(&mut a, 100, 20).contains("no `tag` pattern"));
 }
 
+/// Replaces the text of the open prompt, without finishing it.
+fn answer_with(a: &mut App, text: &str) {
+    while matches!(&a.modal, Some(Modal::Prompt(p)) if !p.text.is_empty()) {
+        code(a, KeyCode::Backspace);
+    }
+    press(a, text);
+}
+
 fn editing(e: Effect) -> devkit_tui::app::EditRequest {
     match e {
         Effect::Edit(r) => r,
@@ -2331,10 +2339,7 @@ fn a_new_version_is_asked_for_and_the_generated_notes_are_offered() {
         panic!("no prompt");
     };
     assert_eq!(p.text, "0.2.0", "the suggested version");
-    while matches!(&a.modal, Some(Modal::Prompt(p)) if !p.text.is_empty()) {
-        code(&mut a, KeyCode::Backspace);
-    }
-    press(&mut a, "0.5.0");
+    answer_with(&mut a, "0.5.0");
     let req = editing(code(&mut a, KeyCode::Enter));
     assert!(req.text.contains("TASK-2"), "{}", req.text);
 }
@@ -2379,6 +2384,42 @@ fn unused_release_notes_come_back_only_when_written() {
     redraft(&mut a, "Third draft");
     let (opened, s) = ask(&mut a, "");
     assert!(opened == "Mine" && s.contains("have changed since"), "{s}");
+}
+
+// TUI-016: notes are kept for each release, and a change made while they were written is told.
+#[test]
+fn release_notes_are_kept_for_each_release() {
+    let dir = released_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "3");
+    settle(&mut a);
+    press(&mut a, "j");
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    a.finish_edit(req, "Mine", Path::new("tmp"));
+    code(&mut a, KeyCode::Enter); // No
+    press(&mut a, "kM");
+    let req = editing(code(&mut a, KeyCode::Enter)); // 0.2.0 is suggested
+    assert_eq!(req.text, "Mine", "the same version from either place");
+    press(&mut a, "M");
+    answer_with(&mut a, "0.9.0");
+    let req = editing(code(&mut a, KeyCode::Enter));
+    let text = req.text.clone();
+    let t3 = file(r, "task-3").replace("status: In Progress", "status: Done");
+    write(r, "backlog/tasks/task-3 - Three.md", &t3);
+    write(r, "src/b.rs", "b");
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "feat: late\n\nTask: TASK-3"]);
+    a.finish_edit(req, &text, Path::new("tmp"));
+    let s = screen(&mut a, 100, 30);
+    assert!(s.contains("have changed since"), "{text}\n{s}");
+    code(&mut a, KeyCode::Enter); // No
+    press(&mut a, "j");
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    assert_eq!(
+        req.text, "Mine",
+        "another release's notes do not replace them"
+    );
 }
 
 // TUI-016: the question goes by the files as they are when it is asked, and scrolls when long.

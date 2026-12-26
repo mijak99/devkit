@@ -408,8 +408,14 @@ impl App {
     }
 
     fn drafted(&self, version: &str) -> Option<&Draft> {
-        let d = self.draft.as_ref()?;
-        (d.system == self.system && d.version == version).then_some(d)
+        let mut all = self.drafts.iter();
+        all.find(|d| d.system == self.system && d.version == version)
+    }
+
+    fn forget_draft(&mut self, version: &str) {
+        let system = &self.system;
+        self.drafts
+            .retain(|d| d.system != *system || d.version != version);
     }
 
     /// The notes came back from the editor: says what will happen and asks.
@@ -418,16 +424,20 @@ impl App {
             return self.notice("the notes are empty; no release is made", true);
         }
         let notes = notes.to_string();
-        // Written before on other draft or generated notes: those are not in the text.
-        let base = self.drafted(&version).map(|d| d.offered.clone());
-        let outdated = base.as_ref().is_some_and(|b| *b != offered) && notes != offered.trim();
+        // The draft or generated notes these were written on.
+        let mut base = offered;
+        let before = self.drafted(&version).map(|d| d.offered.clone());
+        self.forget_draft(&version);
         // Only what a person wrote is kept for the next time.
-        self.draft = (notes != offered.trim()).then(|| Draft {
-            system: self.system.clone(),
-            version: version.clone(),
-            offered: base.unwrap_or(offered),
-            text: notes.clone(),
-        });
+        if notes != base.trim() {
+            base = before.unwrap_or(base);
+            self.drafts.push(Draft {
+                system: self.system.clone(),
+                version: version.clone(),
+                offered: base.clone(),
+                text: notes.clone(),
+            });
+        }
         // The files may have changed while the editor was open.
         self.reload();
         let p = match releases::preview(&self.ws, &self.system, &version) {
@@ -436,7 +446,7 @@ impl App {
         };
         let mut body = vec![format!("Tags {} as {} with these notes.", p.commit, p.tag)];
         body.push("Nothing is pushed.".into());
-        if outdated {
+        if p.notes != base {
             let text = "Warning: the notes offered have changed since these were written.";
             body.push(text.into());
         }
@@ -484,7 +494,7 @@ impl App {
             Ok(c) => c,
             Err(e) => return self.notice(e, true),
         };
-        self.draft = None;
+        self.forget_draft(&m.version);
         self.reload();
         let tag = &c.tag;
         let mut notice = vec![format!(
