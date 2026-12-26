@@ -1,10 +1,10 @@
 ---
 id: TASK-26
 title: 'CLI: Definition of Done flags on task create and edit'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-11T19:46:00Z'
+updated_date: '2026-12-26T18:33:00Z'
 labels:
   - feat
 dependencies: []
