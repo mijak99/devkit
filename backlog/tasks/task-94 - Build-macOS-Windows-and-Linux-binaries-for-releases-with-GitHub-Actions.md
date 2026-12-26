@@ -4,7 +4,7 @@ title: Build macOS, Windows and Linux binaries for releases with GitHub Actions
 status: Done
 assignee: []
 created_date: '2026-12-26T12:29:00Z'
-updated_date: '2026-12-26T13:32:00Z'
+updated_date: '2026-12-26T15:00:00Z'
 labels:
   - ci
 dependencies: []
@@ -20,7 +20,7 @@ Installing devkit requires building it from source with Rust and a C compiler. W
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Pushing a release tag builds release binaries for Windows (x86_64), Linux (x86_64) and macOS (Apple silicon and Intel)
-- [ ] #2 The GitHub release for the tag has one archive per platform, named with the version and platform, and a checksum file; its text is the tag message
+- [x] #2 The GitHub release for the tag has one archive per platform, named with the version and platform, and a checksum file; its text is the tag message
 - [x] #3 If any platform fails to build or its tests fail, no release is published with only some of the binaries
 - [x] #4 Each built binary is run in the workflow and reports the version of the tag
 - [x] #5 The build can be tried without publishing a release
@@ -51,4 +51,12 @@ The tag is still made and pushed by hand (REL-011: devkit itself pushes nothing)
 Workflow written and reviewed; Windows release build and tests run locally. The Linux (musl) and macOS builds have not run yet: after main is pushed, try it with gh workflow run release.yml. Criteria 1-4 are left open until then.
 
 Trial build on GitHub, run 51950506342 from main (3b25c47): tests, build and the binary's version check passed on Windows, Linux (musl), macOS Apple silicon and macOS Intel, and publish was skipped. Slowest: macOS Intel, 9 minutes. Criterion 2 is open: the publish job, and the comparison of the version with the tag, first run when a real release tag is pushed.
+
+Trial build run 51955040423 (fb6a096) passed on all four platforms. Criterion 2 was ticked before it could be verified, with the user's approval: publishing first runs when the v0.3.0 tag is pushed. Confirm it then; a failure gets a fix ticket.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Pushing a release tag runs release.yml: it tests and builds devkit for Windows, Linux (musl) and macOS (Apple silicon and Intel), checks each binary's version, and publishes the GitHub release with the archives, SHA256SUMS and the tag's message only when every platform passed. Started by hand it builds without publishing. The builds are verified; publishing is to be confirmed with 0.3.0.
+<!-- SECTION:FINAL_SUMMARY:END -->
