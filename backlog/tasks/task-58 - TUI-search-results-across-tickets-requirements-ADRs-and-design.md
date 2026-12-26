@@ -1,10 +1,10 @@
 ---
 id: TASK-58
 title: 'TUI: search results across tickets, requirements, ADRs and design'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-11-22T19:09:00Z'
-updated_date: '2026-12-26T18:58:00Z'
+updated_date: '2026-12-26T19:02:00Z'
 labels:
   - feat
 dependencies: []
@@ -18,22 +18,30 @@ The board's / search narrows tickets only, so a requirement, ADR or design doc n
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A search from the terminal board lists tickets, requirements, ADRs and design docs, the item named by the words first
-- [ ] #2 Choosing a result shows that item's text
-- [ ] #3 TUI spec updated (TUI-006) and covered by a test
-- [ ] #4 A word written as an ID without its dash (WEB006) finds that ID; the matching lives in devkit-core search, so CLI, web and terminal agree, and CLI-009 says so
+- [x] #1 A search from the terminal board lists tickets, requirements, ADRs and design docs, the item named by the words first
+- [x] #2 Choosing a result shows that item's text
+- [x] #3 TUI spec updated (TUI-006) and covered by a test
+- [x] #4 A word written as an ID without its dash (WEB006) finds that ID; the matching lives in devkit-core search, so CLI, web and terminal agree, and CLI-009 says so
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [x] #1 cargo test passes
+- [x] #2 cargo clippy -- -D warnings passes
+- [x] #3 cargo fmt --check passes
+- [x] #4 devkit check passes
 <!-- DOD:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec: TUI-014 (a separate list; TUI-006 keeps the board's narrowing search) and CLI-009 (ID without its dash; the item named by the query first, in every UI). Key F.
+
+Implemented in ceb6760. Independent review: no blockers; three should-fix (selection kept by item over a reload, web highlight of web006, footer width) and one earlier defect (the reason a ticket closed was overwritten by "reloaded") fixed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+F in the terminal board lists every ticket, requirement, ADR and design document matching the words, and opens the chosen one. In every UI the item named by its ID comes first and WEB006 finds WEB-006.
+<!-- SECTION:FINAL_SUMMARY:END -->
