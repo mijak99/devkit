@@ -1874,7 +1874,8 @@ fn planning_shows_tickets_by_milestone_and_moves_them() {
     );
     let s = screen(&mut a, 100, 20);
     for text in [
-        "2 Planning  by milestone",
+        "2 Planning",
+        "by milestone",
         "m-1 MVP (2)",
         "0 of 2 done",
         "TASK-3   In Progress",
@@ -2055,8 +2056,369 @@ fn the_top_line_names_the_views() {
             .trim_end()
             .to_string()
     };
-    assert_eq!(top(&mut a, 80), " devkit  1 Board  2 Planning");
+    assert!(top(&mut a, 80).starts_with(" devkit  1 Board  2 Planning  3 Releases"));
     press(&mut a, "/somelongwords");
     code(&mut a, KeyCode::Enter);
-    assert_eq!(top(&mut a, 40), " devkit  1 Board  2  /somelongwords");
+    assert!(top(&mut a, 40).starts_with(" devkit  1 Board  2  3"));
+}
+
+/// Does what the event loop does after a key: the work that waits for git.
+fn settle(a: &mut App) {
+    while a.work() {}
+}
+
+fn rows(a: &App) -> Vec<String> {
+    let r = a.releases.as_ref().expect("the list is read");
+    r.rows.iter().map(|r| r.1.clone()).collect()
+}
+
+/// The text of the open page.
+fn page(a: &mut App) -> String {
+    a.set_size(100, 40);
+    let row = |r: devkit_tui::markdown::Row| r.into_iter().map(|(s, _)| s).collect::<String>();
+    a.wrapped()
+        .into_iter()
+        .map(row)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `planning_repo` with release 0.1.0 made, 0.2.0 planned with TASK-1 in it
+/// and draft notes, TASK-2 done and committed since, and a composite release.
+fn released_repo() -> tempfile::TempDir {
+    let dir = planning_repo("auto_commit: true\n");
+    let r = dir.path();
+    git(r, &["tag", "-a", "v0.1.0", "-m", "First notes"]);
+    write(
+        r,
+        "backlog/releases/0.2.0.md",
+        "---\nversion: 0.2.0\ntitle: Goal\n---\n\nDraft notes\n",
+    );
+    write(
+        r,
+        "releases/2026-q4.toml",
+        "app = \"0.1.0\"\nghost = \"1.0\"\n",
+    );
+    let t1 = file(r, "task-1").replace("labels:", "release: 0.2.0\nlabels:");
+    write(r, "backlog/tasks/task-1 - One.md", &t1);
+    let t2 = file(r, "task-2").replace("status: To Do", "status: Done");
+    write(r, "backlog/tasks/task-2 - Two.md", &t2);
+    write(r, "src/a.rs", "a");
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "feat: two\n\nTask: TASK-2"]);
+    dir
+}
+
+// TUI-016
+#[test]
+fn releases_are_listed_and_opened() {
+    let dir = released_repo();
+    let mut a = app(dir.path());
+    press(&mut a, "3");
+    assert!(
+        screen(&mut a, 80, 20).contains("reading…"),
+        "before git answered"
+    );
+    settle(&mut a);
+    assert_eq!(
+        rows(&a),
+        [
+            "Unreleased  suggested 0.2.0",
+            "0.2.0  (planned)  Goal  0 of 1",
+            "0.1.0  v0.1.0",
+            "2026-q4  (composite)"
+        ]
+    );
+    let open = |a: &mut App| {
+        code(a, KeyCode::Enter);
+        settle(a);
+        let text = page(a);
+        code(a, KeyCode::Esc);
+        text
+    };
+    let text = open(&mut a);
+    for part in [
+        "app unreleased",
+        "From v0.1.0 to HEAD, 1 commits.",
+        "Suggested version: 0.2.0",
+        "TASK-2",
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    press(&mut a, "j");
+    let text = open(&mut a);
+    for part in [
+        "app 0.2.0 (planned)",
+        "Draft notes",
+        "Not finished",
+        "TASK-1 T TASK-1 [To Do]",
+        "Not planned",
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    press(&mut a, "j");
+    let text = open(&mut a);
+    assert!(
+        text.contains("Saved notes") && text.contains("First notes"),
+        "{text}"
+    );
+    press(&mut a, "j");
+    let text = open(&mut a);
+    assert!(text.contains("app 0.1.0  tag v0.1.0\nghost 1.0"), "{text}");
+    press(&mut a, "M");
+    assert!(
+        a.modal.is_none() && a.message.is_some(),
+        "a composite release is not made here"
+    );
+
+    // The list follows the files, on the same release.
+    write(dir.path(), "releases/2026-q3.toml", "");
+    a.tick();
+    settle(&mut a);
+    let r = a.releases.as_ref().unwrap();
+    assert_eq!(
+        (r.rows.len(), r.rows[r.at].1.as_str()),
+        (5, "2026-q4  (composite)")
+    );
+}
+
+// TUI-016, REL-006: composite releases show without a tag pattern, under the reason.
+#[test]
+fn releases_without_a_tag_pattern() {
+    let dir = repo(true);
+    write(dir.path(), "releases/q4.toml", "app = \"1.0\"\n");
+    let mut a = app(dir.path());
+    press(&mut a, "3");
+    settle(&mut a);
+    assert_eq!(rows(&a), ["q4  (composite)"]);
+    assert!(screen(&mut a, 100, 20).contains("no `tag` pattern"));
+}
+
+fn editing(e: Effect) -> devkit_tui::app::EditRequest {
+    match e {
+        Effect::Edit(r) => r,
+        _ => panic!("no editor"),
+    }
+}
+
+// TUI-016, REL-015
+#[test]
+fn a_plan_is_edited_on_its_page() {
+    let dir = released_repo();
+    let r = dir.path();
+    let plan = |v: &str| fs::read_to_string(r.join(format!("backlog/releases/{v}.md"))).unwrap();
+    let mut a = app(r);
+    press(&mut a, "2o");
+    press(&mut a, "le"); // from planning
+    settle(&mut a);
+    assert!(page(&mut a).contains("app 0.2.0 (planned)"));
+    press(&mut a, "t");
+    answer(&mut a, "Better");
+    settle(&mut a);
+    assert!(plan("0.2.0").contains("title: Better") && page(&mut a).contains("Better"));
+    let req = editing(code(&mut a, KeyCode::Char('E')));
+    assert_eq!(req.text, "Draft notes");
+    assert!(!a.finish_edit(req, "New draft\n", Path::new("tmp")));
+    assert!(plan("0.2.0").contains("New draft"));
+    press(&mut a, "V");
+    answer(&mut a, "0.3.0");
+    settle(&mut a);
+    assert!(plan("0.3.0").contains("New draft") && file(r, "task-1").contains("release: 0.3.0"));
+    assert!(
+        page(&mut a).contains("app 0.3.0 (planned)"),
+        "the page follows"
+    );
+    assert!(last_message(r).starts_with("chore(backlog): rename planned release 0.2.0 to 0.3.0"));
+
+    // Changed on disk since the editor opened: refused, the text kept.
+    let req = editing(code(&mut a, KeyCode::Char('E')));
+    write(
+        r,
+        "backlog/releases/0.3.0.md",
+        "---\nversion: 0.3.0\n---\n\nTheirs\n",
+    );
+    assert!(a.finish_edit(req, "Mine", Path::new("kept.md")));
+    let why = &a.message.as_ref().unwrap().text;
+    assert!(
+        why.contains("changed on disk") && why.contains("kept.md"),
+        "{why}"
+    );
+    assert!(plan("0.3.0").contains("Theirs"));
+}
+
+// TUI-016, REL-011, REL-012, REL-019
+#[test]
+fn a_release_is_made_after_a_question() {
+    let dir = released_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "3");
+    settle(&mut a);
+    press(&mut a, "j");
+    // An empty file stops, before anything is asked.
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    assert_eq!(req.text, "Draft notes");
+    a.finish_edit(req, "", Path::new("tmp"));
+    assert!(a.modal.is_none() && a.message.as_ref().unwrap().text.contains("empty"));
+
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    a.finish_edit(req, "Written here", Path::new("tmp"));
+    let s = screen(&mut a, 100, 30);
+    for part in [
+        "Make release 0.2.0?",
+        "as v0.2.0",
+        "lose their release: TASK-1",
+        "get 0.2.0: TASK-2",
+        "Nothing is pushed",
+        "▶ No",
+    ] {
+        assert!(s.contains(part), "{part}\n{s}");
+    }
+    code(&mut a, KeyCode::Enter); // No
+    settle(&mut a);
+    assert_eq!(git(r, &["tag", "--list"]), "v0.1.0");
+
+    // The notes come back. A commit made while the question is open stops the release.
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    assert_eq!(req.text, "Written here");
+    a.finish_edit(req, "Written here", Path::new("tmp"));
+    git(r, &["commit", "-q", "--allow-empty", "-m", "chore: other"]);
+    yes(&mut a);
+    settle(&mut a);
+    assert!(a.message.as_ref().unwrap().text.contains("changed since"));
+    assert_eq!(git(r, &["tag", "--list"]), "v0.1.0");
+
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    a.finish_edit(req, "Written here", Path::new("tmp"));
+    yes(&mut a);
+    assert!(screen(&mut a, 100, 30).contains("tagging…"));
+    settle(&mut a);
+    assert!(git(r, &["tag", "-n9", "--list", "v0.2.0"]).contains("Written here"));
+    assert!(!file(r, "task-1").contains("release:"));
+    assert!(file(r, "task-2").contains("release: 0.2.0"));
+    let text = page(&mut a);
+    for part in [
+        "git push <remote> v0.2.0",
+        "lost their release: TASK-1",
+        "app 0.2.0\n",
+        "Written here",
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    code(&mut a, KeyCode::Esc);
+    assert!(
+        rows(&a).contains(&"0.2.0  v0.2.0".to_string()),
+        "{:?}",
+        rows(&a)
+    );
+
+    // Unreleased asks for a version, and core's refusal comes before the editor.
+    press(&mut a, "ggM");
+    answer(&mut a, "0.1.5");
+    assert!(a.message.as_ref().unwrap().text.contains("not higher"));
+}
+
+// TUI-016, REL-013
+#[test]
+fn a_new_version_is_asked_for_and_the_generated_notes_are_offered() {
+    let dir = released_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "3");
+    settle(&mut a);
+    press(&mut a, "M");
+    let Some(Modal::Prompt(p)) = &a.modal else {
+        panic!("no prompt");
+    };
+    assert_eq!(p.text, "0.2.0", "the suggested version");
+    while matches!(&a.modal, Some(Modal::Prompt(p)) if !p.text.is_empty()) {
+        code(&mut a, KeyCode::Backspace);
+    }
+    press(&mut a, "0.5.0");
+    let req = editing(code(&mut a, KeyCode::Enter));
+    assert!(req.text.contains("TASK-2"), "{}", req.text);
+}
+
+// TUI-016: only notes a person wrote come back, and a question says when what they were
+// written on has changed since.
+#[test]
+fn unused_release_notes_come_back_only_when_written() {
+    let dir = released_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "3");
+    settle(&mut a);
+    press(&mut a, "j");
+    let ask = |a: &mut App, text: &str| {
+        let req = editing(code(a, KeyCode::Char('M')));
+        let opened = req.text.clone();
+        a.finish_edit(
+            req,
+            if text.is_empty() { &opened } else { text },
+            Path::new("tmp"),
+        );
+        let s = screen(a, 100, 30);
+        code(a, KeyCode::Enter); // No
+        settle(a);
+        (opened, s)
+    };
+    let redraft = |a: &mut App, text: &str| {
+        code(a, KeyCode::Enter);
+        settle(a);
+        let req = editing(code(a, KeyCode::Char('E')));
+        a.finish_edit(req, text, Path::new("tmp"));
+        settle(a);
+        code(a, KeyCode::Esc);
+    };
+    ask(&mut a, "");
+    redraft(&mut a, "Second draft");
+    let (opened, _) = ask(&mut a, "Mine");
+    assert_eq!(opened, "Second draft", "unchanged notes are not kept");
+    let (opened, s) = ask(&mut a, "");
+    assert!(opened == "Mine" && !s.contains("have changed since"), "{s}");
+    redraft(&mut a, "Third draft");
+    let (opened, s) = ask(&mut a, "");
+    assert!(opened == "Mine" && s.contains("have changed since"), "{s}");
+}
+
+// TUI-016: the question goes by the files as they are when it is asked, and scrolls when long.
+#[test]
+fn a_long_release_question_scrolls() {
+    let dir = released_repo();
+    let r = dir.path();
+    let mut a = app(r);
+    press(&mut a, "3");
+    settle(&mut a);
+    press(&mut a, "j");
+    let req = editing(code(&mut a, KeyCode::Char('M')));
+    for n in 10..70 {
+        let id = format!("TASK-{n}");
+        let text = ticket(&id, "To Do", None, "release: 0.2.0\n", "x");
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &text);
+    }
+    a.set_size(60, 12);
+    a.finish_edit(req, "Notes", Path::new("tmp"));
+    let s = screen(&mut a, 60, 12);
+    for part in [
+        "Nothing is pushed",
+        "uncommitted",
+        "more lines",
+        "No",
+        "Yes",
+    ] {
+        assert!(s.contains(part), "{part}\n{s}");
+    }
+    let mut seen = s;
+    for _ in 0..10 {
+        code(&mut a, KeyCode::PageDown);
+        seen += &screen(&mut a, 60, 12);
+    }
+    assert!(
+        seen.contains("TASK-69") && seen.contains("get 0.2.0: TASK-2"),
+        "{seen}"
+    );
+    for _ in 0..10 {
+        code(&mut a, KeyCode::PageUp);
+    }
+    assert!(screen(&mut a, 60, 12).contains("Tags"));
 }

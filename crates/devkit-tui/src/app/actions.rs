@@ -1,10 +1,11 @@
 //! What the keys do: moving, editing and creating tickets, and handling failed writes.
 
 use super::{
-    App, Choice, EditRequest, Effect, FILTERS, Field, Modal, NONE, Prompt, Tab, Then, View,
+    App, Choice, EditRequest, Edited, Effect, FILTERS, Field, Modal, NONE, Prompt, Tab, Then, View,
     check_items, list,
 };
 use devkit_core::item::{Kind, Location};
+use devkit_core::plans::PlanEdit;
 use devkit_core::releases;
 use devkit_core::tickets::{self, TicketEdit};
 use devkit_core::workspace::Change;
@@ -141,13 +142,15 @@ impl App {
         match std::fs::read_to_string(self.root.join(&path)) {
             Ok(base) => Effect::Edit(EditRequest {
                 id: item.id.clone(),
-                section,
                 text: TicketDoc::parse(&base)
                     .body()
                     .section(section)
                     .unwrap_or_default(),
-                path,
-                base,
+                what: Edited::Section {
+                    section,
+                    path,
+                    base,
+                },
             }),
             Err(e) => {
                 self.notice(format!("{}: {e}", path.display()), true);
@@ -160,10 +163,33 @@ impl App {
     /// holds the text, must stay because the write was refused (TUI-007).
     pub fn finish_edit(&mut self, req: EditRequest, edited: &str, tmp: &Path) -> bool {
         let edited = edited.trim();
+        if let Edited::ReleaseNotes { offered } = req.what {
+            self.ask_make(req.id, offered, edited);
+            return false;
+        }
         if edited == req.text.trim() {
             return false;
         }
         let kept = format!("; your text is kept in {}", tmp.display());
+        let (section, path, base) = match req.what {
+            Edited::Section {
+                section,
+                path,
+                base,
+            } => (section, path, base),
+            Edited::PlanNotes(plan) => {
+                let edit = PlanEdit {
+                    notes: Some(edited.to_string()),
+                    ..PlanEdit::default()
+                };
+                let written = self.edit_plan(&plan, edit);
+                if !written && let Some(m) = &mut self.message {
+                    m.text += &kept;
+                }
+                return !written;
+            }
+            Edited::ReleaseNotes { .. } => return false,
+        };
         let Some(n) = self.find(&req.id) else {
             self.notice(format!("{} is gone{kept}", req.id), true);
             return true;
@@ -172,14 +198,14 @@ impl App {
             return true;
         };
         let mut edit = TicketEdit::default();
-        let (field, name) = match req.section {
+        let (field, name) = match section {
             Section::Description => (&mut edit.description, "description"),
             Section::Plan => (&mut edit.plan, "plan"),
             Section::Notes => (&mut edit.notes, "notes"),
             Section::FinalSummary => (&mut edit.final_summary, "final summary"),
         };
         *field = Some(edited.to_string());
-        let text = match tickets::edit(&self.ws, sys, &req.base, &edit) {
+        let text = match tickets::edit(&self.ws, sys, &base, &edit) {
             Ok(t) => t,
             Err(e) => {
                 self.notice(format!("{e}{kept}"), true);
@@ -187,8 +213,8 @@ impl App {
             }
         };
         let change = Change {
-            path: req.path.clone(),
-            expected: Some(req.base.clone()),
+            path,
+            expected: Some(base),
             text: Some(text),
         };
         match tickets::save(
@@ -279,6 +305,8 @@ impl App {
                 }
                 values.insert(0, "Any".into());
                 self.modal = Some(Modal::Choice(Choice {
+                    body: Vec::new(),
+                    scroll: 0,
                     label: format!("Filter {key}"),
                     options: values,
                     at: 0,

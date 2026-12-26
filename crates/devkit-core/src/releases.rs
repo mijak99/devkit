@@ -259,19 +259,30 @@ pub(crate) fn check_version(version: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// REL-011, REL-012, REL-019: tags `HEAD` as release `version` of `system`,
-/// with `notes`, else the plan's draft notes, else the unreleased changes'
-/// generated notes as the message. Then the planned tickets that are not done
-/// lose their `release` and the shipped ones that are in no release get
-/// `version`; nothing else is written, and nothing is pushed. A
-/// version is three numbers (REL-012); hand-made pre-release tags are ordered
-/// but not made here.
-pub fn create(
-    ws: &Workspace,
-    system: &str,
-    version: &str,
-    notes: Option<&str>,
-) -> Result<Created, String> {
+/// What `create` would do for a version, for a person to confirm.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Preview {
+    pub tag: String,
+    /// The commit that gets it.
+    pub commit: String,
+    /// The notes it is made with when none are given: the plan's draft ones,
+    /// else the generated ones.
+    pub notes: String,
+    pub warnings: Vec<String>,
+    /// The tickets that would lose their `release`, and those that would get
+    /// this one (REL-019).
+    pub cleared: Vec<String>,
+    pub added: Vec<String>,
+}
+
+/// REL-012: refuses what `create` refuses, whatever the notes, and says what
+/// it would do. Nothing is written.
+pub fn preview(ws: &Workspace, system: &str, version: &str) -> Result<Preview, String> {
+    let (p, _) = prepare(ws, system, version)?;
+    Ok(p)
+}
+
+fn prepare(ws: &Workspace, system: &str, version: &str) -> Result<(Preview, Release), String> {
     let pattern = pattern(ws, system)?;
     check_version(version)?;
     let tag = pattern.replace("{version}", version);
@@ -295,14 +306,6 @@ pub fn create(
     let drafted = crate::plans::plan(ws, system, version)?
         .map(|p| p.notes)
         .filter(|n| !n.trim().is_empty());
-    let text = match (notes, drafted) {
-        (Some(n), _) => n.trim().to_string(),
-        (None, Some(d)) => d,
-        (None, None) => r.notes(ws),
-    };
-    if text.trim().is_empty() {
-        return Err("the release notes are empty".into());
-    }
     let mut warnings = Vec::new();
     // devkit's own index is not part of the work (it is ignored once `init` ran)
     let status = git::git(&ws.root, &["status", "--porcelain"])?;
@@ -312,14 +315,54 @@ pub fn create(
     {
         warnings.push("files have uncommitted changes, which the release does not include".into());
     }
-    git::git_with_input(
-        &ws.root,
-        &["tag", "-a", &tag, "--cleanup=whitespace", "-F", "-"],
-        &text,
-    )?;
     let commit = git::git(&ws.root, &["rev-parse", "--short", "HEAD"])?
         .trim()
         .to_string();
+    let (cleared, added) = crate::plans::settling(ws, system, version, r.shipped.keys().copied())?;
+    let ids = |l: Vec<usize>| l.iter().map(|t| ws.items[*t].id.clone()).collect();
+    let preview = Preview {
+        tag,
+        commit,
+        notes: drafted.unwrap_or_else(|| r.notes(ws)),
+        warnings,
+        cleared: ids(cleared),
+        added: ids(added),
+    };
+    Ok((preview, r))
+}
+
+/// REL-011, REL-012, REL-019: tags `HEAD` as release `version` of `system`,
+/// with `notes`, else the plan's draft notes, else the unreleased changes'
+/// generated notes as the message. Then the planned tickets that are not done
+/// lose their `release` and the shipped ones that are in no release get
+/// `version`; nothing else is written, and nothing is pushed. A
+/// version is three numbers (REL-012); hand-made pre-release tags are ordered
+/// but not made here.
+pub fn create(
+    ws: &Workspace,
+    system: &str,
+    version: &str,
+    notes: Option<&str>,
+) -> Result<Created, String> {
+    let (p, r) = prepare(ws, system, version)?;
+    let text = notes.map_or(p.notes, |n| n.trim().to_string());
+    if text.trim().is_empty() {
+        return Err("the release notes are empty".into());
+    }
+    let mut warnings = p.warnings;
+    git::git_with_input(
+        &ws.root,
+        &[
+            "tag",
+            "-a",
+            &p.tag,
+            "--cleanup=whitespace",
+            "-F",
+            "-",
+            &p.commit,
+        ],
+        &text,
+    )?;
     // The tag is made, so a failure here is a warning, not a refusal.
     let shipped = r.shipped.keys().copied();
     let settled = crate::plans::settle(ws, system, version, shipped).unwrap_or_else(|e| {
@@ -330,8 +373,8 @@ pub fn create(
     });
     warnings.extend(settled.warning);
     Ok(Created {
-        tag,
-        commit,
+        tag: p.tag,
+        commit: p.commit,
         warnings,
         cleared: settled.cleared,
         added: settled.added,

@@ -1,6 +1,6 @@
 //! The planning view: tickets by milestone or planned release (TUI-015).
 
-use super::{App, Choice, Effect, Field, Modal, NONE, Prompt, Tab, Then};
+use super::{App, Choice, Effect, Field, Modal, NONE, Prompt, Shown, Tab, Then};
 use devkit_core::plans::{self, PlanChange, PlanEdit};
 use devkit_core::settings::{self, SaveError};
 use devkit_core::tickets::Saved;
@@ -58,6 +58,13 @@ impl App {
                     }
                 }
             }
+            ('e', true) => match self.cols.get(self.col).and_then(|c| c.id.clone()) {
+                Some(version) => {
+                    self.go(Tab::Releases);
+                    self.open_release(Shown::Planned(version));
+                }
+                None => self.notice("choose a planned release's column", false),
+            },
             // By release there is nothing to close or promote.
             ('C' | 'U', true) => {}
             _ => return None,
@@ -79,6 +86,8 @@ impl App {
     pub(super) fn confirm(&mut self, label: String, then: Then) {
         self.modal = Some(Modal::Choice(Choice {
             label,
+            body: Vec::new(),
+            scroll: 0,
             options: vec!["No".into(), "Yes".into()],
             at: 0,
             then,
@@ -153,6 +162,25 @@ impl App {
                 let change = self.new_plan(&version, &edit);
                 self.save_plan(change, format!("planned {version}"));
             }
+            Then::Goal(plan) => {
+                let title = Some(text.to_string());
+                let edit = PlanEdit {
+                    title,
+                    ..PlanEdit::default()
+                };
+                self.edit_plan(&plan, edit);
+            }
+            Then::Rename(plan) if plan.version == text => {}
+            Then::Rename(plan) => {
+                let rename = Some(text.to_string());
+                let edit = PlanEdit {
+                    rename,
+                    ..PlanEdit::default()
+                };
+                self.edit_plan(&plan, edit);
+            }
+            Then::ReleaseVersion => self.write_notes(text),
+            Then::Make(make) => self.queue_make(make),
             _ => {}
         }
     }

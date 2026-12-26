@@ -1,14 +1,26 @@
 //! The ticket page as lines, wrapped to the width.
 
-use super::{App, Part, View};
+use super::{App, Choice, Part, View};
 use crate::graph;
 use crate::markdown::{self, Face, Ink, Row};
+use crate::text;
 use devkit_core::body::is_comment;
 use devkit_core::relations::End;
 use devkit_core::search;
 use devkit_core::star;
 use devkit_core::{Checklist, Section, TicketDoc};
 use std::collections::HashMap;
+
+pub(super) fn line(s: String, ink: Ink) -> Part {
+    Part::Line(vec![(s, ink.into())])
+}
+
+pub(super) fn field(name: &str, value: String) -> Part {
+    Part::Line(vec![
+        (format!("{name:<12}"), Ink::Name.into()),
+        (value, Face::default()),
+    ])
+}
 
 impl App {
     // ---- the ticket view (TUI-004) ----
@@ -32,13 +44,6 @@ impl App {
                 End::Missing(r) => r.clone(),
             })
             .collect();
-        let line = |s: String, ink: Ink| Part::Line(vec![(s, ink.into())]);
-        let field = |name: &str, value: String| {
-            Part::Line(vec![
-                (format!("{name:<12}"), Ink::Name.into()),
-                (value, Face::default()),
-            ])
-        };
         let mut out = vec![
             line(format!("{}  {}", item.id, s("title")), Ink::Title),
             line(String::new(), Ink::Plain),
@@ -95,7 +100,6 @@ impl App {
         let item = &self.ws.items[n];
         let text = search::content(&self.ws, item, &mut HashMap::new()).unwrap_or_else(|e| e);
         let file = item.path.to_string_lossy().replace('\\', "/");
-        let line = |s: String, ink: Ink| Part::Line(vec![(s, ink.into())]);
         vec![
             line(format!("{}  {}", item.id, item.title), Ink::Title),
             line(format!("{}, {file}", item.kind.name()), Ink::Name),
@@ -109,7 +113,10 @@ impl App {
         let (lines, graph) = match &self.view {
             View::Ticket { lines, graph, .. } => (lines, *graph),
             View::Item { lines, .. } => (lines, false),
-            View::Board | View::Results => return Vec::new(),
+            View::Release {
+                lines: Some(lines), ..
+            } => (lines, false),
+            View::Release { lines: None, .. } | View::Board | View::Results => return Vec::new(),
         };
         if graph {
             let rows = graph::plain(&self.graph_rows());
@@ -119,13 +126,48 @@ impl App {
                 .collect();
         }
         let width = usize::from(self.width.saturating_sub(2));
-        lines
-            .iter()
-            .flat_map(|part| match part {
-                Part::Line(row) => markdown::wrap(row, "", "", width),
-                Part::Markdown(text) => markdown::render(text, width, self.color),
-            })
-            .collect()
+        let mut out = Vec::new();
+        if let View::Release { notice, .. } = &self.view
+            && !notice.is_empty()
+        {
+            for n in notice {
+                out.extend(markdown::wrap(
+                    &[(n.clone(), Ink::Checked.into())],
+                    "",
+                    "",
+                    width,
+                ));
+            }
+            out.push(Row::new());
+        }
+        out.extend(lines.iter().flat_map(|part| match part {
+            Part::Line(row) => markdown::wrap(row, "", "", width),
+            Part::Markdown(text) => markdown::render(text, width, self.color),
+        }));
+        out
+    }
+
+    /// The width of `c`'s frame.
+    pub(crate) fn choice_width(&self, c: &Choice) -> u16 {
+        let texts = c.options.iter().chain(&c.body).chain([&c.label]);
+        let longest = texts.map(|t| text::width(t)).max().unwrap_or(0);
+        ((longest + 4).clamp(40, 100) as u16).min(self.width)
+    }
+
+    /// The text above `c`'s options, wrapped, and how many lines of it fit
+    /// with every option in view.
+    pub(crate) fn choice_body(&self, c: &Choice) -> (Vec<String>, usize) {
+        let width = usize::from(self.choice_width(c)).saturating_sub(2);
+        let lines: Vec<String> = c.body.iter().flat_map(|l| text::wrap(l, width)).collect();
+        // The frame takes two lines, and one tells that there is more.
+        let room = usize::from(self.height).saturating_sub(c.options.len() + 2);
+        let fits = lines.len() <= room;
+        let seen = if fits {
+            lines.len()
+        } else {
+            room.saturating_sub(1)
+        };
+        (lines, seen)
     }
 
     /// The relationship picture of the open ticket, drawn to the screen's

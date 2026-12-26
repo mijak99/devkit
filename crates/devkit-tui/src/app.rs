@@ -7,23 +7,33 @@ mod board;
 mod keys;
 mod lines;
 mod planning;
+mod releases;
 
 use crate::markdown::Row;
 use devkit_core::item::Kind;
+use devkit_core::plans::Plan;
 use devkit_core::search::Filter;
 use devkit_core::{CheckItem, Checklist, Section, TicketDoc, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use releases::{Draft, Work};
+pub use releases::{Make, Releases, Shown};
+
 /// The views the top line names, by the digit that opens them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Board,
     Planning,
+    Releases,
 }
 
-pub const TABS: [(Tab, &str); 2] = [(Tab::Board, "Board"), (Tab::Planning, "Planning")];
+pub const TABS: [(Tab, &str); 3] = [
+    (Tab::Board, "Board"),
+    (Tab::Planning, "Planning"),
+    (Tab::Releases, "Releases"),
+];
 
 /// A column of cards: a status, or in planning a milestone or release.
 pub struct Column {
@@ -66,6 +76,15 @@ pub enum View {
         id: String,
         scroll: usize,
         lines: Vec<Part>,
+    },
+    /// A release opened from the releases view (TUI-016).
+    Release {
+        shown: Shown,
+        scroll: usize,
+        /// None until git has answered.
+        lines: Option<Vec<Part>>,
+        /// What making it did, above its lines until it is closed.
+        notice: Vec<String>,
     },
 }
 
@@ -114,6 +133,11 @@ pub enum Then {
     Promote(String),
     PlanVersion,
     PlanGoal(String),
+    /// The plan as it was when the prompt opened.
+    Goal(Box<Plan>),
+    Rename(Box<Plan>),
+    ReleaseVersion,
+    Make(Box<Make>),
 }
 
 pub struct Prompt {
@@ -126,6 +150,10 @@ pub struct Prompt {
 
 pub struct Choice {
     pub label: String,
+    /// Lines above the options: what is asked, when the label is not enough.
+    pub body: Vec<String>,
+    /// How many wrapped lines of the body are scrolled away.
+    pub scroll: usize,
     pub options: Vec<String>,
     pub at: usize,
     pub then: Then,
@@ -150,14 +178,26 @@ pub enum Effect {
     Edit(EditRequest),
 }
 
-/// A ticket's text to edit outside the terminal (TUI-005).
+/// A text to edit outside the terminal (TUI-005).
 pub struct EditRequest {
+    /// The ticket's ID or the release's version.
     pub id: String,
-    pub section: Section,
-    pub path: PathBuf,
-    /// The ticket file as read, which the write is checked against.
-    pub base: String,
     pub text: String,
+    pub what: Edited,
+}
+
+/// What an edited text is.
+pub enum Edited {
+    Section {
+        section: Section,
+        path: PathBuf,
+        /// The ticket file as read, which the write is checked against.
+        base: String,
+    },
+    /// The draft notes of a planned release, as it was.
+    PlanNotes(Box<Plan>),
+    /// The notes of the release about to be made, and the ones offered.
+    ReleaseNotes { offered: String },
 }
 
 /// The acceptance criteria, then the Definition of Done.
@@ -200,6 +240,13 @@ pub struct App {
     pub all: bool,
     pub view: View,
     pub found: Option<Found>,
+    /// The releases view's list; None until git has answered (TUI-016).
+    pub releases: Option<Releases>,
+    work: Vec<Work>,
+    /// Release notes written and not used yet.
+    draft: Option<Draft>,
+    /// The text a finished key wants edited, on its way to the event loop.
+    edit: Option<EditRequest>,
     pub modal: Option<Modal>,
     pub message: Option<Message>,
     pub width: u16,
@@ -314,6 +361,10 @@ impl App {
             all: false,
             view: View::Board,
             found: None,
+            releases: None,
+            work: Vec::new(),
+            draft: None,
+            edit: None,
             modal: None,
             message: None,
             width: 80,

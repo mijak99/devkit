@@ -76,6 +76,10 @@ pub fn run(root: &Path, system: Option<&str>, web: Option<&str>) -> Result<(), S
         terminal
             .draw(|f| view::draw(&app, f))
             .map_err(|e| e.to_string())?;
+        // What waits for git runs once the screen says so (TUI-016).
+        if app.work() {
+            continue;
+        }
         if event::poll(POLL).map_err(|e| e.to_string())?
             && let Event::Key(k) = event::read().map_err(|e| e.to_string())?
             && k.kind == KeyEventKind::Press

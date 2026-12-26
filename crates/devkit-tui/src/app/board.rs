@@ -170,8 +170,9 @@ impl App {
     pub fn current(&self) -> Option<usize> {
         match &self.view {
             View::Ticket { id, .. } => self.find(id),
+            View::Board if self.tab == Tab::Releases => None,
             View::Board => self.current_board(),
-            View::Results | View::Item { .. } => None,
+            View::Results | View::Item { .. } | View::Release { .. } => None,
         }
     }
 
@@ -224,6 +225,7 @@ impl App {
         }
         self.stamp = stamp;
         self.rebuild();
+        self.refresh_releases();
         if let Some(f) = self.found.take() {
             self.find_all(f.words, f.at);
             if let Some(f) = &mut self.found {

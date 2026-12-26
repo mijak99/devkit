@@ -1,9 +1,9 @@
 //! Draws the model (TUI-002, TUI-004). No state of its own.
 
-use crate::app::{App, Column, Modal, TABS, Tab, Then, View};
+use crate::app::{App, Column, Modal, Shown, TABS, Tab, Then, View};
 use crate::graph::Tone;
 use crate::markdown::{Face, Ink};
-use crate::text::{cut, tail, width as cells};
+use crate::text::{cut, tail, width as cells, wrap};
 use devkit_core::item::Location;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
@@ -16,9 +16,11 @@ const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  F find all  f filter  n new  q quit";
 const PLANNING_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by release  c new milestone  C close  U promote  e rename  Esc board";
 const PLANNED_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by milestone  c plan a release  Esc board";
+const RELEASES_KEYS: &str =
+    "? help  j/k choose  Enter open  c plan a release  M make a release  Esc board";
 const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  x tick  E description  Esc back";
 const HELP: &[&str] = &[
-    "Board        1 Board   2 Planning",
+    "Board        1 Board   2 Planning   3 Releases",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
@@ -40,18 +42,30 @@ const HELP: &[&str] = &[
     "Any key closes this.",
 ];
 const PLANNING_HELP: &[&str] = &[
-    "Views",
-    "  1 Board   2 Planning",
-    "Planning",
+    "Planning     1 Board   2 Planning   3 Releases",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
     "  o            by milestone / by planned release",
     "  c            new milestone, or plan a release",
     "  C U e        close, promote to a release, rename the milestone",
+    "  e            by release: open the planned release",
     "  / f v Tab    search, filter, other tickets, system, as on the board",
     "  t s p ...    edit the card, as on the board; ? there lists the keys",
     "  Esc          back to the board      q  quit",
+    "Any key closes this.",
+];
+
+const RELEASES_HELP: &[&str] = &[
+    "Releases     1 Board   2 Planning   3 Releases",
+    "  j k g G      choose             Enter  open",
+    "  c            plan a release",
+    "  M            make the unreleased changes or a planned release",
+    "  Tab          next system        Esc  back to the board",
+    "A planned release",
+    "  t V E        goal, version, draft notes in $VISUAL or $EDITOR",
+    "  M            write its notes in the editor, then make it",
+    "Nothing is pushed: the page of a release just made says how to.",
     "Any key closes this.",
 ];
 
@@ -116,9 +130,10 @@ pub fn draw(app: &App, f: &mut Frame) {
         f.render_widget(Paragraph::new("terminal too small"), body);
     } else {
         match app.view {
+            View::Board if app.tab == Tab::Releases => releases(app, f, body),
             View::Board => board(app, f, body),
             View::Results => results(app, f, body),
-            View::Ticket { .. } | View::Item { .. } => reader(app, f, body),
+            View::Ticket { .. } | View::Item { .. } | View::Release { .. } => reader(app, f, body),
         }
     }
     match &app.modal {
@@ -199,6 +214,14 @@ fn footer(app: &App) -> Line<'static> {
             (Tab::Board, _) => BOARD_KEYS,
             (Tab::Planning, false) => PLANNING_KEYS,
             (Tab::Planning, true) => PLANNED_KEYS,
+            (Tab::Releases, _) => RELEASES_KEYS,
+        },
+        (None, View::Release { shown, .. }) => match shown {
+            Shown::Planned(_) => {
+                "? all keys  j/k scroll  t goal  V version  E notes  M make the release  Esc back"
+            }
+            Shown::Unreleased => "? all keys  j/k scroll  M make a release  Esc back",
+            _ => "? all keys  j/k scroll  Esc back",
         },
         (None, View::Results) => "j/k choose  Enter open  F find again  ? all keys  Esc board",
         (None, View::Item { .. }) => "j/k scroll  F find again  ? all keys  Esc results",
@@ -323,7 +346,7 @@ fn card(app: &App, item: &devkit_core::Item, width: usize, selected: bool) -> Te
     // Planning's columns do not say the status.
     let status = match app.tab {
         Tab::Planning => format!(" {}", t.status.as_deref().unwrap_or_default()),
-        Tab::Board => String::new(),
+        _ => String::new(),
     };
     let first = Line::from(vec![
         Span::raw(if selected { "▶" } else { " " }),
@@ -400,8 +423,60 @@ fn results(app: &App, f: &mut Frame, area: Rect) {
     f.render_widget(Paragraph::new(lines), inner);
 }
 
+/// The releases of the shown system (TUI-016).
+fn releases(app: &App, f: &mut Frame, area: Rect) {
+    let title = match app.reading() {
+        true => " Releases · reading… ",
+        false => " Releases ",
+    };
+    let block = Block::bordered().title(title);
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let Some(r) = app.releases.as_ref().filter(|r| r.system == app.system) else {
+        f.render_widget(Paragraph::new("reading…").style(dim()), inner);
+        return;
+    };
+    let width = usize::from(inner.width);
+    let mut top: Vec<Line> = Vec::new();
+    if let Some(why) = &r.why {
+        let style = fg(app, Color::Red).patch(bold());
+        top.extend(wrap(why, width).into_iter().map(|l| Line::styled(l, style)));
+    }
+    let per = usize::from(inner.height).saturating_sub(top.len()).max(1);
+    let start = (r.at + 1).saturating_sub(per);
+    let rows = r.rows.iter().enumerate().skip(start).take(per);
+    top.extend(rows.map(|(i, (_, text))| choice_line(text, i == r.at, width)));
+    if !r.rows.iter().any(|(s, _)| *s != Shown::Unreleased) {
+        top.push(Line::styled(" no releases", dim()));
+    }
+    f.render_widget(Paragraph::new(top), inner);
+}
+
+/// A row of a list, the chosen one marked and in reverse video.
+fn choice_line(text: &str, chosen: bool, width: usize) -> Line<'static> {
+    let mark = if chosen { "▶" } else { " " };
+    let style = if chosen {
+        Style::new().add_modifier(Modifier::REVERSED)
+    } else {
+        Style::new()
+    };
+    Line::styled(cut(&format!("{mark}{text}"), width), style)
+}
+
 fn reader(app: &App, f: &mut Frame, area: Rect) {
+    if let View::Release { lines: None, .. } = &app.view {
+        let text = Paragraph::new("reading…").style(dim());
+        return f.render_widget(text.block(Block::bordered()), area);
+    }
+    let name = match &app.view {
+        View::Release { shown, .. } => match shown {
+            Shown::Unreleased => "Unreleased".to_string(),
+            Shown::Planned(v) | Shown::Made(v) | Shown::Composite(v) => v.clone(),
+        },
+        _ => String::new(),
+    };
     let (id, scroll, graph) = match &app.view {
+        View::Release { scroll, .. } => (&name, scroll, &false),
         View::Ticket {
             id, scroll, graph, ..
         } => (id, scroll, graph),
@@ -410,6 +485,8 @@ fn reader(app: &App, f: &mut Frame, area: Rect) {
     };
     let title = if *graph {
         format!(" {id} · relationships ")
+    } else if matches!(app.view, View::Release { .. }) && app.reading() {
+        format!(" {id} · reading… ")
     } else {
         format!(" {id} ")
     };
@@ -512,15 +589,35 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
             f.set_cursor_position(Position::new(inner.x + cells(shown) as u16, inner.y));
         }
         Modal::Choice(c) => {
-            let longest = c.options.iter().map(|o| cells(o)).max().unwrap_or(0);
-            let width = (longest.max(cells(&c.label)) + 4).clamp(40, 100) as u16;
-            let rect = centered(area, width, c.options.len() as u16 + 2);
+            let (body, seen) = app.choice_body(c);
+            let more = usize::from(seen < body.len());
+            let height = (seen + more + c.options.len()) as u16 + 2;
+            let rect = centered(area, app.choice_width(c), height);
             f.render_widget(Clear, rect);
             let block = Block::bordered()
                 .title(format!(" {} ", c.label))
                 .border_style(border);
-            let inner = block.inner(rect);
+            let mut inner = block.inner(rect);
             f.render_widget(block, rect);
+            let from = c.scroll.min(body.len() - seen);
+            let mut text: Vec<Line> = body[from..from + seen]
+                .iter()
+                .map(|l| Line::raw(l.clone()))
+                .collect();
+            if more > 0 {
+                let left = body.len() - from - seen;
+                text.push(Line::styled(format!("PgDn PgUp: {left} more lines"), dim()));
+            }
+            let above = (text.len() as u16).min(inner.height);
+            f.render_widget(
+                Paragraph::new(text),
+                Rect {
+                    height: above,
+                    ..inner
+                },
+            );
+            inner.y += above;
+            inner.height -= above;
             let per = usize::from(inner.height).max(1);
             let start = if c.at >= per { c.at + 1 - per } else { 0 };
             let lines: Vec<Line> = c
@@ -542,6 +639,7 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
         Modal::Help => {
             let help = match (app.tab, &app.view) {
                 (Tab::Planning, View::Board) => PLANNING_HELP,
+                (Tab::Releases, View::Board | View::Release { .. }) => RELEASES_HELP,
                 _ => HELP,
             };
             let rect = centered(area, 72, help.len() as u16 + 2);

@@ -18,7 +18,7 @@ impl App {
         }
         if let Some(m) = self.modal.take() {
             self.modal_key(m, k);
-            return Effect::None;
+            return self.take_edit();
         }
         if k.code == KeyCode::Char('F') {
             let words = self.found.as_ref().map(|f| f.words.clone());
@@ -40,9 +40,10 @@ impl App {
                 Some(e) => e,
                 None => self.board_key(k),
             },
+            View::Board if self.tab == Tab::Releases => self.releases_key(k),
             View::Board => self.board_key(k),
             View::Results => self.results_key(k),
-            View::Ticket { .. } | View::Item { .. } => self.page_key(k),
+            View::Ticket { .. } | View::Item { .. } | View::Release { .. } => self.page_key(k),
         }
     }
 
@@ -52,6 +53,18 @@ impl App {
         self.view = View::Board;
         self.tab = tab;
         self.rebuild();
+        self.refresh_releases();
+    }
+
+    pub(super) fn next_system(&mut self) {
+        if self.systems.len() < 2 {
+            return;
+        }
+        let at = self.systems.iter().position(|s| *s == self.system);
+        self.system = self.systems[(at.unwrap_or(0) + 1) % self.systems.len()].clone();
+        (self.col, self.row, self.sel) = (0, 0, None);
+        self.rebuild();
+        self.refresh_releases();
     }
 
     fn results_key(&mut self, k: KeyEvent) -> Effect {
@@ -162,6 +175,8 @@ impl App {
             KeyCode::Char('f') => {
                 self.modal = Some(Modal::Choice(Choice {
                     label: "Filter by".into(),
+                    body: Vec::new(),
+                    scroll: 0,
                     options: FILTERS.iter().map(|s| s.to_string()).collect(),
                     at: 0,
                     then: Then::FilterKey,
@@ -185,14 +200,7 @@ impl App {
                 }
             }
             KeyCode::Tab if self.systems.len() > 1 => {
-                let at = self
-                    .systems
-                    .iter()
-                    .position(|s| *s == self.system)
-                    .unwrap_or(0);
-                self.system = self.systems[(at + 1) % self.systems.len()].clone();
-                (self.col, self.row, self.sel) = (0, 0, None);
-                self.rebuild();
+                self.next_system();
             }
             KeyCode::Char('?') => self.modal = Some(Modal::Help),
             KeyCode::Char(c) => return self.edit_key(c).unwrap_or(Effect::None),
@@ -217,7 +225,10 @@ impl App {
             *scroll = 0;
             return Effect::None;
         }
-        if let View::Ticket { scroll, .. } | View::Item { scroll, .. } = &mut self.view {
+        if let View::Ticket { scroll, .. }
+        | View::Item { scroll, .. }
+        | View::Release { scroll, .. } = &mut self.view
+        {
             match k.code {
                 KeyCode::Esc | KeyCode::Char('q') => self.back(),
                 KeyCode::Down | KeyCode::Char('j') => *scroll = (*scroll + 1).min(max),
@@ -228,6 +239,7 @@ impl App {
                 KeyCode::Char('G') => *scroll = max,
                 KeyCode::Char('?') => self.modal = Some(Modal::Help),
                 KeyCode::Char(c) if ticket => return self.edit_key(c).unwrap_or(Effect::None),
+                KeyCode::Char(c) => return self.release_page_key(c),
                 _ => {}
             }
         }
@@ -262,6 +274,15 @@ impl App {
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
                     c.at = (c.at + 1).min(c.options.len().saturating_sub(1));
+                    self.modal = Some(Modal::Choice(c));
+                }
+                KeyCode::PageDown | KeyCode::PageUp => {
+                    let (lines, seen) = self.choice_body(&c);
+                    let step = seen.max(1);
+                    c.scroll = match k.code {
+                        KeyCode::PageDown => (c.scroll + step).min(lines.len() - seen),
+                        _ => c.scroll.saturating_sub(step),
+                    };
                     self.modal = Some(Modal::Choice(c));
                 }
                 _ => self.modal = Some(Modal::Choice(c)),
@@ -328,6 +349,8 @@ impl App {
                 .unwrap_or(0);
             Modal::Choice(Choice {
                 label: label.into(),
+                body: Vec::new(),
+                scroll: 0,
                 options,
                 at,
                 then: then.clone(),

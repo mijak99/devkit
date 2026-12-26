@@ -242,3 +242,17 @@ The terminal UI SHALL have a planning view beside the board, each opened with on
 - GIVEN a milestone that an unfinished ticket names
 - WHEN it is closed and the question is answered with yes
 - THEN nothing is written and the message names the ticket
+
+### TUI-016: Releases
+Status: approved
+The terminal UI SHALL have a releases view that lists, for the shown system, the unreleased changes with the suggested version, the planned releases, the made ones and the composite ones (REL-006), and opens each with what WEB-012 and WEB-020 show for it. A planned release's goal, version and draft notes SHALL be editable there, the notes in the editor (TUI-005), with the same content written as `release plan` writes; an edit of a plan that changed since it was opened SHALL be refused and text from the editor kept in a file. A person SHALL be able to make a release from the unreleased changes or a planned one, with the same result as `release create` (REL-011, REL-019): the version is asked for with the suggested one filled in, or is the plan's; the notes are written in the editor, starting from the draft ones or else the generated ones; and a question, answered no unless yes is chosen, SHALL name the commit and the tag, the tickets that lose or get the release, any warning, and that nothing is pushed. When any of these changed after the question was shown, nothing SHALL be made. What `release create` refuses SHALL be refused before the notes are written. After a release is made its page SHALL say what WEB-012 has the web page say. While the list or a page is read the view SHALL say so and keep what it showed. Notes written for a release that was not made SHALL be offered again, and the question SHALL say when the draft or generated notes have changed since.
+
+#### Scenario: Making a planned release
+- GIVEN a planned release `0.2.0` with an unfinished ticket, and unreleased commits
+- WHEN it is made, the notes are saved in the editor and the question is answered with yes
+- THEN the tag `v0.2.0` holds those notes, the ticket has no release, and the page gives the command that pushes the tag
+
+#### Scenario: A commit made meanwhile
+- GIVEN the question to make `0.2.0` on commit `a1b2c3d`
+- WHEN another commit is made and the question is then answered with yes
+- THEN no tag is made and the message says that the repository changed

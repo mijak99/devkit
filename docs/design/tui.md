@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-015
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-015, TUI-016
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md), [tui-views-ux.md](tui-views-ux.md), [tui-settings-ux.md](tui-settings-ux.md) and [repository-check-ux.md](repository-check-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -9,8 +9,8 @@ How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md
 
 The code is three layers:
 
-- **model**: `App` holds the opened workspace, the shown system, the selection by ticket ID, the search words and filters, the shown view (`Tab`, named in the top line), what is open in it (`View`: nothing, results, ticket or item) and the prompt or choice above it. It knows nothing of the terminal.
-- **update**: `App::key(key) -> Effect` changes the model, performs the writes through core, and returns what is left to do outside it: nothing, run the editor, or quit.
+- **model**: `App` holds the opened workspace, the shown system, the selection by ticket ID, the search words and filters, the shown view (`Tab`, named in the top line), what is open in it (`View`: nothing, results, ticket, item or release) and the prompt or choice above it. It knows nothing of the terminal.
+- **update**: `App::key(key) -> Effect` changes the model, performs the writes through core, and returns what is left to do outside it: nothing, run the editor, or quit. What waits longest for git (reading the releases view's list and pages, making the tag) is queued instead, and `App::work`, called after each draw, does it, so the screen first says that it is reading.
 - **view**: `draw(&App, &mut Frame)` renders the model and returns nothing.
 
 Tests drive `key` with scripted keys on a temporary repository, assert on the files written, and draw into ratatui's `TestBackend` to assert on the text of the board.
@@ -30,6 +30,7 @@ Every write is a core operation returning file changes for `Workspace::write_all
 - `tickets::edit` and `tickets::create` for fields and new tickets;
 - `tickets::archive` for archiving and bringing back;
 - `settings::add_milestone`, `rename_milestone` and `close_milestone`, and `plans::promote`, `edit` and `save`, for planning;
+- `plans::edit` and `releases::create` for releases. `releases::preview` runs the same checks as `create` and gives what the question says; it runs again when the question is answered, and a difference stops the release (TUI-016);
 - `tickets::move_ticket(ws, sys, item, status, after, before)` for moves. The web server's move route calls the same function, so the web board and the terminal board write the same bytes (TUI-003, WEB-002). Its input is the target status and, within the column, the ticket it follows or precedes. It reads the files as they are when it runs, so a move lands on top of an edit made elsewhere. Core orders active, completed and archived tickets apart, so the board names the nearest shown card of the ticket's own kind.
 
 A field edit is made on the file as it was when its prompt opened and written against that text, so a file that changed meanwhile is refused (TUI-007). After a write the board commits the files written when the system's `auto_commit` is on, through `tickets::save`, the function the CLI's commands and the web server call too (CLI-010, WEB-018, TUI-010). A move that respaces other tickets' ordinals commits all the files it wrote, under the moved ticket's ID. A commit git refuses is shown as an error and the files stay written.

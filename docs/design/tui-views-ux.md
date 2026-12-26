@@ -1,5 +1,5 @@
 # Terminal UI views: UX
-Specs: TUI-001, TUI-015, WEB-011, WEB-012, REL-006, REL-011, REL-015, REL-019, REL-020
+Specs: TUI-001, TUI-015, TUI-016, WEB-011, WEB-012, REL-006, REL-011, REL-015, REL-019, REL-020
 
 What a person sees and presses in the terminal UI's planning and releases views, and how to get from one view to another. The board, the ticket view, editing and search are in [tui-ux.md](tui-ux.md); the check and matrix view in [repository-check-ux.md](repository-check-ux.md); settings in [tui-settings-ux.md](tui-settings-ux.md). The web's planning and releases are in [planning-ux.md](planning-ux.md).
 
@@ -55,8 +55,8 @@ What a person sees and presses in the terminal UI's planning and releases views,
 - On a planned release's page `t` edits the goal, `V` the version and `E` the draft notes in the editor.
 - `M` makes a release from **Unreleased** or a planned one:
   1. Unreleased asks for the version, with the suggested one filled in. A planned release has its version.
-  2. The notes open in the editor: the draft notes, or the generated ones when there are none. An empty file stops here.
-  3. A question states what happens: the tag and its commit, the tickets that lose their release, the shipped ones that get it, uncommitted changes if there are any, and that nothing is pushed. It opens on **No**.
+  2. The notes open in the editor: the draft notes, or the generated ones when there are none. An empty file stops here. Notes that were written but not used come back the next time.
+  3. A question states what happens: the tag and its commit, the tickets that lose their release, the shipped ones that get it, uncommitted changes if there are any, and that nothing is pushed. It opens on **No**, and PgDn scrolls a question that is longer than the screen.
 - After a release is made, its page opens under a notice with the tag and `git push <remote> <tag>`, which stays until the page is closed.
 
 ## Waiting
@@ -64,7 +64,7 @@ What a person sees and presses in the terminal UI's planning and releases views,
 | State | What shows |
 |---|---|
 | loading | the view's frame and top line at once, `reading…` in the body until git has answered |
-| refreshing | the content stays; it is replaced when the files changed, with the selection on the same item |
+| refreshing | the content stays; it is replaced when the files changed, with the selection on the same item; Releases says `reading…` in the frame's title |
 | making a release | `tagging…` on the last line |
 | no `tag` pattern | Releases shows core's reason, and the composite releases below it |
 | nothing there | `no milestones: c creates one`, `no releases` |

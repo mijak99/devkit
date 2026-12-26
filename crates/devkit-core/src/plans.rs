@@ -519,6 +519,28 @@ pub struct Settled {
     pub warning: Option<String>,
 }
 
+/// The tickets `settle` changes: those that lose `version` and those that get
+/// it, each in ID order.
+pub(crate) fn settling(
+    ws: &Workspace,
+    system_name: &str,
+    version: &str,
+    shipped: impl Iterator<Item = usize>,
+) -> Result<(Vec<usize>, Vec<usize>), String> {
+    let done = ws.done_status(system_name).map_err(|e| e.to_string())?;
+    let unfinished = tickets(ws, system_name, version)
+        .into_iter()
+        .filter(|t| !is_done(ws, *t, done.as_deref()))
+        .collect();
+    let unplanned = shipped.filter(|t| {
+        let i = &ws.items[*t];
+        i.system == system_name
+            && i.location != Location::Archived
+            && release_of(i).is_none_or(str::is_empty)
+    });
+    Ok((unfinished, releases::by_id(ws, unplanned)))
+}
+
 /// REL-019: after the tag of `version` exists, the planned tickets that are
 /// not done lose their `release`, and the system's active and completed
 /// tickets among `shipped` that are in no release get it.
@@ -529,20 +551,9 @@ pub fn settle(
     shipped: impl Iterator<Item = usize>,
 ) -> Result<Settled, String> {
     let sys = system(ws, system_name)?;
-    let done = ws.done_status(system_name).map_err(|e| e.to_string())?;
-    let unfinished = tickets(ws, system_name, version)
-        .into_iter()
-        .filter(|t| !is_done(ws, *t, done.as_deref()))
-        .map(|t| (t, ""));
-    let unplanned = shipped.filter(|t| {
-        let i = &ws.items[*t];
-        i.system == system_name
-            && i.location != Location::Archived
-            && release_of(i).is_none_or(str::is_empty)
-    });
-    let unplanned = releases::by_id(ws, unplanned)
-        .into_iter()
-        .map(|t| (t, version));
+    let (unfinished, unplanned) = settling(ws, system_name, version, shipped)?;
+    let unfinished = unfinished.into_iter().map(|t| (t, ""));
+    let unplanned = unplanned.into_iter().map(|t| (t, version));
     let mut out = Settled::default();
     let mut changes = Vec::new();
     for (t, release) in unfinished.chain(unplanned) {
