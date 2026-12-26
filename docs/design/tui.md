@@ -1,7 +1,7 @@
 # Terminal UI
 Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014
 
-How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
+How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md), [tui-views-ux.md](tui-views-ux.md), [tui-settings-ux.md](tui-settings-ux.md) and [repository-check-ux.md](repository-check-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
 ## Shape
 

@@ -1,7 +1,7 @@
 # Web server
 Specs: WEB-018, WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-006, WEB-007, WEB-008, WEB-009, WEB-010, WEB-011, WEB-012, WEB-013, WEB-014
 
-How `devkit serve` serves the board, planning, releases, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md) and [planning-ux.md](planning-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
+How `devkit serve` serves the board, planning, releases, search, item pages and settings, and writes through the core. What the user sees: [web-ux.md](web-ux.md), [planning-ux.md](planning-ux.md) and [repository-check-ux.md](repository-check-ux.md). The choice of stack: [ADR 0015](../adr/0015-web-stack.md).
 
 ## Shape
 
