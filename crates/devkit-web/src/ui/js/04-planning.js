@@ -164,12 +164,14 @@ async function loadRelease() {
   const releases = api("GET", `/api/release/${enc(system)}`);
   let version = at[1];
   if (!version) {
-    const { planned = [], versions = [] } = (await releases).data || {};
+    const read = await releases;
+    const { planned = [], versions = [] } = read.data || {};
     const c = releaseChoice;
     const stays = c && c.at === at && c.system === system && (c.version === "-" ||
       versions.includes(c.version) || planned.some((p) => p.version === c.version));
-    if (!stays) releaseChoice = { at, system, version: planned[0]?.version || "-" };
-    version = releaseChoice.version;
+    version = stays ? c.version : planned[0]?.version || "-";
+    // A list that could not be read decides nothing for the next time.
+    if (read.ok && !read.data.error) releaseChoice = { at, system, version };
   }
   const [f, rel] = await Promise.all([releases,
     api("GET", `/api/release/${enc(system)}/${enc(version)}`)]);
