@@ -1,10 +1,10 @@
 ---
 id: TASK-77
 title: 'TUI: tick checklist items on the ticket view'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-11T19:46:00Z'
-updated_date: '2026-12-26T18:55:00Z'
+updated_date: '2026-12-26T21:47:00Z'
 labels:
   - feat
 dependencies:
