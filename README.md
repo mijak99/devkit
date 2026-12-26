@@ -64,7 +64,7 @@ Windows, in PowerShell, to `%LOCALAPPDATA%\Programs\devkit`, which it adds to yo
 irm https://github.com/mijak99/devkit/releases/latest/download/install.ps1 | iex
 ```
 
-Run it again to upgrade. It checks the download against the release's checksum, and replaces an installed devkit only when the new one runs. To choose a version, set `DEVKIT_VERSION`: `curl ... | DEVKIT_VERSION=0.3.0 sh`, or `$env:DEVKIT_VERSION = '0.3.0'` before the PowerShell command (it holds until you close that window). To read the scripts first: [install.sh](install/install.sh), [install.ps1](install/install.ps1).
+Run it again to upgrade (see [Upgrading](#upgrading)). It checks the download against the release's checksum, and replaces an installed devkit only when the new one runs. To choose a version, set `DEVKIT_VERSION`: `curl ... | DEVKIT_VERSION=0.3.0 sh`, or `$env:DEVKIT_VERSION = '0.3.0'` before the PowerShell command (it holds until you close that window). To read the scripts first: [install.sh](install/install.sh), [install.ps1](install/install.ps1).
 
 **Or download** the archive for your platform from [Releases](https://github.com/mijak99/devkit/releases), unpack it and put `devkit` (`devkit.exe`) in a folder on your `PATH`:
 
@@ -84,6 +84,28 @@ cargo install --git https://github.com/mijak99/devkit devkit-cli
 ```
 
 devkit also needs `git` on the `PATH`.
+
+## Upgrading
+
+Read the notes of the [releases](https://github.com/mijak99/devkit/releases) since yours first. devkit does not look for new versions itself.
+
+On each machine:
+
+1. Stop any running `devkit serve` and `devkit tui`.
+2. Run the [install command](#install) again, or repeat the download or build you used.
+3. If you used `cargo install` before and now use the install command, remove the old binary with `cargo uninstall devkit-cli`; it may come first on your `PATH`.
+4. Open a new terminal and check that `devkit --version` shows the new version.
+5. Run `devkit skills install` to update your agent skills. It skips and names skills you have edited. If you have the older `devkit` or `flow@ai-skills` plugin in Claude Code, disable it.
+6. If the binary is now in another folder, run `devkit hook install` in each clone that uses the commit hook. The hook holds the path of the binary that installed it, and rejects every commit when that is gone.
+
+In each repository, one person does this, with their other changes committed, and the others pull:
+
+1. Run `devkit init` to update devkit's block in `AGENTS.md` and `CLAUDE.md`. It creates these files if they are missing, may add `.devkit/` to your `.gitignore`, and leaves your configuration and other text as they are.
+2. If `statuses` in `backlog/config.yml` has no `Review`, add it as shown under [Agent skills](#agent-skills); `init` does not change an existing repository's statuses.
+3. If the skills are installed in the repository, run `devkit skills install --project`.
+4. Commit what these changed.
+5. Run `devkit migrate --dry-run` to see whether the file formats have changed, then `devkit migrate` to update the files and commit them. Let everyone upgrade devkit first: an older one refuses to write to a migrated repository.
+6. Run `devkit check`.
 
 ## Quick start
 
