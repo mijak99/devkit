@@ -1,9 +1,8 @@
 //! Configuration views and saves (WEB-009).
 
-use devkit_core::item::{Item, Kind, Location};
 use devkit_core::relations::{self, RelationType};
 use devkit_core::settings::{self, SaveError};
-use devkit_core::tickets::{self, Saved};
+use devkit_core::tickets::Saved;
 use devkit_core::{BacklogConfig, Workspace};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -13,19 +12,10 @@ use crate::Ctx;
 use crate::request::{file_text, open, param, parse, read, system, version};
 use crate::writes::with_saved;
 
-pub(crate) fn active_milestones<'a>(ws: &'a Workspace, sys: &'a str) -> Vec<&'a Item> {
-    let mut m: Vec<&Item> = ws
-        .items_of(sys)
-        .filter(|i| i.kind == Kind::Milestone && i.location == Location::Active)
-        .collect();
-    m.sort_by_key(|i| tickets::order(i));
-    m
-}
-
 /// One version over the active milestones' paths and texts.
 pub(crate) fn milestones_version(ws: &Workspace, sys: &str) -> Result<String, (u16, String)> {
     let mut all = String::new();
-    for i in active_milestones(ws, sys) {
+    for i in settings::active_milestones(ws, sys) {
         all.push_str(&i.path.to_string_lossy());
         all.push('\0');
         all.push_str(&read(ws, i)?);
@@ -43,7 +33,7 @@ pub(crate) fn config_view(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)>
     let yml = file_text(&ws, &settings::config_yml(&ws, sys))?;
     let cfg = BacklogConfig::parse(&yml).map_err(|e| (500, e))?;
     let toml = file_text(&ws, Path::new(devkit_core::config::FILE_NAME))?;
-    let milestones: Vec<Json> = active_milestones(&ws, &sys.name)
+    let milestones: Vec<Json> = settings::active_milestones(&ws, &sys.name)
         .iter()
         .map(|i| json!({"id": i.id, "title": i.title}))
         .collect();

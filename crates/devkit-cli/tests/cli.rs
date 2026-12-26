@@ -315,6 +315,72 @@ fn search_lists_matches_and_validates_json() {
     assert_eq!(out["results"][0]["location"], "active");
 }
 
+// CLI-013
+#[test]
+fn milestones_are_created_listed_and_closed() {
+    let dir = git_repo("auto_commit: true\n");
+    let d = dir.path();
+    assert_eq!(ok(d, &["milestone", "list"]), "");
+    assert_eq!(
+        ok(d, &["milestone", "create", "MVP"]),
+        "Created m-0\nCommitted: chore(backlog): add milestone m-0\n"
+    );
+    ok(d, &["milestone", "create", "Later"]);
+    ok(d, &["task", "edit", "1", "-m", "mvp"]);
+    ok(d, &["task", "create", "Two", "-m", "m-0", "-s", "Done"]);
+    assert_eq!(
+        ok(d, &["milestone", "list"]),
+        "m-0 MVP (1/2 done)\nm-1 Later (0/0 done)\n"
+    );
+    let out: serde_json::Value =
+        serde_json::from_str(&ok(d, &["milestone", "list", "--json"])).unwrap();
+    let errors: Vec<_> = validator()
+        .iter_errors(&out)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(out["milestones"][0]["total"], 2);
+
+    for (args, why) in [
+        (["milestone", "close", "m-0"], "`m-0` is used by TASK-1"),
+        (["milestone", "close", "m-9"], "no milestone m-9"),
+        (["milestone", "create", " "], "milestone title is empty"),
+    ] {
+        let out = devkit(d, &args);
+        assert_eq!(out.status.code(), Some(1));
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(err.contains(why), "{err}");
+    }
+    ok(d, &["task", "edit", "1", "-s", "Done"]);
+    assert_eq!(
+        ok(d, &["milestone", "close", "M-0"]),
+        "Closed m-0\nCommitted: chore(backlog): close milestone m-0\n"
+    );
+    assert!(d.join("backlog/archive/milestones/m-0 - mvp.md").is_file());
+    assert_eq!(ok(d, &["milestone", "list"]), "m-1 Later (0/0 done)\n");
+    let out = devkit(d, &["milestone", "close", "m-0"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no active milestone `m-0`"));
+
+    // A title equal to another milestone's ID: the ticket counts once, for the first.
+    ok(d, &["milestone", "create", "m-1"]);
+    ok(d, &["task", "edit", "2", "-m", "m-1"]);
+    assert_eq!(
+        ok(d, &["milestone", "list"]),
+        "m-1 Later (1/1 done)\nm-2 m-1 (0/0 done)\n"
+    );
+
+    // Several systems and none chosen: listed together, written to neither.
+    let r = repo(&[("one", "one"), ("two", "two")]);
+    let d = r.path();
+    let out = devkit(d, &["milestone", "create", "X"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("systems: one, two"));
+    ok(d, &["--system", "two", "milestone", "create", "X"]);
+    assert_eq!(ok(d, &["milestone", "list"]), "two:m-0 X (0/0 done)\n");
+    let out = devkit(d, &["milestone", "close", "m-0"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("systems: one, two"));
+    assert_eq!(ok(d, &["milestone", "close", "two:m-0"]), "Closed m-0\n");
+}
+
 // CLI-012
 #[test]
 fn adr_list_shows_number_title_and_status() {

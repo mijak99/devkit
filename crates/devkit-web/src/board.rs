@@ -4,12 +4,12 @@ use devkit_core::Workspace;
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::plans::{self, PlanEdit};
 use devkit_core::releases;
+use devkit_core::settings::active_milestones;
 use devkit_core::tickets;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::Ctx;
-use crate::config::active_milestones;
 use crate::find::filter_from;
 use crate::request::{location, open, param, parse, system};
 

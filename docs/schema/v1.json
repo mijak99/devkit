@@ -81,6 +81,31 @@
     },
     {
       "type": "object",
+      "description": "`milestone list`: the active milestones, system by system in ID order.",
+      "properties": {
+        "schema": { "const": 1 },
+        "kind": { "const": "milestone-list" },
+        "milestones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "system": { "type": "string" },
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "done": { "type": "integer", "description": "Its active and completed tickets with the system's last status." },
+              "total": { "type": "integer" }
+            },
+            "required": ["system", "id", "title", "done", "total"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "kind", "milestones"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
       "description": "`trace <ref>`: the item's relations followed to `depth`, depth-first.",
       "properties": {
         "schema": { "const": 1 },

@@ -291,6 +291,45 @@ pub fn milestones(
     Ok(changes)
 }
 
+/// `system`'s active milestones in ID order.
+pub fn active_milestones<'a>(ws: &'a Workspace, system: &'a str) -> Vec<&'a Item> {
+    let mut m: Vec<&Item> = ws
+        .items_of(system)
+        .filter(|i| i.kind == Kind::Milestone && i.location == Location::Active)
+        .collect();
+    m.sort_by_key(|i| tickets::order(i));
+    m
+}
+
+/// `system`'s active milestones, each with how many of the active and
+/// completed tickets that name it, by ID or title, have the last status and
+/// how many there are (CLI-013). A ticket counts for the first milestone it
+/// names, as in the planning view (WEB-011).
+pub fn milestone_progress<'a>(
+    ws: &'a Workspace,
+    system: &'a str,
+) -> crate::Result<Vec<(&'a Item, (usize, usize))>> {
+    let done = ws.done_status(system)?.unwrap_or_default();
+    let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    let mut out: Vec<(&Item, (usize, usize))> = active_milestones(ws, system)
+        .into_iter()
+        .map(|m| (m, (0, 0)))
+        .collect();
+    for t in live_tickets(ws, system).filter_map(|i| i.ticket.as_ref()) {
+        let Some(value) = t.milestone.as_deref() else {
+            continue;
+        };
+        let named = out
+            .iter_mut()
+            .find(|(m, _)| same(value, &m.id) || same(value, &m.title));
+        if let Some((_, (finished, all))) = named {
+            *all += 1;
+            *finished += usize::from(t.status.as_deref().is_some_and(|s| same(s, &done)));
+        }
+    }
+    Ok(out)
+}
+
 /// The active milestones as they are, for an edit that adds or removes one.
 fn active_list(ws: &Workspace, sys: &SystemDecl) -> Vec<Milestone> {
     ws.items_of(&sys.name)

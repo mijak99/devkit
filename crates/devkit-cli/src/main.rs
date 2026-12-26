@@ -9,6 +9,7 @@ mod agents;
 mod common;
 mod graph;
 mod maintain;
+mod milestone;
 mod release;
 mod search;
 mod serve;
@@ -50,6 +51,9 @@ enum Cmd {
     /// The ADRs with their status: `adr list`.
     #[command(subcommand)]
     Adr(adr::AdrCmd),
+    /// Milestones: `milestone list`, `create` and `close`.
+    #[command(subcommand)]
+    Milestone(milestone::MilestoneCmd),
     /// An item's incoming and outgoing relations, followed to --depth.
     Trace(graph::TraceArgs),
     /// Items of one kind against the items of another kind they reach.
@@ -351,6 +355,7 @@ fn run(cli: Cli) -> Result<(), String> {
     let t = match cli.cmd {
         Cmd::Task(t) => *t,
         Cmd::Adr(c) => return adr::run(&ws, scope, &c),
+        Cmd::Milestone(c) => return milestone::run(&ws, scope, &c),
         Cmd::Trace(a) => return graph::trace(&ws, find(&ws, scope, &a.reference, None)?, &a),
         Cmd::Matrix(a) => return graph::matrix(&ws, &a),
         Cmd::Search(a) => return search::run(&ws, scope, &a),

@@ -54,6 +54,15 @@ Status: approved
 Status: approved
 `adr list` SHALL list the ADRs in number order, each with its title and its `Status:` as written. It SHALL cover the system given by `--system` or containing the working directory, else every system, one after the other.
 
+### CLI-013: Milestones
+Status: approved
+`milestone list` SHALL list the active milestones in ID order, each with its title and how many of the active and completed tickets that name it, by ID or title, have the system's last configured status; it covers systems as `adr list` does (CLI-012). `milestone create <title>` SHALL add an active milestone with the next ID, and `milestone close <id>` SHALL archive one, with the same files, refusals (WEB-009, WEB-011) and commits (WEB-018) as the web UI. Both act on one system, which `close` also takes from an ID written `system:ID`; without one they SHALL fail and list the systems.
+
+#### Scenario: Closing with an unfinished ticket
+- GIVEN milestone `m-1` named by a ticket that is not in the last status
+- WHEN `milestone close m-1` runs
+- THEN it exits 1 naming the ticket, and no file is written
+
 ### CLI-011: Remove an acceptance criterion
 Status: approved
 `task edit --remove-ac <n>` SHALL delete acceptance criterion `n` and renumber the criteria after it, so they run from 1 without a gap. Several numbers, comma-separated or repeated, SHALL all refer to the numbering before the edit. A number with no criterion SHALL be an error with nothing written (CLI-004). The web UI SHALL offer the same removal.
