@@ -1,10 +1,10 @@
 ---
 id: TASK-96
 title: Board filter per release
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T12:49:00Z'
-updated_date: '2026-12-26T15:07:00Z'
+updated_date: '2026-12-26T15:08:00Z'
 labels:
   - feat
 dependencies: []
