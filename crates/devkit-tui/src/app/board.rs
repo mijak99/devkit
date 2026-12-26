@@ -217,6 +217,10 @@ impl App {
             let item = &self.ws.items[f.hits.get(f.at)?.0];
             Some((item.kind, item.id.clone()))
         });
+        let open = match &self.view {
+            View::Ticket { id, .. } => self.find(id).map(|n| Place::of(&self.ws.items[n])),
+            _ => None,
+        };
         // Stamp first, as in `open`.
         let stamp = Workspace::change_stamp(&self.root);
         match devkit_index::open(&self.root) {
@@ -262,6 +266,12 @@ impl App {
         } = &self.view
         {
             let (id, scroll, graph) = (id.clone(), *scroll, *graph);
+            // Edits go by the ID, so a ticket that shares it by this time is
+            // shown as text.
+            let shared = open.and_then(|p| p.find(&self.ws));
+            if let Some(n) = shared.filter(|n| self.ws.shares_id(*n)) {
+                return self.open_item(n);
+            }
             match self.find(&id) {
                 Some(n) => {
                     let lines = self.ticket_lines(n);

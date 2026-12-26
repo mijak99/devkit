@@ -2163,6 +2163,13 @@ fn findings_through_the_api() {
     assert_eq!(nope[0]["item"]["id"], "TASK-1");
     assert_eq!(nope[0]["renumber"], false);
     assert_eq!(of("CHECK-007")[0]["item"]["kind"], "requirement");
+    // A search result names its file too.
+    let found = get(port, "/api/search?q=twin");
+    assert_eq!(
+        found["results"][0]["file"],
+        "backlog/tasks/task-3 - Twin.md"
+    );
+
     // The address of a shared ID opens the item the finding is about.
     let req = shared
         .iter()

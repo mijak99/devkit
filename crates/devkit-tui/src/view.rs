@@ -727,7 +727,8 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
         Modal::Choice(c) => {
             let (body, seen) = app.choice_body(c);
             let more = usize::from(seen < body.len());
-            let height = (seen + more + c.options.len()) as u16 + 2;
+            let options = app.choice_options(c);
+            let height = (seen + more + options.len()) as u16 + 2;
             let rect = centered(area, app.choice_width(c), height);
             f.render_widget(Clear, rect);
             let block = Block::bordered()
@@ -755,19 +756,18 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
             inner.y += above;
             inner.height -= above;
             let per = usize::from(inner.height).max(1);
-            let start = if c.at >= per { c.at + 1 - per } else { 0 };
-            let lines: Vec<Line> = c
-                .options
+            let first = options.iter().position(|o| o.0 == c.at).unwrap_or(0);
+            let last = options.iter().rposition(|o| o.0 == c.at).unwrap_or(0);
+            let start = (last + 1).saturating_sub(per).min(first);
+            let lines: Vec<Line> = options
                 .iter()
                 .enumerate()
                 .skip(start)
                 .take(per)
-                .map(|(i, o)| {
-                    if i == c.at {
-                        Line::styled(format!("▶ {o}"), bold())
-                    } else {
-                        Line::raw(format!("  {o}"))
-                    }
+                .map(|(n, (i, o))| match *i == c.at {
+                    true if n == first => Line::styled(format!("▶ {o}"), bold()),
+                    true => Line::styled(format!("  {o}"), bold()),
+                    false => Line::raw(format!("  {o}")),
                 })
                 .collect();
             f.render_widget(Paragraph::new(lines), inner);

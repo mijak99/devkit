@@ -2622,6 +2622,18 @@ fn the_matrix_is_shown() {
     assert!(page(&mut a).contains("AUTH-002"));
     code(&mut a, KeyCode::Esc);
     press(&mut a, "g");
+    // Requirements of a later release are included on request.
+    let spec = dir.path().join("docs/specs/auth.md");
+    let more = "\n### AUTH-009: Later\nStatus: future\nText.\n";
+    fs::write(&spec, fs::read_to_string(&spec).unwrap() + more).unwrap();
+    a.tick();
+    settle(&mut a);
+    assert!(!check_rows(&a).iter().any(|r| r.contains("AUTH-009")));
+    press(&mut a, "u");
+    settle(&mut a);
+    assert!(check_rows(&a).contains(&"AUTH-009 Later  none".to_string()));
+    press(&mut a, "u");
+    settle(&mut a);
     choose(&mut a, "tests/auth.rs");
     code(&mut a, KeyCode::Enter);
     assert!(page(&mut a).contains("// AUTH-001"));
@@ -2992,4 +3004,74 @@ fn settings_changed_on_disk_are_not_overwritten() {
     a.tick();
     assert!(a.settings.why.is_some() || a.message.is_some());
     screen(&mut a, 80, 20);
+}
+
+// TUI-017: the cursor stays on its row when another holds the same text.
+#[test]
+fn the_matrix_keeps_its_row_when_files_change() {
+    let dir = shared_repo();
+    let r = dir.path();
+    write(r, "tests/auth.rs", "// AUTH-001 AUTH-002\n");
+    let mut a = app(r);
+    press(&mut a, "4");
+    settle(&mut a);
+    press(&mut a, "o");
+    settle(&mut a);
+    code(&mut a, KeyCode::End);
+    assert_eq!(a.check_list().unwrap().at, 3);
+    // A row more above it.
+    write(r, "tests/more.rs", "// AUTH-001\n");
+    a.tick();
+    settle(&mut a);
+    let list = a.check_list().unwrap();
+    assert_eq!((list.at, list.rows.len()), (4, 5));
+}
+
+// TUI-017: what will happen is readable on a narrow screen, however long the names.
+#[test]
+fn a_renumbering_with_long_names_shows_everything() {
+    let dir = shared_repo();
+    let r = dir.path();
+    let long = "Tell-the-person-who-owns-the-account-that-it-was-locked-by-an-administrator";
+    let path = format!("backlog/tasks/task-7 - {long}.md");
+    let refers = ticket("TASK-7", "To Do", None, "dependencies: [TASK-3]\n", "Long");
+    write(r, &path, &refers);
+    let mut a = app(r);
+    press(&mut a, "4");
+    settle(&mut a);
+    choose(&mut a, "CHECK-003");
+    press(&mut a, "I");
+    let s = screen(&mut a, 60, 30);
+    assert!(
+        s.contains("Renumber TASK-3 to TASK-8") && s.contains("│T TASK-3"),
+        "{s}"
+    );
+    let row = s.lines().position(|l| l.contains("task-7 -")).unwrap();
+    let rest: Vec<&str> = s.lines().skip(row).take(4).collect();
+    assert!(rest.join(" ").contains("administrator.md  line 1"), "{s}");
+
+    // The chosen file is gone: the other item with its ID is not offered.
+    fs::remove_file(r.join("backlog/tasks/task-3 - Twin.md")).unwrap();
+    code(&mut a, KeyCode::Enter);
+    assert!(a.modal.is_none() && error(&a).contains("is gone"));
+}
+
+// TUI-017: an open ticket whose ID another one gets is shown as text, still its own.
+#[test]
+fn an_open_ticket_that_comes_to_share_its_id_is_not_edited() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let mut a = app(r);
+    code(&mut a, KeyCode::Enter);
+    let View::Ticket { id, .. } = &a.view else {
+        panic!("a ticket is open");
+    };
+    assert_eq!(id, "TASK-1");
+    let other = ticket("TASK-1", "To Do", None, "", "Other");
+    write(r, "backlog/tasks/task-1 - Aaa.md", &other);
+    a.tick();
+    assert!(matches!(a.view, View::Item { .. }));
+    assert!(!page(&mut a).contains("Aaa.md"), "{}", page(&mut a));
+    press(&mut a, "t");
+    assert!(a.modal.is_none());
 }

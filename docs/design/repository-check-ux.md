@@ -60,7 +60,7 @@ What a person sees and does to find and repair problems in a repository's conten
 - **Renumber** writes the change as one operation, commits it when `auto_commit` is on, and opens the item under its new ID. The message says what was committed.
 - When a file changed after the dialog opened, nothing is written; the dialog shows the plan as it is, and its reason.
 - References left unchanged are listed again once it is done.
-- In the terminal `j` `k` choose a file, Space ticks it, Enter renumbers and Esc cancels.
+- In the terminal `j` `k` choose a file, Space ticks it, Enter renumbers and Esc cancels. The item's title is the first line under the dialog's, so that the new number is in view however long the title is.
 
 ## Waiting
 

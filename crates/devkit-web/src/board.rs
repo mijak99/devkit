@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use crate::Ctx;
 use crate::find::filter_from;
+use crate::pages::named;
 use crate::request::{location, open, param, parse, system};
 
 pub(crate) fn board(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
@@ -134,11 +135,11 @@ fn plan_review(ws: &Workspace, system_name: &str, version: &str) -> Result<Json,
     let tickets = |l: &[usize]| -> Vec<Json> {
         l.iter()
             .map(|n| {
-                let i = &ws.items[*n];
-                let t = i.ticket.as_ref();
-                json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
-                       "status": t.and_then(|t| t.status.clone()),
-                       "release": t.and_then(|t| t.release.clone())})
+                let t = ws.items[*n].ticket.as_ref();
+                let mut v = named(ws, *n);
+                v["status"] = json!(t.and_then(|t| t.status.clone()));
+                v["release"] = json!(t.and_then(|t| t.release.clone()));
+                v
             })
             .collect()
     };
@@ -295,9 +296,10 @@ pub(crate) fn release(
     }
     let r = releases::release(&ws, &sys.name, version).map_err(|e| (422, e))?;
     let item = |n: usize| {
-        let i = &ws.items[n];
-        json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
-               "status": i.ticket.as_ref().and_then(|t| t.status.clone())})
+        let mut v = named(&ws, n);
+        let t = ws.items[n].ticket.as_ref();
+        v["status"] = json!(t.and_then(|t| t.status.clone()));
+        v
     };
     let entry = |t: usize, reqs: &std::collections::BTreeSet<usize>| json!({"ticket": item(t), "requirements": reqs.iter().map(|q| item(*q)).collect::<Vec<_>>()});
     let partial: Vec<Json> = r

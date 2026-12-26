@@ -161,13 +161,22 @@ impl App {
         ((longest + 4).clamp(40, 100) as u16).min(self.width)
     }
 
+    /// The lines of `c`'s options, each with the option it is part of.
+    pub(crate) fn choice_options(&self, c: &Choice) -> Vec<(usize, String)> {
+        // The frame and the mark of the chosen one take two cells each.
+        let width = usize::from(self.choice_width(c)).saturating_sub(4);
+        let all = c.options.iter().enumerate();
+        all.flat_map(|(i, o)| text::wrap(o, width).into_iter().map(move |l| (i, l)))
+            .collect()
+    }
+
     /// The text above `c`'s options, wrapped, and how many lines of it fit
     /// with every option in view.
     pub(crate) fn choice_body(&self, c: &Choice) -> (Vec<String>, usize) {
         let width = usize::from(self.choice_width(c)).saturating_sub(2);
         let lines: Vec<String> = c.body.iter().flat_map(|l| text::wrap(l, width)).collect();
         // The frame takes two lines, and one tells that there is more.
-        let room = usize::from(self.height).saturating_sub(c.options.len() + 2);
+        let room = usize::from(self.height).saturating_sub(self.choice_options(c).len() + 2);
         let fits = lines.len() <= room;
         let seen = if fits {
             lines.len()

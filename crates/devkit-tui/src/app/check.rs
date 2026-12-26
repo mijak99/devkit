@@ -56,6 +56,8 @@ pub struct Row {
     /// Whether it is about a shared ID that can get another number.
     renumbers: bool,
     warning: bool,
+    /// The item of the matrix a row belongs to: two can reach the same one.
+    under: String,
 }
 
 /// A list as last read, with the row chosen in it.
@@ -178,8 +180,10 @@ impl App {
         let old = self.check_rows().map(|r| (r.rows.get(r.at).cloned(), r.at));
         let mut new = read;
         if let Some((row, at)) = old {
-            let same = new.rows.iter().position(|r| Some(r) == row.as_ref());
-            new.at = same.unwrap_or(at);
+            let rows = new.rows.iter().enumerate();
+            let same = rows.filter(|(_, r)| Some(*r) == row.as_ref());
+            let nearest = same.min_by_key(|(n, _)| n.abs_diff(at));
+            new.at = nearest.map_or(at, |(n, _)| n);
         }
         match self.check.matrix {
             true => self.check.rows = Some((key, new)),
@@ -248,6 +252,7 @@ impl App {
                     stop: false,
                     renumbers: false,
                     warning: quiet,
+                    under: String::new(),
                 });
             }
             let line = match f.line {
@@ -274,6 +279,7 @@ impl App {
                 stop: true,
                 renumbers: f.renumbers(&self.ws),
                 warning,
+                under: String::new(),
             });
         }
         Ok(Rows {
@@ -289,13 +295,14 @@ impl App {
         let c = &self.check;
         let mut ws = devkit_index::open(&self.root).map_err(|e| e.to_string())?;
         ws.add_history()?;
-        let row = |text: String, bad: bool, opens: Option<usize>| Row {
+        let row = |text: String, bad: bool, opens: Option<usize>, source: usize| Row {
             text,
             bad,
             opens: opens.map(|n| Place::of(&ws.items[n])),
             stop: true,
             renumbers: false,
             warning: false,
+            under: ws.items[source].id.clone(),
         };
         let name = |n: usize| {
             let i = &ws.items[n];
@@ -321,10 +328,11 @@ impl App {
                     format!("{}  none", name(r.source)),
                     true,
                     Some(r.source),
+                    r.source,
                 ));
                 continue;
             }
-            rows.push(row(name(r.source), false, Some(r.source)));
+            rows.push(row(name(r.source), false, Some(r.source), r.source));
             for h in &r.hits {
                 let last = h.path.len().saturating_sub(1);
                 let path = h
@@ -340,6 +348,7 @@ impl App {
                     format!("  {}  {path}", name(h.target)),
                     false,
                     Some(h.target),
+                    r.source,
                 ));
             }
         }
@@ -488,15 +497,27 @@ impl App {
         self.offer(place, &[], 0, None);
     }
 
+    /// The item to renumber. Another item with its ID is not it.
+    fn renumbered(&mut self, place: &Place) -> Option<usize> {
+        let n = place.find(&self.ws);
+        let n = n.filter(|n| self.ws.items[*n].path == place.path);
+        if n.is_none() {
+            let gone = format!("{} is gone from {}", place.id, slash(&place.path));
+            self.notice(gone, true);
+        }
+        n
+    }
+
     fn offer(&mut self, place: Place, rewrite: &[PathBuf], at: usize, why: Option<&str>) {
-        let Some(n) = place.find(&self.ws) else {
-            return self.notice(format!("{} is gone", place.id), true);
+        let Some(n) = self.renumbered(&place) else {
+            return;
         };
         let (plan, shared) = match renumber::offer(&self.ws, n, rewrite) {
             Ok(o) => o,
             Err(e) => return self.notice(e, true),
         };
         let mut body: Vec<String> = why.map(String::from).into_iter().collect();
+        body.push(self.ws.items[n].title.clone());
         body.push(match &plan.moved {
             Some((from, to)) => {
                 let name = to.file_name().unwrap_or_default().to_string_lossy();
@@ -514,9 +535,8 @@ impl App {
                 plan.old
             ));
         }
-        let title = &self.ws.items[n].title;
         self.modal = Some(Modal::Choice(Choice {
-            label: format!("Renumber {} \"{title}\" to {}", plan.old, plan.new),
+            label: format!("Renumber {} to {}", plan.old, plan.new),
             body,
             scroll: 0,
             options: shared
@@ -547,8 +567,8 @@ impl App {
         const CHANGED: &str = "The files changed after this was shown, so nothing was written.";
         self.reload();
         let rewrite = ticked(&r.shared);
-        let Some(n) = r.place.find(&self.ws) else {
-            return self.notice(format!("{} is gone", r.place.id), true);
+        let Some(n) = self.renumbered(&r.place) else {
+            return;
         };
         match renumber::offer(&self.ws, n, &rewrite) {
             Ok((plan, _)) if plan == r.plan => {}

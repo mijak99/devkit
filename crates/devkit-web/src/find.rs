@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 use std::collections::BTreeSet;
 
 use crate::Ctx;
+use crate::pages::named;
 use crate::request::{location, open, param, system};
 
 /// WEB-006: the ticket filters named in a query string.
@@ -55,11 +56,11 @@ pub(crate) fn search(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
         .iter()
         .take(200)
         .map(|h| {
-            let i = h.item;
-            json!({
-                "system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title,
-                "location": location(i.location), "snippet": h.snippet,
-            })
+            let n = ws.items.iter().position(|i| std::ptr::eq(i, h.item));
+            let mut v = named(&ws, n.expect("a hit is an item of the workspace"));
+            v["location"] = json!(location(h.item.location));
+            v["snippet"] = json!(h.snippet);
+            v
         })
         .collect();
     Ok(json!({"total": hits.len(), "results": results}))
