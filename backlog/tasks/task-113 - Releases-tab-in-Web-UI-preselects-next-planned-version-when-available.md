@@ -1,10 +1,10 @@
 ---
 id: TASK-113
 title: Releases tab in Web UI preselects next planned version when available
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T18:10:00Z'
-updated_date: '2026-12-26T20:16:00Z'
+updated_date: '2026-12-26T21:48:00Z'
 labels:
   - feat
 dependencies: []
