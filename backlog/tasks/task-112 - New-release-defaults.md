@@ -4,9 +4,10 @@ title: New Plan/release defaults
 status: To Do
 assignee: []
 created_date: '2026-12-26T18:05:00Z'
-updated_date: '2026-12-26T18:09:00Z'
+updated_date: '2026-12-26T18:13:00Z'
 labels: []
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
