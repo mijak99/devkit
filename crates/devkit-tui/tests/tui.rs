@@ -2758,3 +2758,238 @@ fn renumbering_from_the_board_and_a_page() {
         "the page follows the item"
     );
 }
+
+/// Opens the settings with the cursor on the row that holds `text`.
+fn setting(a: &mut App, text: &str) {
+    press(a, "5g");
+    for _ in 0..100 {
+        let s = &a.settings;
+        if s.rows[s.at].text.contains(text) {
+            return;
+        }
+        press(a, "j");
+    }
+    let rows: Vec<&String> = a.settings.rows.iter().map(|r| &r.text).collect();
+    panic!("no row holds {text}: {rows:?}");
+}
+
+fn chosen(a: &App) -> &str {
+    a.settings.rows[a.settings.at].text.as_str()
+}
+
+/// Replaces the text of the open prompt and finishes it.
+fn retype(a: &mut App, text: &str) {
+    answer_with(a, text);
+    code(a, KeyCode::Enter);
+}
+
+fn error(a: &App) -> &str {
+    let m = a.message.as_ref().expect("a message");
+    assert!(m.error, "{}", m.text);
+    &m.text
+}
+
+// TUI-018, WEB-009: statuses, labels and milestones.
+#[test]
+fn a_systems_settings_are_edited() {
+    let dir = planning_repo("labels: [\"fix\"] # ours\nauto_commit: true\n");
+    let r = dir.path();
+    let yml = || fs::read_to_string(r.join("backlog/config.yml")).unwrap();
+    let mut a = app(r);
+    press(&mut a, "5");
+    let s = screen(&mut a, 100, 40);
+    for part in [
+        "Statuses  backlog/config.yml",
+        "▶  To Do  (default)",
+        "m-1  MVP",
+        "blocks / blocked by",
+    ] {
+        assert!(s.contains(part), "{part}\n{s}");
+    }
+
+    // Add, rename, order and default; the cursor stays on the status.
+    press(&mut a, "c");
+    answer(&mut a, "Review");
+    assert_eq!(chosen(&a), "Review");
+    assert!(
+        yml().contains(r#"statuses: ["To Do", "In Progress", "Done", "Review"]"#),
+        "{}",
+        yml()
+    );
+    assert!(last_message(r).starts_with("chore(backlog): update settings"));
+    press(&mut a, "K");
+    assert!(yml().contains(r#""In Progress", "Review", "Done"]"#) && chosen(&a) == "Review");
+    press(&mut a, "d");
+    assert!(yml().contains(r#"default_status: "Review""#) && chosen(&a) == "Review  (default)");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "In Review");
+    assert!(
+        yml().contains(r#"default_status: "In Review""#)
+            && yml().contains(r#""In Review", "Done"]"#)
+    );
+    assert!(
+        a.message
+            .as_ref()
+            .unwrap()
+            .text
+            .contains("saved (committed)")
+    );
+
+    // A refusal says why and keeps the typed text.
+    setting(&mut a, "To Do");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "Todo");
+    assert!(error(&a).contains("TASK-1"), "{}", error(&a));
+    assert!(matches!(&a.modal, Some(Modal::Prompt(p)) if p.text == "Todo"));
+    code(&mut a, KeyCode::Esc);
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(error(&a).contains("is used by") && yml().contains("To Do"));
+    setting(&mut a, "In Review");
+    press(&mut a, "-");
+    code(&mut a, KeyCode::Enter); // No
+    assert!(yml().contains("In Review"));
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(!yml().contains("In Review") && yml().contains(r#"default_status: "To Do""#));
+
+    // Labels.
+    press(&mut a, "g]c");
+    answer(&mut a, "docs");
+    assert!(
+        yml().contains(r#"labels: ["fix", "docs"]"#) && chosen(&a) == "docs",
+        "{}",
+        yml()
+    );
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(yml().contains(r#"labels: ["fix"]"#));
+    setting(&mut a, "fix");
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(error(&a).contains("label `fix` is used by TASK-1"));
+
+    // Milestones.
+    setting(&mut a, "m-2");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "Soon");
+    assert_eq!(chosen(&a), "m-2  Soon");
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(!r.join("backlog/milestones/m-2 - Later.md").exists());
+    press(&mut a, "c");
+    answer(&mut a, "Next");
+    assert!(a.settings.rows.iter().any(|r| r.text == "m-3  Next"));
+    setting(&mut a, "m-1");
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(error(&a).contains("archived while unfinished tickets name it"));
+    assert_eq!(
+        git(r, &["status", "--porcelain"]),
+        "",
+        "everything is committed"
+    );
+}
+
+// TUI-018, WEB-009: systems and relation types, with the bytes the core writes elsewhere.
+#[test]
+fn the_repositorys_settings_are_edited() {
+    let dir = planning_repo("auto_commit: true\n");
+    let r = dir.path();
+    let toml = || fs::read_to_string(r.join("devkit.toml")).unwrap();
+    let mut a = app(r);
+    setting(&mut a, "tag v{version}");
+    code(&mut a, KeyCode::Enter);
+    let s = screen(&mut a, 100, 40);
+    assert!(
+        s.contains("Its name cannot be changed.") && s.contains("Tag pattern: v{version}"),
+        "{s}"
+    );
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "app-1");
+    assert!(error(&a).contains("has no {version}"));
+    assert!(matches!(&a.modal, Some(Modal::Prompt(p)) if p.text == "app-1"));
+    let was = toml();
+    retype(&mut a, "app-{version}");
+    assert_eq!(toml(), was.replace("v{version}", "app-{version}"));
+    assert!(last_message(r).starts_with("chore(backlog): update devkit.toml"));
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "jj");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "tests/*.rs, **/it/*.rs");
+    assert!(
+        toml().contains(r#"tests = ["tests/*.rs", "**/it/*.rs"]"#),
+        "{}",
+        toml()
+    );
+
+    press(&mut a, "c");
+    answer(&mut a, "worker");
+    answer(&mut a, "./");
+    let why = error(&a).to_string();
+    assert!(why.contains("app") && why.contains("worker"), "{why}");
+    retype(&mut a, "worker");
+    assert!(chosen(&a).starts_with("worker   worker"), "{}", chosen(&a));
+    assert_eq!(a.ws.config.systems.len(), 2);
+
+    // A new relation type, its fields and its removal.
+    press(&mut a, "]c");
+    answer(&mut a, "explains");
+    answer(&mut a, "explained by");
+    assert!(chosen(&a).starts_with("explains / explained by   any -> any"));
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "j");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "adr, design");
+    assert!(toml().contains(r#"from = ["adr", "design"]"#), "{}", toml());
+    code(&mut a, KeyCode::Enter);
+    press(&mut a, "jjj");
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "clarifies");
+    assert!(chosen(&a).starts_with("clarifies / explained by"));
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(!toml().contains("[[relation]]"), "{}", toml());
+
+    // A built-in one keeps its name, cannot be removed, and goes back when it was changed.
+    setting(&mut a, "blocks / blocked by");
+    press(&mut a, "-");
+    assert!(error(&a).contains("built-in") && a.modal.is_none());
+    code(&mut a, KeyCode::Enter);
+    assert!(!screen(&mut a, 100, 40).contains("Name: "));
+    code(&mut a, KeyCode::Enter);
+    retype(&mut a, "waits for");
+    assert!(chosen(&a).ends_with("built-in, changed"), "{}", chosen(&a));
+    press(&mut a, "-");
+    yes(&mut a);
+    assert!(chosen(&a).starts_with("blocks / blocked by") && !toml().contains("[[relation]]"));
+}
+
+// TUI-018, TUI-007
+#[test]
+fn settings_changed_on_disk_are_not_overwritten() {
+    let dir = planning_repo("auto_commit: false\n");
+    let r = dir.path();
+    let path = r.join("backlog/config.yml");
+    let mut a = app(r);
+    setting(&mut a, "To Do");
+    press(&mut a, "c");
+    let theirs = fs::read_to_string(&path).unwrap() + "labels: [\"theirs\"]\n";
+    fs::write(&path, &theirs).unwrap();
+    a.tick();
+    answer(&mut a, "Mine");
+    assert!(error(&a).contains("changed"), "{}", error(&a));
+    assert!(a.modal.is_none(), "the prompt was about the old file");
+    assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
+    assert!(
+        a.settings.rows.iter().any(|r| r.text == "theirs"),
+        "the list shows it"
+    );
+
+    // A file that cannot be read says so.
+    fs::write(&path, "statuses: [\n").unwrap();
+    a.tick();
+    assert!(a.settings.why.is_some() || a.message.is_some());
+    screen(&mut a, 80, 20);
+}

@@ -170,7 +170,7 @@ impl App {
     pub fn current(&self) -> Option<usize> {
         match &self.view {
             View::Ticket { id, .. } => self.find(id),
-            View::Board if matches!(self.tab, Tab::Releases | Tab::Check) => None,
+            View::Board if !matches!(self.tab, Tab::Board | Tab::Planning) => None,
             View::Board => self.current_board(),
             View::Results | View::Item { .. } | View::Release { .. } => None,
         }

@@ -607,5 +607,6 @@ impl App {
         if self.tab == Tab::Check {
             self.queue(Work::Check);
         }
+        self.load_settings();
     }
 }

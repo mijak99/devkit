@@ -22,9 +22,11 @@ const RELEASES_KEYS: &str =
 const FINDINGS_KEYS: &str = "? help  j/k choose  Enter open  o matrix  s commits since  e errors only  I renumber  Esc board";
 const MATRIX_KEYS: &str =
     "? help  j/k choose  Enter open  o findings  f from  t to  g only gaps  u future  Esc board";
+const SETTINGS_KEYS: &str =
+    "? help  j/k choose  Enter edit  c add  - remove  K/J order  d default  ] [ section  Esc board";
 const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s status  p priority  # labels  a assignees  m milestone  x tick  E description  Esc back";
 const HELP: &[&str] = &[
-    "Board        1 Board   2 Planning   3 Releases   4 Check",
+    "Board        1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
@@ -46,7 +48,7 @@ const HELP: &[&str] = &[
     "Any key closes this.",
 ];
 const PLANNING_HELP: &[&str] = &[
-    "Planning     1 Board   2 Planning   3 Releases   4 Check",
+    "Planning     1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  h l / j k    column / card (arrows too)    g G  first / last",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
@@ -61,7 +63,7 @@ const PLANNING_HELP: &[&str] = &[
 ];
 
 const RELEASES_HELP: &[&str] = &[
-    "Releases     1 Board   2 Planning   3 Releases   4 Check",
+    "Releases     1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  j k g G      choose             Enter  open",
     "  c            plan a release",
     "  M            make the unreleased changes or a planned release",
@@ -74,7 +76,7 @@ const RELEASES_HELP: &[&str] = &[
 ];
 
 const CHECK_HELP: &[&str] = &[
-    "Check        1 Board   2 Planning   3 Releases   4 Check",
+    "Check        1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  j k          choose             Enter  open the item",
     "  o            findings / matrix",
     "  Tab          next system        Esc  back to the board",
@@ -85,6 +87,20 @@ const CHECK_HELP: &[&str] = &[
     "Matrix",
     "  f t          the kinds it goes from and to",
     "  g u          only gaps / requirements that are future",
+    "Any key closes this.",
+];
+
+const SETTINGS_HELP: &[&str] = &[
+    "Settings     1 Board   2 Planning   3 Releases   4 Check   5 Settings",
+    "  j k g G      choose             ] [  next / previous section",
+    "  Enter        edit; a system or relation type lists its fields",
+    "  c            add to this section",
+    "  -            remove, archive a milestone, or undo a changed",
+    "               built-in relation type",
+    "  K J          move a status up / down",
+    "  d            make the status the default for new tickets",
+    "  Tab          next system        Esc  back to the board",
+    "Each change is saved at once.",
     "Any key closes this.",
 ];
 
@@ -151,6 +167,7 @@ pub fn draw(app: &App, f: &mut Frame) {
         match app.view {
             View::Board if app.tab == Tab::Releases => releases(app, f, body),
             View::Board if app.tab == Tab::Check => check(app, f, body),
+            View::Board if app.tab == Tab::Settings => settings(app, f, body),
             View::Board => board(app, f, body),
             View::Results => results(app, f, body),
             View::Ticket { .. } | View::Item { .. } | View::Release { .. } => reader(app, f, body),
@@ -243,6 +260,7 @@ fn footer(app: &App) -> Line<'static> {
             (Tab::Releases, _) => RELEASES_KEYS,
             (Tab::Check, _) if app.check.matrix => MATRIX_KEYS,
             (Tab::Check, _) => FINDINGS_KEYS,
+            (Tab::Settings, _) => SETTINGS_KEYS,
         },
         (None, View::Release { shown, .. }) => match shown {
             Shown::Planned(_) => {
@@ -547,6 +565,29 @@ fn check(app: &App, f: &mut Frame, area: Rect) {
     f.render_widget(Paragraph::new(top), inner);
 }
 
+/// The shown system's settings and the repository's (TUI-018).
+fn settings(app: &App, f: &mut Frame, area: Rect) {
+    let block = Block::bordered().title(" Settings ");
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let s = &app.settings;
+    let width = usize::from(inner.width);
+    let mut top: Vec<Line> = Vec::new();
+    if let Some(why) = &s.why {
+        let style = fg(app, Color::Red).patch(bold());
+        top.extend(wrap(why, width).into_iter().map(|l| Line::styled(l, style)));
+    }
+    let per = usize::from(inner.height).saturating_sub(top.len()).max(1);
+    let start = (s.at + 1).saturating_sub(per);
+    let rows = s.rows.iter().enumerate().skip(start).take(per);
+    top.extend(rows.map(|(i, r)| match (r.heading, &r.key) {
+        (true, _) => Line::styled(cut(&r.text, width), bold()),
+        (_, None) if i != s.at => choice_line(&format!("  {}", r.text), false, width).style(dim()),
+        _ => choice_line(&format!("  {}", r.text), i == s.at, width),
+    }));
+    f.render_widget(Paragraph::new(top), inner);
+}
+
 /// A row of a list, the chosen one marked and in reverse video.
 fn choice_line(text: &str, chosen: bool, width: usize) -> Line<'static> {
     let mark = if chosen { "▶" } else { " " };
@@ -736,6 +777,7 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
                 (Tab::Planning, View::Board) => PLANNING_HELP,
                 (Tab::Releases, View::Board | View::Release { .. }) => RELEASES_HELP,
                 (Tab::Check, View::Board) => CHECK_HELP,
+                (Tab::Settings, View::Board) => SETTINGS_HELP,
                 _ => HELP,
             };
             let rect = centered(area, 72, help.len() as u16 + 2);

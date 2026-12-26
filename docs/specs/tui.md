@@ -265,3 +265,12 @@ The terminal UI SHALL have a check view with what WEB-021 has the web page show 
 - GIVEN two files with the ticket `TASK-3`, and `TASK-1` depending on `TASK-3`
 - WHEN the finding's ticket is renumbered without `TASK-1`'s file ticked
 - THEN that ticket is `TASK-4`, `TASK-1` still depends on `TASK-3`, and the reference left unchanged is listed with its file and line
+
+### TUI-018: Settings
+Status: approved
+The terminal UI SHALL have a settings view that lists what WEB-009 lets a person edit, the shown system's statuses with the default one, labels and milestones, and the repository's systems with their path, tag pattern and test patterns and its relation types, each under the file it is kept in. Statuses, labels, milestones, systems and relation types SHALL be possible to add, edit and remove there, statuses to put in order, one of them to make the default, and a changed built-in relation type to set back. An existing system and a built-in relation type SHALL keep their name, and a built-in relation type SHALL NOT be removed. Each change SHALL be written and committed at once, with the content and the refusals a save on the web's settings page gives (WEB-009, WEB-018). A refused text SHALL stay in the prompt with the reason shown. A change of a file that changed after it was shown SHALL be refused, and the view SHALL then show the file as it is.
+
+#### Scenario: Renaming a status in use
+- GIVEN a ticket with status `Review`
+- WHEN `Review` is renamed to `Checking`
+- THEN no file is written, the reason names the ticket, and the prompt still holds `Checking`

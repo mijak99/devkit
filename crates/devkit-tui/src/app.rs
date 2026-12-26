@@ -9,6 +9,7 @@ mod keys;
 mod lines;
 mod planning;
 mod releases;
+mod settings;
 
 use crate::markdown::Row;
 use devkit_core::plans::Plan;
@@ -21,6 +22,7 @@ use std::time::{Duration, Instant};
 pub use check::{Check, Place, Renumber, Row as CheckRow, Rows as CheckRows};
 use releases::{Draft, Work};
 pub use releases::{Make, Releases, Shown};
+pub use settings::{Change as SettingChange, Settings};
 
 /// The views the top line names, by the digit that opens them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,13 +31,15 @@ pub enum Tab {
     Planning,
     Releases,
     Check,
+    Settings,
 }
 
-pub const TABS: [(Tab, &str); 4] = [
+pub const TABS: [(Tab, &str); 5] = [
     (Tab::Board, "Board"),
     (Tab::Planning, "Planning"),
     (Tab::Releases, "Releases"),
     (Tab::Check, "Check"),
+    (Tab::Settings, "Settings"),
 ];
 
 /// A column of cards: a status, or in planning a milestone or release.
@@ -146,6 +150,7 @@ pub enum Then {
         from: bool,
     },
     Renumber(Box<Renumber>),
+    Setting(Box<SettingChange>),
     /// Nothing: a list that was only shown.
     Seen,
 }
@@ -253,6 +258,10 @@ pub struct App {
     /// The releases view's list; None until git has answered (TUI-016).
     pub releases: Option<Releases>,
     pub check: Check,
+    pub settings: Settings,
+    /// Whether the last write was refused for what it said, not for a file
+    /// that changed.
+    refused: bool,
     work: Vec<Work>,
     /// Release notes written and not used yet.
     drafts: Vec<Draft>,
@@ -374,6 +383,8 @@ impl App {
             found: None,
             releases: None,
             check: Check::default(),
+            settings: Settings::default(),
+            refused: false,
             work: Vec::new(),
             drafts: Vec::new(),
             edit: None,

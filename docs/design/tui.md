@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-015, TUI-016, TUI-017
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-015, TUI-016, TUI-017, TUI-018
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md), [tui-views-ux.md](tui-views-ux.md), [tui-settings-ux.md](tui-settings-ux.md) and [repository-check-ux.md](repository-check-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -33,6 +33,7 @@ Every write is a core operation returning file changes for `Workspace::write_all
 - `tickets::archive` for archiving and bringing back;
 - `settings::add_milestone`, `rename_milestone` and `close_milestone`, and `plans::promote`, `edit` and `save`, for planning;
 - `plans::edit` and `releases::create` for releases. `releases::preview` runs the same checks as `create` and gives what the question says; it runs again when the question is answered, and a difference stops the release (TUI-016);
+- `settings::save_backlog` and `save_devkit`, and the milestone functions above, for settings. The list keeps the text of `config.yml` and `devkit.toml` it was read from, a prompt keeps that of when it opened, and the write goes against it (TUI-018);
 - `renumber::offer` and `apply` for renumbering. The plan is worked out again when the question is answered, and another plan than the one shown writes nothing (TUI-017);
 - `tickets::move_ticket(ws, sys, item, status, after, before)` for moves. The web server's move route calls the same function, so the web board and the terminal board write the same bytes (TUI-003, WEB-002). Its input is the target status and, within the column, the ticket it follows or precedes. It reads the files as they are when it runs, so a move lands on top of an edit made elsewhere. Core orders active, completed and archived tickets apart, so the board names the nearest shown card of the ticket's own kind.
 

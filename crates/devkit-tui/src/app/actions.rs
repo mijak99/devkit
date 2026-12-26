@@ -257,7 +257,15 @@ impl App {
                 self.check.since = p.text.trim().to_string();
                 self.refresh_view();
             }
-            then => self.planned(then, &p.text),
+            then => {
+                // In the settings a refused text can be corrected.
+                let again = Prompt::new(&p.label, p.text.clone(), then.clone());
+                self.refused = false;
+                self.planned(then, &p.text);
+                if self.tab == Tab::Settings && self.refused {
+                    self.modal = Some(Modal::Prompt(again));
+                }
+            }
         }
     }
 
@@ -337,6 +345,7 @@ impl App {
                 *kind = Kind::from_name(&picked).unwrap_or(*kind);
                 self.refresh_view();
             }
+            Then::Setting(change) => self.chose_setting(*change, c.at),
             Then::Seen => {}
             then if c.at > 0 => self.planned(then, ""),
             _ => {}

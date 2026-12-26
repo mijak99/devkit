@@ -42,6 +42,7 @@ impl App {
             },
             View::Board if self.tab == Tab::Releases => self.releases_key(k),
             View::Board if self.tab == Tab::Check => self.check_view_key(k),
+            View::Board if self.tab == Tab::Settings => self.settings_key(k),
             View::Board => self.board_key(k),
             View::Results => self.results_key(k),
             View::Ticket { .. } | View::Item { .. } | View::Release { .. } => self.page_key(k),

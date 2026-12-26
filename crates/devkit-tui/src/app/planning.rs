@@ -181,6 +181,7 @@ impl App {
             }
             Then::ReleaseVersion => self.write_notes(text),
             Then::Make(make) => self.queue_make(make),
+            Then::Setting(change) => self.save_setting(*change, text),
             _ => {}
         }
     }
@@ -216,6 +217,7 @@ impl App {
     }
 
     fn not_saved(&mut self, e: SaveError) {
+        self.refused = matches!(e, SaveError::Refused(_));
         self.reload();
         self.notice(e.to_string(), true);
     }

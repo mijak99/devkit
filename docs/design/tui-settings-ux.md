@@ -1,5 +1,5 @@
 # Terminal UI settings: UX
-Specs: WEB-009
+Specs: TUI-018, WEB-009
 
 What a person sees and presses in the settings view of the terminal UI, view `5` ([tui-views-ux.md](tui-views-ux.md)). It edits what the web's Settings page edits ([web-ux.md](web-ux.md)), with the same refusals.
 
