@@ -1,10 +1,10 @@
 ---
 id: TASK-101
 title: renumber commits through the engine
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-26T18:14:00Z'
 labels:
   - fix
 dependencies: []
@@ -19,9 +19,9 @@ renumber calls Workspace::write_all from the CLI and never commits, although aut
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 renumber commits exactly the files it wrote when auto_commit is true, and nothing when it is false
-- [ ] #2 The write and commit are one devkit-core operation that any UI can call
-- [ ] #3 The spec is updated and a test names the requirement
+- [x] #1 renumber commits exactly the files it wrote when auto_commit is true, and nothing when it is false
+- [x] #2 The write and commit are one devkit-core operation that any UI can call
+- [x] #3 The spec is updated and a test names the requirement
 <!-- AC:END -->
 
 ## Definition of Done
@@ -36,4 +36,12 @@ renumber calls Workspace::write_all from the CLI and never commits, although aut
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec needed: no requirement says renumber commits. Ambiguity low, impact low, easy to reverse, UI impact none.
+
+Spec: IDS-005. Implemented in a2b66da. Independent review (wide): one blocker, an unqualified Task: trailer when files of several systems change, which the commit-msg hook refuses. Fixed and tested.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+renumber commits exactly the files it wrote when auto_commit is on, through renumber::apply in devkit-core. The files are committed whole, so uncommitted edits already in a file it rewrites go into the same commit. Follow-up candidate: renumbering an ADR or requirement makes a commit without a Task: trailer, which check --since reports (CHECK-008).
+<!-- SECTION:FINAL_SUMMARY:END -->
