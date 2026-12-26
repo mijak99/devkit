@@ -1,10 +1,10 @@
 ---
 id: TASK-109
 title: 'Web: check findings, matrix and renumber'
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T20:33:00Z'
+updated_date: '2026-12-26T20:46:00Z'
 labels:
   - feat
 dependencies:
@@ -20,19 +20,19 @@ These are only on the CLI, but are part of keeping a repository's contents right
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A page lists the findings of check, each linking to its item
-- [ ] #2 The matrix between two item kinds can be shown
-- [ ] #3 An item can be renumbered, and references left unchanged are listed
-- [ ] #4 The files get the same content as the same operation in the other UIs, and are committed as auto_commit directs
-- [ ] #5 The spec is updated and a test names the requirement
+- [x] #1 A page lists the findings of check, each linking to its item
+- [x] #2 The matrix between two item kinds can be shown
+- [x] #3 An item can be renumbered, and references left unchanged are listed
+- [x] #4 The files get the same content as the same operation in the other UIs, and are committed as auto_commit directs
+- [x] #5 The spec is updated and a test names the requirement
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [x] #1 cargo test passes
+- [x] #2 cargo clippy -- -D warnings passes
+- [x] #3 cargo fmt --check passes
+- [x] #4 devkit check passes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -41,4 +41,12 @@ These are only on the CLI, but are part of keeping a repository's contents right
 Spec required, and a UX design. Needs the core operation from the renumber commit ticket. Ambiguity high, impact low, easy to reverse, UI impact new.
 
 UX design drafted in docs/design/repository-check-ux.md, not committed. Waiting for the user's approval before the spec and the build (flow-deliver Gate B).
+
+Implemented in 6aac47e. The user approved docs/design/repository-check-ux.md before the build. Independent review: one blocker (only findings about duplicate IDs linked to the right one of two items) and four should-fix, all fixed. The browser test covers findings, matrix and renumbering.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A Check page in the web UI lists what check finds and shows the matrix, and a ticket, requirement or ADR can be renumbered from its page or finding after a dialog says what changes (WEB-021, WEB-022).
+<!-- SECTION:FINAL_SUMMARY:END -->
