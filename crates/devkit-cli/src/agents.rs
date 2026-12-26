@@ -42,7 +42,7 @@ pub fn instructions(topic: Option<&str>) -> Result<String, String> {
 /// `text` with devkit's block replaced, or appended when it has none.
 pub fn with_block(text: &str) -> String {
     let block = format!(
-        "{BEGIN}\n## devkit\n\nThis repository keeps tickets, specs and ADRs with devkit. Run `devkit instructions` for how to use it before running devkit or writing commit messages.\n{END}\n"
+        "{BEGIN}\n## devkit\n\nThis repository keeps tickets, specs and ADRs with devkit. The flow skills give the devkit commands and commit trailers a ticket needs; run `devkit instructions <topic>` only for what they do not cover. Without those skills, run `devkit instructions` before running devkit or writing commit messages.\n{END}\n"
     );
     if let Some(start) = text.find(BEGIN)
         && let Some(len) = text[start..].find(END)
@@ -161,7 +161,8 @@ mod tests {
         let once = with_block(rules);
         assert!(once.starts_with("# Project\n\nRule one.\n\n<!-- devkit:begin -->\n"));
         assert_eq!(with_block(&once), once);
-        let stale = once.replace("Run `devkit", "Old text. Run `devkit") + "Tail.\n";
+        let stale = once.replace("This repository", "Old text. This repository") + "Tail.\n";
+        assert!(stale.contains("Old text."));
         assert_eq!(with_block(&stale), once.clone() + "Tail.\n");
         assert_eq!(with_block("").matches(BEGIN).count(), 1);
     }

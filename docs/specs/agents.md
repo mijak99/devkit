@@ -22,7 +22,7 @@ Status: approved
 
 ### AGENT-004: Init writes agent pointers
 Status: approved
-`init` SHALL write or update a marked block in `AGENTS.md` and `CLAUDE.md` that tells agents to run `devkit instructions`. Content outside the block SHALL be left unchanged.
+`init` SHALL write or update a marked block in `AGENTS.md` and `CLAUDE.md` that tells agents to work by the flow skills and read single `devkit instructions` topics for what these do not cover, or, without the skills, to run `devkit instructions` first. Content outside the block SHALL be left unchanged.
 
 #### Scenario: Existing CLAUDE.md
 - GIVEN a CLAUDE.md with project rules and no devkit block

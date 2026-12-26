@@ -1224,7 +1224,14 @@ fn init_twice_keeps_rules_and_one_block() {
     for name in ["AGENTS.md", "CLAUDE.md"] {
         let text = fs::read_to_string(d.join(name)).unwrap();
         assert_eq!(text.matches("<!-- devkit:begin -->").count(), 1, "{name}");
-        assert!(text.contains("`devkit instructions`"), "{name}");
+        assert!(
+            text.contains("`devkit instructions <topic>` only"),
+            "{name}"
+        );
+        assert!(
+            text.contains("Without those skills, run `devkit instructions`"),
+            "{name}"
+        );
     }
     assert!(
         fs::read_to_string(d.join("CLAUDE.md"))

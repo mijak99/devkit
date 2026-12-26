@@ -43,5 +43,5 @@ You need Rust 1.88 or newer (edition 2024, let-chains). Files use LF line ending
 <!-- devkit:begin -->
 ## devkit
 
-This repository keeps tickets, specs and ADRs with devkit. Run `devkit instructions` for how to use it before running devkit or writing commit messages.
+This repository keeps tickets, specs and ADRs with devkit. The flow skills give the devkit commands and commit trailers a ticket needs; run `devkit instructions <topic>` only for what they do not cover. Without those skills, run `devkit instructions` before running devkit or writing commit messages.
 <!-- devkit:end -->
