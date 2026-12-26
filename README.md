@@ -4,6 +4,8 @@ devkit keeps a project's tickets, specs, architecture decisions (ADRs) and desig
 
 It is for developers, alone or in small teams, who build software together with AI coding agents. An agent works better when it can read what to build and why, and a person needs to see afterwards what was done and whether it matches. When tickets live in one tool, specs in another and decisions in a chat, both are guesswork. With devkit it is all in the repository: agents and people read and change the same files, every change is in git, and `devkit check` reports references that no longer hold.
 
+**The specs describe the product, not the ticket.** Many spec-driven workflows write a spec and a plan for each piece of work and leave them behind when it is done. devkit, like [OpenSpec](https://github.com/Fission-AI/OpenSpec), takes the whole system's view: each change updates one lasting set of specs and design documents, which describe the system as it is, while the ticket, the ADRs and git keep how and why it got there. After a hundred tickets you have current documentation, not a hundred old plans.
+
 devkit is one program with a command line, a web board and a terminal board. It needs no server or account, and it reads and writes the ticket format of [Backlog.md](https://github.com/MrLesk/Backlog.md).
 
 ## How work flows
