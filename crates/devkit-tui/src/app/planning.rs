@@ -59,7 +59,11 @@ impl App {
     /// Asks to close milestone `id`, or for its title. It is read again first,
     /// so that the question is about what its file holds.
     pub(super) fn ask_milestone(&mut self, id: String, close: bool) {
+        let system = self.system.clone();
         self.reload();
+        if self.system != system {
+            return;
+        }
         let found = settings::active_milestones(&self.ws, &self.system);
         let Some(m) = found.into_iter().find(|m| m.id == id) else {
             return self.notice(format!("{id} is gone"), true);

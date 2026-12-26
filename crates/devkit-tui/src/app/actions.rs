@@ -260,9 +260,10 @@ impl App {
             then => {
                 // In the settings a refused text can be corrected.
                 let again = Prompt::new(&p.label, p.text.clone(), then.clone());
+                let system = self.system.clone();
                 self.refused = false;
                 self.planned(then, &p.text);
-                if self.tab == Tab::Settings && self.refused {
+                if self.tab == Tab::Settings && self.refused && self.system == system {
                     self.modal = Some(Modal::Prompt(again));
                 }
             }

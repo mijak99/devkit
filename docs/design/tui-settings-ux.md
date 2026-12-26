@@ -43,4 +43,4 @@ What a person sees and presses in the settings view of the terminal UI, view `5`
 |---|---|
 | loading | none: the settings are read when the terminal UI starts |
 | refreshing | the list follows the files, with the selection on the same row; an open prompt keeps its text |
-| saving | the message on the last line, `saved` with `(committed)` when a commit was made |
+| saving | the message at the bottom, `saved` with `(committed)` when a commit was made |

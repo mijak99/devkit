@@ -144,10 +144,16 @@ fn column_color(app: &App, i: usize) -> Color {
 pub fn draw(app: &App, f: &mut Frame) {
     let area = f.area();
     let url = app.web.as_ref().map(|u| (u, u.chars().count() as u16 + 1));
-    let url = url.filter(|(_, w)| *w <= area.width);
-    // A message takes the lines it needs, so that a reason can be read to its end.
-    let room = area.width - url.map_or(0, |(_, w)| w);
-    let footer = footer(app, usize::from(room));
+    let mut url = url.filter(|(_, w)| *w <= area.width);
+    let mut room = area.width - url.map_or(0, |(_, w)| w);
+    // A message takes the lines it needs, so that a reason can be read to its
+    // end, and the address gives way to one that needs more than its line.
+    let mut lines = footer(app, usize::from(room));
+    if lines.len() > 1 {
+        (url, room) = (None, area.width);
+        lines = footer(app, usize::from(room));
+    }
+    let footer = lines;
     let rows = (footer.len() as u16).clamp(1, (area.height / 2).max(1));
     let [top, body, bottom] = Layout::vertical([
         Constraint::Length(1),
@@ -245,7 +251,7 @@ fn footer(app: &App, width: usize) -> Vec<Line<'static>> {
         } else {
             fg(app, Color::Green)
         };
-        let lines = wrap(&format!(" {}", m.text), width).into_iter();
+        let lines = m.text.lines().flat_map(|l| wrap(&format!(" {l}"), width));
         return lines.map(|l| Line::styled(l, style)).collect();
     }
     let keys = match (&app.modal, &app.view) {

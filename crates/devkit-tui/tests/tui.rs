@@ -3122,6 +3122,49 @@ fn a_long_reason_is_shown_whole() {
     let s = screen(&mut a, 60, 20);
     let words = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(why.len() > 60 && words(&s).ends_with(&why), "{s}");
+
+    // The web address gives way, and lines stay apart.
+    a.web = Some("http://127.0.0.1:7777/".into());
+    let s = screen(&mut a, 40, 10);
+    assert!(words(&s).ends_with(&why), "{s}");
+    a.fail("hook refused:\nerror: second");
+    let s = screen(&mut a, 80, 20);
+    assert!(
+        s.contains(" hook refused: ") && words(&s).ends_with("error: second"),
+        "{s}"
+    );
+}
+
+// TUI-018, TUI-007: what was open for a system that is gone does not go to another.
+#[test]
+fn a_system_removed_on_disk_closes_what_was_open() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let one = fs::read_to_string(r.join("devkit.toml")).unwrap();
+    let two = format!("{one}\n[[system]]\nname = \"worker\"\npath = \"worker\"\n");
+    write(
+        r,
+        "worker/backlog/tasks/task-1 - W.md",
+        &ticket("TASK-1", "To Do", None, "", "Theirs"),
+    );
+    write(r, "devkit.toml", &two);
+    let mut a = App::open(r, Some("worker")).unwrap();
+    let files_before = files(r);
+    press(&mut a, "n");
+    write(r, "devkit.toml", &one);
+    a.tick();
+    assert!(a.modal.is_none() && error(&a).contains("`worker` is gone"));
+    assert_eq!(a.system, "app");
+
+    write(r, "devkit.toml", &two);
+    a.tick();
+    code(&mut a, KeyCode::Tab);
+    code(&mut a, KeyCode::Enter);
+    assert!(matches!(a.view, View::Ticket { .. }) && a.system == "worker");
+    write(r, "devkit.toml", &one);
+    a.tick();
+    assert!(matches!(a.view, View::Board) && error(&a).contains("is gone"));
+    assert_eq!(files(r).len(), files_before.len());
 }
 
 // TUI-017: the cursor stays on its row when another holds the same text.

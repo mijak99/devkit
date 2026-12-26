@@ -229,7 +229,11 @@ impl App {
                 let systems = self.ws.config.systems.iter();
                 self.systems = systems.map(|s| s.name.clone()).collect();
                 if !self.systems.contains(&self.system) {
-                    self.system = self.systems[0].clone();
+                    // What is open is about the system that is gone, and must
+                    // not end up in another one.
+                    let gone = std::mem::replace(&mut self.system, self.systems[0].clone());
+                    (self.modal, self.found, self.view) = (None, None, View::Board);
+                    self.notice(format!("system `{gone}` is gone"), true);
                 }
             }
             Err(e) => self.notice(e.to_string(), true),
