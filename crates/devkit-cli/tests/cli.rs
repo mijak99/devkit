@@ -56,7 +56,7 @@ fn doc(path: &Path) -> TicketDoc {
     TicketDoc::parse(&fs::read_to_string(path).unwrap())
 }
 
-// CLI-001: the flow skills' commands, as written in ai-skills/flow/skills.
+// CLI-001: the flow skills' commands, as written in skills/.
 #[test]
 fn flow_commands_run_unchanged() {
     let r = repo(&[("app", ".")]);
@@ -1088,22 +1088,77 @@ fn newer_schema_reads_but_refuses_writes() {
     assert!(!devkit(d, &["migrate"]).status.success());
 }
 
-// AGENT-001, AGENT-002: the plugin is `devkit` with skill `use`, versioned
-// with this binary, so a release with mismatched versions fails here.
+// AGENT-001, AGENT-002, AGENT-007, AGENT-008
 #[test]
-fn plugin_matches_the_binary() {
-    let plugin = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin");
-    let manifest: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(plugin.join(".claude-plugin/plugin.json")).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(manifest["name"], "devkit");
-    assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
-    let skill = fs::read_to_string(plugin.join("skills/use/SKILL.md")).unwrap();
+fn skills_install_in_the_home_folder_or_the_repository() {
+    let home = tempfile::tempdir().unwrap();
+    let install = |cwd: &Path, args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_devkit"))
+            .args(["skills", "install"])
+            .args(args)
+            .current_dir(cwd)
+            .env("HOME", home.path())
+            .env("USERPROFILE", home.path())
+            .output()
+            .unwrap()
+    };
+    let skill = |root: &Path, folder: &str| root.join(folder).join("skills/flow-spec/SKILL.md");
+
+    // Outside a repository, into the home folder.
+    let empty = tempfile::tempdir().unwrap();
+    assert!(install(empty.path(), &[]).status.success());
+    for folder in [".claude", ".agents"] {
+        for name in [
+            "devkit",
+            "flow-triage",
+            "flow-spec",
+            "flow-design",
+            "flow-adr",
+            "flow-deliver",
+            "flow-review",
+        ] {
+            let file = format!("skills/{name}/SKILL.md");
+            let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(&file);
+            assert_eq!(
+                fs::read(home.path().join(folder).join(&file)).unwrap(),
+                fs::read(source).unwrap(),
+                "{folder}/{name}"
+            );
+        }
+    }
+    assert!(!install(empty.path(), &["--project"]).status.success());
+
+    let edited = skill(home.path(), ".claude");
+    fs::write(&edited, "mine").unwrap();
+    let out = install(empty.path(), &[]);
+    assert!(!out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches(": skipped").count(), 1, "{text}");
+    assert_eq!(text.matches(": unchanged").count(), 13, "{text}");
+    assert_eq!(fs::read_to_string(&edited).unwrap(), "mine");
+    assert!(install(empty.path(), &["--force"]).status.success());
+    assert_ne!(fs::read_to_string(&edited).unwrap(), "mine");
+
+    // One skill that cannot be written does not stop the others.
+    let broken = tempfile::tempdir().unwrap();
+    fs::write(broken.path().join("devkit.toml"), "schema = 1\n").unwrap();
+    fs::create_dir_all(skill(broken.path(), ".claude")).unwrap();
+    let out = install(broken.path(), &["--project"]);
+    assert!(!out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches(": failed").count(), 1, "{text}");
+    assert_eq!(text.matches(": created").count(), 13, "{text}");
+
+    // From a subfolder, into the repository root.
+    let dir = repo(&[("a", ".")]);
     assert!(
-        skill.starts_with("---\nname: use\ndescription: "),
-        "{skill}"
+        install(&dir.path().join("backlog"), &["--project"])
+            .status
+            .success()
     );
+    assert!(skill(dir.path(), ".agents").is_file());
 }
 
 // AGENT-005

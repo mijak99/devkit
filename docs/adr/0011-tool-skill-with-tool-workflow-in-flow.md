@@ -1,5 +1,5 @@
 # 0011. Usage skill ships with devkit; workflow stays in flow
-Status: Accepted
+Status: Superseded by 0030
 Date: 2026-11-12
 Specs: AGENT-001, AGENT-002, AGENT-003, AGENT-004
 

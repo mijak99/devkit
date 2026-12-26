@@ -1,6 +1,6 @@
 ---
-name: use
-description: How to call the devkit CLI in a repository with a devkit.toml - ticket commands, output formats, references between items, commit trailers and check. Use before running devkit, writing a commit message in such a repository, or reading devkit's output. Workflow rules (triage, spec, design, ADR, deliver) come from the flow plugin, not from here.
+name: devkit
+description: How to call the devkit CLI in a repository with a devkit.toml - ticket commands, output formats, references between items, commit trailers and check. Use before running devkit, writing a commit message in such a repository, or reading devkit's output. Workflow rules (triage, spec, design, ADR, deliver) come from the flow-* skills, not from here.
 ---
 
 # devkit
@@ -29,9 +29,10 @@ devkit keeps tickets (Backlog.md files), specs, ADRs and design documents in the
 | `devkit serve` | the web board on 127.0.0.1 |
 | `devkit tui` | the terminal board: view, search, edit and move tickets |
 | `devkit init` | add the devkit pointer to `AGENTS.md` and `CLAUDE.md` |
+| `devkit skills install [--project] [--force]` | write this guide and the flow skills to `.claude/skills` and `.agents/skills`, in the home folder or the repository; run it again after upgrading devkit |
 | `devkit instructions [topic]` | this guide, or one section of it |
 
-`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`, `--remove-ac n` (delete a criterion; the later ones are renumbered). Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags from Backlog.md's other commands.
+`create` and `edit` take Backlog.md's flags: `-t` title, `-d` description, `-s` status, `-l` labels (replace), `--add-label`, `--remove-label`, `-a` assignees, `-m` milestone, `--dep` blockers, `--plan`, `--notes` (replace), `--append-notes` (keep what is there), `--final-summary`, `--ac` (add a criterion), `--check-ac n`, `--uncheck-ac n`, `--remove-ac n` (delete a criterion; the later ones are renumbered). Lists are comma-separated or repeated; an empty value clears. Any other flag is an error, so do not guess flags.
 
 In a repository with several systems, a command acts on `--system <name>`, else the system containing the working directory. Reads with neither cover every system; writes fail and list the systems.
 

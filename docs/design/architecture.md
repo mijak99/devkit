@@ -23,12 +23,12 @@ flowchart LR
 
 ## Components
 
-One Rust binary ([ADR 0001](../adr/0001-rust-single-binary.md)) built from five crates, plus the agent plugin:
+One Rust binary ([ADR 0001](../adr/0001-rust-single-binary.md)) built from five crates, plus the agent skills:
 
 - **core**: configuration, systems, item parsing and lossless writing, relations, ID allocation, migrations, check rules, release computation. Every write goes through it. Ticket file handling: [ticket-files.md](ticket-files.md); systems, discovery and references: [workspace.md](workspace.md); relation types and collection: [relations.md](relations.md); check rules: [check.md](check.md); ID allocation and renumbering: [ids.md](ids.md); commit references, history and the hook: [commits.md](commits.md); releases: [releases.md](releases.md); schema and migrations: [migrations.md](migrations.md).
 - **index**: SQLite cache of per-file parse results, and text for search; trace and matrix queries over the relations. Derived from files and git, never authoritative ([ADR 0006](../adr/0006-index-as-cache.md)): [index.md](index.md).
 - **cli**: argument parsing and `--plain`/`--json` rendering over core. It is also the interface for agents: there is deliberately no MCP server ([ADR 0009](../adr/0009-cli-before-mcp.md)). Details: [cli.md](cli.md).
-- **plugin**: the `devkit` Claude Code plugin; its skill and the `instructions` command share one source ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)).
+- **skills**: the usage guide and the flow workflow as agent skills, embedded in the binary and installed by it ([ADR 0030](../adr/0030-workflow-skills-ship-with-devkit.md)): [cli.md](cli.md#agent-guidance).
 - **web**: local HTTP API over core, change notification to open pages, and the embedded single-page UI (board, planning, releases, item pages, search, configuration): [web.md](web.md).
 - **tui**: the terminal board (view, search, edit, move and create tickets) over core, with no server: [tui.md](tui.md), [tui-ux.md](tui-ux.md).
 

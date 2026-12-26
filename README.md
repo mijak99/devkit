@@ -7,7 +7,22 @@ In-repo tickets, specs, ADRs, design docs and releases as markdown, with a trace
 - Why: [docs/adr](docs/adr)
 - Work: `backlog/` (milestone `m-1` is the MVP)
 
-Workflow: the `flow` plugin in `mijak99/ai-skills`.
+## Agent skills
+
+devkit comes with a usage guide and the flow workflow (triage, spec, design, ADR, deliver, review) as agent skills:
+
+```sh
+devkit skills install             # for you, in every repository
+devkit skills install --project   # in this repository, to commit for a team or cloud agents
+```
+
+This writes them to `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode). Run it again after upgrading devkit. With `--project`, commit the `.devkit-skill` files too: they tell devkit which files it wrote. Skills you have edited are skipped; `--force` replaces them. The workflow hands tickets over in a `Review` status, so list one under `statuses` in `backlog/config.yml`:
+
+```yaml
+statuses: ["To Do", "In Progress", "Review", "Done"]
+```
+
+Then ask your agent to deliver a ticket, such as "deliver TASK-12". If you have the older `flow@ai-skills` plugin in Claude Code, disable it, or both sets show up.
 
 ## Configuration
 
@@ -78,7 +93,7 @@ A release is a git tag on `main`; devkit makes it from a plan (`backlog/releases
 1. **Plan it.** `devkit release plan devkit 1.2.0 --title "Goal" --notes "Draft notes"`, and put tickets in it with `devkit task edit <id> --release 1.2.0`.
 2. **Finish the tickets.** `devkit release notes devkit 1.2.0` shows what is ready, not finished or not planned. Set finished tickets to Done first: making the release takes the unfinished ones out of it, and adds the Done ones it ships that nobody planned.
 3. **Write the notes.** The plan's notes become the tag's message, instead of the generated list of tickets that `devkit release notes devkit` prints. `release plan ... --notes` replaces them.
-4. **Bump the version** in `Cargo.toml` and `plugin/.claude-plugin/plugin.json` (a test fails when they differ), run the checks above, which also update `Cargo.lock`, and commit it all.
+4. **Bump the version** in `Cargo.toml`, run the checks above, which also update `Cargo.lock`, and commit it all.
 5. **Push `main`** and wait for CI to pass.
 6. **Make the release** with everything committed: `devkit release create devkit 1.2.0`. It tags `HEAD` and then commits the tickets it changed, if any. It pushes nothing.
 7. **Push both:** `git push origin main v1.2.0`.

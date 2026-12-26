@@ -8,17 +8,17 @@ Purpose: agents learn how to use devkit from devkit itself, in the version they 
 
 ## Requirements
 
-### AGENT-001: Usage skill
+### AGENT-001: Skills
 Status: approved
-The devkit repository SHALL contain a Claude Code plugin named `devkit` with a skill `use` describing the commands, output formats, reference syntax, commit trailers and `check`.
+devkit SHALL provide a usage skill `devkit`, describing the commands, output formats, reference syntax, commit trailers and `check`, and the workflow skills `flow-triage`, `flow-spec`, `flow-design`, `flow-adr`, `flow-deliver` and `flow-review`. The skills SHALL need no tool other than devkit and git to manage tickets, and SHALL NOT depend on features of one agent harness.
 
 ### AGENT-002: Versioned with the binary
 Status: approved
-The plugin's version SHALL equal the version of the binary it documents.
+The binary SHALL contain the skills it installs, so installing needs no network access and gives the skills of that version.
 
 ### AGENT-003: Instructions command
 Status: approved
-`instructions [topic]` SHALL print the usage guide, generated from the same source as the skill, for agents without the plugin.
+`instructions [topic]` SHALL print the usage guide, generated from the same source as the `devkit` skill, for agents without the skills.
 
 ### AGENT-004: Init writes agent pointers
 Status: approved
@@ -51,3 +51,21 @@ Status: approved
 - GIVEN a folder without `.gitignore`
 - WHEN `init` runs
 - THEN no `.gitignore` exists
+
+### AGENT-007: Install skills
+Status: approved
+`skills install` SHALL write every skill to `.claude/skills/` and `.agents/skills/` under the user's home folder, or under the repository root with `--project`, and SHALL report per skill whether it was created, updated, unchanged, skipped or failed. A skill that cannot be written SHALL NOT keep the others from being installed, and SHALL make the command exit non-zero. Running it again SHALL complete an interrupted install. Without `--project` it SHALL work outside a repository.
+
+#### Scenario: Update after an upgrade
+- GIVEN skills installed by an older devkit and not edited since
+- WHEN `skills install` runs
+- THEN every skill has the content of the running version
+
+### AGENT-008: Edited skills are kept
+Status: approved
+`skills install` SHALL leave a skill folder unchanged when its files were edited after devkit wrote them, or when devkit did not write it, SHALL name each such folder, and SHALL exit non-zero. With `--force` it SHALL replace devkit's files in those folders, except in a skill folder that is a link, which it SHALL always leave unchanged. It SHALL NOT delete or change any other file.
+
+#### Scenario: Edited skill
+- GIVEN an installed `flow-spec` the user has edited
+- WHEN `skills install` runs
+- THEN `flow-spec` keeps the edit and is reported as skipped, and the other skills are updated

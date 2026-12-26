@@ -1,5 +1,5 @@
 # Command line
-Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, CLI-012, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, CLI-009
+Specs: TUI-001, CLI-011, TUI-011, CLI-001, CLI-002, CLI-003, CLI-004, CLI-005, CLI-008, CLI-010, CLI-012, SYS-005, TRACE-003, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, AGENT-007, AGENT-008, CLI-009
 
 How the `devkit` binary turns Backlog.md-style ticket commands into core reads and writes.
 
@@ -26,6 +26,7 @@ How the `devkit` binary turns Backlog.md-style ticket commands into core reads a
 | `tui [--serve [--port <n>] [--open]]` | the terminal board ([tui.md](tui.md)); with `--serve` also the web board, its address in the footer |
 | `instructions [topic]` | the agent usage guide, or one of its `##` sections |
 | `init` | write devkit's block into `AGENTS.md` and `CLAUDE.md` |
+| `skills install [--project] [--force]` | write the agent skills where harnesses read them |
 
 `<id>` is `3`, `TASK-3` or `system:TASK-3`; a bare number takes the system's `task_prefix` from `backlog/config.yml`. Edit and create take Backlog.md's flags for the fields flow uses: `-t`, `-d`, `-s`, `-l`, `--add-label`, `--remove-label`, `-a`, `-m`, `--dep`, `--plan`, `--notes`, `--append-notes`, `--final-summary`, `--ac`, `--check-ac`, `--uncheck-ac`, `--remove-ac` (CLI-011). List values are comma-separated or repeated, and an empty value clears. `--dep` writes blockers within the system to `dependencies` and others, given as `system:ID`, to `relations:` ([relations.md](relations.md)). Any other flag is a usage error (exit 2) whose message points to `backlog` ([ADR 0014](../adr/0014-own-output-backlog-files-and-flags.md)).
 
@@ -53,12 +54,14 @@ After a successful `create`, `edit`, `archive` or `unarchive`, the CLI writes th
 
 ## Agent guidance
 
-The `devkit` Claude Code plugin lives in `plugin/`: `.claude-plugin/plugin.json` and the skill `skills/use/SKILL.md` (`devkit:use`), which covers tool usage only; workflow stays in flow ([ADR 0011](../adr/0011-tool-skill-with-tool-workflow-in-flow.md)). The binary embeds that file with `include_str!`, so `instructions` prints the skill's body (frontmatter dropped) and `instructions <topic>` the `## ` section of that name, ignoring case. The plugin's version equals the crate version; a CLI test fails when they differ. Install it with `claude --plugin-dir plugin`.
+`skills/` holds one folder per agent skill: `devkit`, the usage guide, and the `flow-*` workflow skills. The binary embeds them, so what it installs and prints always matches it ([ADR 0030](../adr/0030-workflow-skills-ship-with-devkit.md)). `instructions` prints the body of the `devkit` skill (frontmatter dropped) and `instructions <topic>` the `## ` section of that name, ignoring case.
 
-`init` and `instructions` run without a `devkit.toml`. `init` works in the repository root (the folder of `devkit.toml`, else the working directory). It writes a default `devkit.toml` there when none exists (the binary's schema, `profile = "flow@1"`, one system named after the folder with every character other than letters, digits, `-` and `_` replaced by `-`, `path = "."`, `tag = "v{version}"`) and leaves an existing one alone. When a `.gitignore` exists it gets a `.devkit/` line unless a line (`.devkit` or `.devkit/`, with or without a leading `/`) already covers it; none is created. In `AGENTS.md` and `CLAUDE.md`, writes the current block over the text from `<!-- devkit:begin -->` to `<!-- devkit:end -->`, or appends the block when there is none, creating a missing file. Text outside the markers is not touched, so running it again changes nothing.
+`skills install` copies every skill to `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode), under the home folder or, with `--project`, the repository root. Beside the files it keeps a record with a hash of each file as devkit wrote it. A file that matches neither its record nor the running version was edited, and a folder without a record belongs to someone else, unless its content is already right: both are skipped, as is a skill folder that is a link, since writing through it would change files elsewhere. The rest is still installed, also when one skill cannot be written, and the command fails. While files change, the record holds the old and the new hashes, so an interrupted install is recognised and finished by the next run. Hashes ignore carriage returns, because git may convert a committed skill's line endings. Nothing is deleted.
+
+`init` and `instructions` run without a `devkit.toml`, and so does `skills install` without `--project`. `init` works in the repository root (the folder of `devkit.toml`, else the working directory). It writes a default `devkit.toml` there when none exists (the binary's schema, `profile = "flow@1"`, one system named after the folder with every character other than letters, digits, `-` and `_` replaced by `-`, `path = "."`, `tag = "v{version}"`) and leaves an existing one alone. When a `.gitignore` exists it gets a `.devkit/` line unless a line (`.devkit` or `.devkit/`, with or without a leading `/`) already covers it; none is created. In `AGENTS.md` and `CLAUDE.md`, writes the current block over the text from `<!-- devkit:begin -->` to `<!-- devkit:end -->`, or appends the block when there is none, creating a missing file. Text outside the markers is not touched, so running it again changes nothing.
 
 ## Where to look
 
-- `crates/devkit-cli/src/main.rs`, `task.rs`, `maintain.rs`, `serve.rs`, `common.rs`, `graph.rs`, `agents.rs`; `plugin/`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`next_ticket_id`), `workspace/write.rs` (`write`)
+- `crates/devkit-cli/src/main.rs`, `task.rs`, `maintain.rs`, `serve.rs`, `common.rs`, `graph.rs`, `agents.rs`, `skills.rs`; `skills/`; `crates/devkit-core/src/backlog.rs`, `workspace.rs` (`next_ticket_id`), `workspace/write.rs` (`write`)
 - `crates/devkit-cli/tests/cli.rs`
 - `docs/schema/v1.json`

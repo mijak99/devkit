@@ -12,6 +12,7 @@ mod maintain;
 mod release;
 mod search;
 mod serve;
+mod skills;
 mod task;
 
 use common::{find, names, no_system};
@@ -21,6 +22,8 @@ use task::{archive, create, edit, list, view};
 
 /// Version of the `--json` output; see docs/schema/v1.json.
 const SCHEMA: u32 = 1;
+const NO_ROOT: &str =
+    "no devkit.toml in this folder or any above it; run devkit inside a repository that has one";
 const RULE: &str = "--------------------------------------------------";
 
 #[derive(Parser)]
@@ -70,6 +73,9 @@ enum Cmd {
     },
     /// Point AGENTS.md and CLAUDE.md to `devkit instructions`.
     Init,
+    /// The agent skills (devkit's usage and the flow workflow): `skills install`.
+    #[command(subcommand)]
+    Skills(skills::SkillsCmd),
     /// Bring files and devkit.toml up to this devkit's schema, and commit.
     Migrate {
         /// Print the changes as a diff and write nothing.
@@ -315,10 +321,16 @@ fn run(cli: Cli) -> Result<(), String> {
             print!("{}", agents::init(&root)?);
             return Ok(());
         }
+        Cmd::Skills(skills::SkillsCmd::Install { project, force }) => {
+            let root = Workspace::find_root(&cwd);
+            if *project && root.is_none() {
+                return Err(NO_ROOT.into());
+            }
+            return skills::install(root.as_deref().filter(|_| *project), *force);
+        }
         _ => {}
     }
-    let root = Workspace::find_root(&cwd)
-        .ok_or("no devkit.toml in this folder or any above it; run devkit inside a repository that has one")?;
+    let root = Workspace::find_root(&cwd).ok_or(NO_ROOT)?;
     let mut ws = devkit_index::open(&root).map_err(|e| e.to_string())?;
     // Commits are items only for the commands that walk the graph.
     if matches!(cli.cmd, Cmd::Trace(_) | Cmd::Matrix(_))
@@ -351,7 +363,9 @@ fn run(cli: Cli) -> Result<(), String> {
         Cmd::Next(a) => return next(&ws, scope.ok_or_else(|| no_system(&ws))?, &a),
         Cmd::Renumber(a) => return renumber(&ws, scope, &a),
         Cmd::Migrate { dry_run } => return migrate(&ws, dry_run),
-        Cmd::Instructions { .. } | Cmd::Init => unreachable!("handled before opening"),
+        Cmd::Instructions { .. } | Cmd::Init | Cmd::Skills(_) => {
+            unreachable!("handled before opening")
+        }
     };
     match t.cmd {
         None => {

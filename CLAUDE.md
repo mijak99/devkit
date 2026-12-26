@@ -2,21 +2,19 @@
 
 ## Workflow
 
-Work in this repo follows the `flow` plugin from `mijak99/ai-skills`. Use its skills instead of ad-hoc steps:
+Work in this repo follows the flow skills in `skills/`, installed with `devkit skills install`. Use them instead of ad-hoc steps:
 
-- `flow:deliver` to take a ticket in `backlog/tasks/` from triage to close.
-- `flow:triage`, `flow:spec`, `flow:design` and `flow:adr` for the individual steps.
+- `flow-deliver` to take a ticket in `backlog/tasks/` from triage to close.
+- `flow-triage`, `flow-spec`, `flow-design`, `flow-adr` and `flow-review` for the individual steps.
 
 Outputs go to `docs/specs/`, `docs/design/` and `docs/adr/`, and every change is traced to a ticket.
 
-devkit is being built as flow's tool backend and may replace parts of flow. When a flow convention is wrong or missing for this repo:
+The skills are part of devkit ([ADR 0030](docs/adr/0030-workflow-skills-ship-with-devkit.md)). When a flow convention is wrong or missing:
 
-- Say so, and record the deviation as an ADR.
+- Say so, and change the skill together with the code that relies on it. Record it as an ADR when it is a decision.
 - Don't silently work around it.
 
 Link an ADR in the text it explains, and use `devkit adr list` ([ADR 0029](docs/adr/0029-no-hand-kept-adr-list.md)).
-
-[ADR 0011](docs/adr/0011-tool-skill-with-tool-workflow-in-flow.md) currently keeps the workflow in flow, so moving workflow into devkit means superseding it.
 
 ## Branching
 

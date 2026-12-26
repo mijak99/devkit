@@ -1,11 +1,11 @@
 //! Agent guidance: the `instructions` command and `init`'s marked blocks
-//! (AGENT-003, AGENT-004). The guide is the plugin's skill, so both say
+//! (AGENT-003, AGENT-004). The guide is the `devkit` skill, so both say
 //! the same thing.
 
 use std::path::Path;
 
-/// The `devkit:use` skill, frontmatter included.
-pub const SKILL: &str = include_str!("../../../plugin/skills/use/SKILL.md");
+/// The `devkit` skill, frontmatter included.
+pub const SKILL: &str = include_str!("../../../skills/devkit/SKILL.md");
 
 const BEGIN: &str = "<!-- devkit:begin -->";
 const END: &str = "<!-- devkit:end -->";
