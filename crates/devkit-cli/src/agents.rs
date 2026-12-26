@@ -92,6 +92,9 @@ tag = \"v{{version}}\"
     )
 }
 
+/// The statuses the flow skills use; Backlog.md's defaults have no Review.
+const BACKLOG_CONFIG: &str = "statuses: [\"To Do\", \"In Progress\", \"Review\", \"Done\"]\n";
+
 /// `text` with `.devkit/` added unless a line already ignores the folder.
 fn with_ignore(text: &str) -> String {
     let covered = text
@@ -104,7 +107,8 @@ fn with_ignore(text: &str) -> String {
     }
 }
 
-/// Writes a default `devkit.toml` when `root` has none, then the block into
+/// Writes a default `devkit.toml` when `root` has none, with a
+/// `backlog/config.yml` unless one exists (AGENT-009), then the block into
 /// `AGENTS.md` and `CLAUDE.md`, creating them when missing; returns a line
 /// per file.
 pub fn init(root: &Path) -> Result<String, String> {
@@ -115,10 +119,19 @@ pub fn init(root: &Path) -> Result<String, String> {
 "
         .to_string()
     } else {
+        const PATH: &str = "backlog/config.yml";
+        let backlog = root.join(PATH);
+        let what = if backlog.exists() {
+            "unchanged"
+        } else {
+            std::fs::create_dir_all(root.join("backlog"))
+                .and_then(|()| std::fs::write(&backlog, BACKLOG_CONFIG))
+                .map_err(|e| format!("{PATH}: {e}"))?;
+            "created"
+        };
+        // Last, so that a failure above is repaired by running init again.
         std::fs::write(&config, default_config(root)).map_err(|e| format!("devkit.toml: {e}"))?;
-        "devkit.toml: created
-"
-        .to_string()
+        format!("devkit.toml: created\n{PATH}: {what}\n")
     };
     let ignore = root.join(".gitignore");
     if let Ok(old) = std::fs::read_to_string(&ignore) {

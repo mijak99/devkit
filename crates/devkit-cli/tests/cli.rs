@@ -1192,6 +1192,30 @@ tag = \"v{version}\""
     );
 }
 
+// AGENT-009
+#[test]
+fn init_gives_a_new_repository_a_review_status() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    ok(d, &["init"]);
+    ok(d, &["task", "create", "First"]);
+    ok(d, &["task", "edit", "1", "-s", "Review"]);
+
+    // Nothing is added to a repository that has a devkit.toml.
+    fs::remove_file(d.join("backlog/config.yml")).unwrap();
+    ok(d, &["init"]);
+    assert!(!d.join("backlog/config.yml").exists());
+
+    // An existing Backlog.md config is kept.
+    fs::remove_file(d.join("devkit.toml")).unwrap();
+    fs::write(d.join("backlog/config.yml"), CONFIG).unwrap();
+    assert!(ok(d, &["init"]).contains("backlog/config.yml: unchanged\n"));
+    assert_eq!(
+        fs::read_to_string(d.join("backlog/config.yml")).unwrap(),
+        CONFIG
+    );
+}
+
 // AGENT-006
 #[test]
 fn init_adds_the_index_folder_to_an_existing_gitignore_only() {
@@ -1215,7 +1239,7 @@ fn init_twice_keeps_rules_and_one_block() {
     fs::write(d.join("CLAUDE.md"), rules).unwrap();
     assert_eq!(
         ok(d, &["init"]),
-        "devkit.toml: created\nAGENTS.md: created\nCLAUDE.md: updated\n"
+        "devkit.toml: created\nbacklog/config.yml: created\nAGENTS.md: created\nCLAUDE.md: updated\n"
     );
     assert_eq!(
         ok(d, &["init"]),

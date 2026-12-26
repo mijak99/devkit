@@ -69,3 +69,12 @@ Status: approved
 - GIVEN an installed `flow-spec` the user has edited
 - WHEN `skills install` runs
 - THEN `flow-spec` keeps the edit and is reported as skipped, and the other skills are updated
+
+### AGENT-009: Init sets up the workflow's statuses
+Status: approved
+When `init` writes a `devkit.toml` and there is no `backlog/config.yml`, it SHALL write one with the statuses To Do, In Progress, Review and Done. An existing `backlog/config.yml` SHALL be left unchanged.
+
+#### Scenario: First ticket in a new repository
+- GIVEN a folder without `devkit.toml` and `backlog/`
+- WHEN `init` runs and a ticket is created
+- THEN the ticket can be set to Review
