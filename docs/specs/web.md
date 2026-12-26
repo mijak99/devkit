@@ -57,7 +57,7 @@ Each item SHALL have a page showing its content and its relations in both direct
 
 ### WEB-009: Configuration
 Status: approved
-A user SHALL be able to view and edit statuses, labels, milestones, systems, relation types and tag patterns. A change that would leave the configuration invalid SHALL be refused with the reason. A change is invalid when the edited file would not load, or when it would change what existing files mean: a status or label that an active or completed ticket uses is removed, a milestone is renamed or archived while an active or completed ticket names it (archiving one is allowed when every such ticket has the system's last configured status), a relation type or name that a relation uses is removed, or an existing item would belong to another system.
+A user SHALL be able to view and edit statuses, labels, milestones, systems, relation types and tag patterns. A change that would leave the configuration invalid SHALL be refused with the reason. A change is invalid when the edited file would not load, or when it would change what existing files mean: a status or label that an active or completed ticket uses is removed, a milestone is renamed or archived while an active or completed ticket names it (archiving one is allowed when every such ticket has the system's last configured status), a relation type or name that a relation uses is removed, or an existing item would belong to another system. A change of milestones SHALL also be refused, naming both files, while two active ones share an ID.
 
 #### Scenario: Removing a status in use
 - GIVEN a ticket with status `Review`

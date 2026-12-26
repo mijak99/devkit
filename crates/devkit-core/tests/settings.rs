@@ -145,14 +145,14 @@ fn closing_and_adding_milestones() {
     let ws = Workspace::open(r).unwrap();
     let app = ws.system("app").unwrap();
 
-    let err = settings::close_milestone(&ws, app, "m-1")
+    let err = settings::close_milestone(&ws, app, "m-1", None)
         .unwrap_err()
         .to_string();
     assert!(
         err.contains("`m-1` is used by TASK-1") && err.contains("unfinished"),
         "{err}"
     );
-    assert!(settings::close_milestone(&ws, app, "m-9").is_err());
+    assert!(settings::close_milestone(&ws, app, "m-9", None).is_err());
 
     write(
         r,
@@ -169,7 +169,7 @@ fn closing_and_adding_milestones() {
     let err =
         settings::milestones(&ws, app, &[keep("m-1", "Other"), keep("m-2", "Later")]).unwrap_err();
     assert!(err.contains("renamed") && err.contains("TASK-1"), "{err}");
-    settings::close_milestone(&ws, app, "m-1").unwrap();
+    settings::close_milestone(&ws, app, "m-1", None).unwrap();
     assert!(r.join("backlog/archive/milestones/m-1 - mvp.md").is_file());
     assert!(!r.join("backlog/milestones/m-1 - mvp.md").exists());
     assert!(
@@ -183,6 +183,29 @@ fn closing_and_adding_milestones() {
     let app = ws.system("app").unwrap();
     assert!(settings::add_milestone(&ws, app, "  ").is_err());
     assert_eq!(settings::add_milestone(&ws, app, "Next").unwrap().0, "m-3");
+
+    // One that changed after a person was asked, and two that share an ID, are left alone.
+    let ws = Workspace::open(r).unwrap();
+    let app = ws.system("app").unwrap();
+    let was = fs::read_to_string(r.join("backlog/milestones/m-2 - later.md")).unwrap();
+    assert!(settings::close_milestone(&ws, app, "m-2", Some("old")).is_err());
+    let twin = was.replace("Later", "Twin");
+    write(r, "backlog/milestones/m-2 - twin.md", &twin);
+    let ws = Workspace::open(r).unwrap();
+    let app = ws.system("app").unwrap();
+    for refused in [
+        settings::close_milestone(&ws, app, "m-2", None).unwrap_err(),
+        settings::rename_milestone(&ws, app, "m-2", &was, "Soon").unwrap_err(),
+    ] {
+        assert!(
+            refused.to_string().contains("both milestone `m-2`"),
+            "{refused}"
+        );
+    }
+    assert_eq!(
+        fs::read_to_string(r.join("backlog/milestones/m-2 - later.md")).unwrap(),
+        was
+    );
     assert!(
         r.join("backlog/milestones/m-3 - next.md").is_file(),
         "the next ID counts the closed milestone"

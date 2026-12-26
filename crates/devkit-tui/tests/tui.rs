@@ -3002,8 +3002,126 @@ fn settings_changed_on_disk_are_not_overwritten() {
     // A file that cannot be read says so.
     fs::write(&path, "statuses: [\n").unwrap();
     a.tick();
-    assert!(a.settings.why.is_some() || a.message.is_some());
-    screen(&mut a, 80, 20);
+    assert!(
+        a.settings
+            .reasons()
+            .next()
+            .unwrap()
+            .starts_with("backlog/config.yml: ")
+    );
+    let s = screen(&mut a, 80, 20);
+    assert!(
+        s.contains("cannot be read") && !s.contains("none: c adds one"),
+        "{s}"
+    );
+    press(&mut a, "5gc");
+    assert!(error(&a).contains("config.yml") && a.modal.is_none());
+}
+
+// TUI-018: a system that is added or removed is one the other views know.
+#[test]
+fn systems_come_and_go() {
+    let dir = planning_repo("auto_commit: false\n");
+    let r = dir.path();
+    let mut a = app(r);
+    setting(&mut a, "app   .");
+    press(&mut a, "c");
+    // A name that is refused is asked for again, before the path.
+    for bad in ["app", "my app", ""] {
+        answer_with(&mut a, bad);
+        code(&mut a, KeyCode::Enter);
+        error(&a);
+        assert!(
+            matches!(&a.modal, Some(Modal::Prompt(p)) if p.text == bad),
+            "{bad}"
+        );
+    }
+    retype(&mut a, "worker");
+    answer(&mut a, "worker");
+    code(&mut a, KeyCode::Tab);
+    assert_eq!(a.system, "worker");
+    let s = screen(&mut a, 100, 40);
+    assert!(s.contains("Statuses  worker/backlog/config.yml"), "{s}");
+    assert!(s.contains("Milestones  worker/backlog/milestones"), "{s}");
+
+    // The system has no file for its settings until one is changed.
+    press(&mut a, "g]c");
+    answer(&mut a, "slow");
+    let yml = fs::read_to_string(r.join("worker/backlog/config.yml")).unwrap();
+    assert_eq!(yml, "labels: [\"slow\"]\n");
+
+    setting(&mut a, "worker   worker");
+    press(&mut a, "-");
+    yes(&mut a);
+    assert_eq!((a.system.as_str(), a.systems.len()), ("app", 1));
+    assert!(!a.settings.rows.iter().any(|r| r.text.contains("worker")));
+}
+
+// TUI-018, WEB-009: a milestone whose file changed after the question is left alone.
+#[test]
+fn a_milestone_changed_on_disk_is_not_overwritten() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let path = r.join("backlog/milestones/m-2 - Later.md");
+    let mut a = app(r);
+    let change = |to: &str| {
+        let was = fs::read_to_string(&path).unwrap();
+        let title = was.lines().find(|l| l.starts_with("title:")).unwrap();
+        let text = was.replace(title, &format!("title: {to}"));
+        fs::write(&path, &text).unwrap();
+        text
+    };
+    setting(&mut a, "m-2");
+    // The question is about the file as it is, also when the list is older.
+    change("Theirs");
+    code(&mut a, KeyCode::Enter);
+    assert!(matches!(&a.modal, Some(Modal::Prompt(p)) if p.text == "Theirs"));
+    let theirs = change("Again");
+    retype(&mut a, "Mine");
+    assert!(error(&a).contains("changed") && a.modal.is_none());
+    assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
+    assert_eq!(chosen(&a), "m-2  Again");
+
+    press(&mut a, "-");
+    let theirs = change("Kept");
+    yes(&mut a);
+    assert!(error(&a).contains("changed"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
+}
+
+// TUI-018, WEB-009: without a default among the statuses, the first one is.
+#[test]
+fn statuses_without_a_default_are_edited() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let path = r.join("backlog/config.yml");
+    fs::write(
+        &path,
+        "statuses: [\"Open\", \"To Do\", \"Done\"]\ndefault_status: Gone\n",
+    )
+    .unwrap();
+    let mut a = app(r);
+    press(&mut a, "5c");
+    answer(&mut a, "Late");
+    let yml = fs::read_to_string(&path).unwrap();
+    assert!(
+        yml.contains(r#""Late"]"#) && yml.contains(r#"default_status: "Open""#),
+        "{yml}"
+    );
+}
+
+// TUI-018, WEB-009: a reason longer than the screen is wide is shown to its end.
+#[test]
+fn a_long_reason_is_shown_whole() {
+    let dir = planning_repo("");
+    let mut a = app(dir.path());
+    setting(&mut a, "m-1");
+    press(&mut a, "-");
+    yes(&mut a);
+    let why = error(&a).to_string();
+    let s = screen(&mut a, 60, 20);
+    let words = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(why.len() > 60 && words(&s).ends_with(&why), "{s}");
 }
 
 // TUI-017: the cursor stays on its row when another holds the same text.

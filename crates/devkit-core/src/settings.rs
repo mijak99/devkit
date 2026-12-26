@@ -182,6 +182,20 @@ pub fn milestones(
         .copied()
         .filter(|i| i.location == Location::Active)
         .collect();
+    // Milestones are told apart by ID here, so a change could hit the wrong one.
+    for (n, i) in active.iter().enumerate() {
+        if let Some(o) = active[..n]
+            .iter()
+            .find(|o| o.id.eq_ignore_ascii_case(&i.id))
+        {
+            return Err(format!(
+                "{} and {} are both milestone `{}`; give one of them another ID first",
+                slash(&o.path),
+                slash(&i.path),
+                i.id
+            ));
+        }
+    }
     let titles: Vec<String> = new.iter().map(|m| m.title.clone()).collect();
     clean("milestone title", &titles)?;
     for m in new.iter().filter_map(|m| m.id.as_deref()) {
@@ -381,15 +395,26 @@ pub fn add_milestone(
 
 /// Closes milestone `id`: its file moves to `backlog/archive/milestones`,
 /// refused while unfinished tickets name it (WEB-011). Its tickets keep
-/// their `milestone` value.
-pub fn close_milestone(ws: &Workspace, sys: &SystemDecl, id: &str) -> Result<Saved, SaveError> {
+/// their `milestone` value. With `before`, the text of the file a person was
+/// asked about, it is refused when the file holds something else by now.
+pub fn close_milestone(
+    ws: &Workspace,
+    sys: &SystemDecl,
+    id: &str,
+    before: Option<&str>,
+) -> Result<Saved, SaveError> {
     let mut list = active_list(ws, sys);
     let at = list
         .iter()
         .position(|m| m.id.as_deref().is_some_and(|i| i.eq_ignore_ascii_case(id)))
         .ok_or_else(|| format!("no active milestone `{id}`"))?;
     let id = list.remove(at).id.unwrap_or_default();
-    let changes = milestones(ws, sys, &list)?;
+    let mut changes = milestones(ws, sys, &list)?;
+    if let Some(before) = before {
+        for c in changes.iter_mut().filter(|c| c.expected.is_some()) {
+            c.expected = Some(before.into());
+        }
+    }
     let what = format!("close milestone {id}");
     Ok(tickets::save_many(ws, sys, &changes, &what, &[])?)
 }

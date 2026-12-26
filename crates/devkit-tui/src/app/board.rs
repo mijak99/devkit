@@ -224,7 +224,14 @@ impl App {
         // Stamp first, as in `open`.
         let stamp = Workspace::change_stamp(&self.root);
         match devkit_index::open(&self.root) {
-            Ok(ws) => self.ws = ws,
+            Ok(ws) => {
+                self.ws = ws;
+                let systems = self.ws.config.systems.iter();
+                self.systems = systems.map(|s| s.name.clone()).collect();
+                if !self.systems.contains(&self.system) {
+                    self.system = self.systems[0].clone();
+                }
+            }
             Err(e) => self.notice(e.to_string(), true),
         }
         self.stamp = stamp;

@@ -89,7 +89,7 @@ pub(crate) fn milestone_action(
     let ws = open(ctx)?;
     let sys = system(&ws, system_name)?;
     let saved = match close {
-        Some(id) => settings::close_milestone(&ws, sys, id),
+        Some(id) => settings::close_milestone(&ws, sys, id, None),
         None => settings::add_milestone(&ws, sys, &parse::<New>(body)?.title).map(|(_, s)| s),
     }
     .map_err(refused)?;

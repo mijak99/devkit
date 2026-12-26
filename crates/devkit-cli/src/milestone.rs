@@ -43,7 +43,7 @@ pub fn run(ws: &Workspace, scope: Option<&SystemDecl>, cmd: &MilestoneCmd) -> Re
             let sys = ws
                 .system(&m.system)
                 .expect("items belong to declared systems");
-            let saved = settings::close_milestone(ws, sys, &m.id).map_err(failed)?;
+            let saved = settings::close_milestone(ws, sys, &m.id, None).map_err(failed)?;
             println!("Closed {}", m.id);
             report(&saved);
             Ok(())

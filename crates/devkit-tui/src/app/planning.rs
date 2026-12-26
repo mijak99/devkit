@@ -25,16 +25,12 @@ impl App {
             ('c', true) => self.ask_plan(),
             ('C' | 'U' | 'e', false) => {
                 let column = self.cols.get(self.col);
-                let Some((id, title)) = column.and_then(|c| Some((c.id.clone()?, c.title.clone())))
-                else {
+                let Some(id) = column.and_then(|c| c.id.clone()) else {
                     self.notice("choose a milestone's column", false);
                     return Some(Effect::None);
                 };
                 match c {
-                    'C' => self.confirm(
-                        format!("Close {id} {title}? Its tickets keep their milestone value"),
-                        Then::CloseMilestone(id),
-                    ),
+                    'C' => self.ask_milestone(id, true),
                     'U' => {
                         let next = plans::next_version(&self.ws, &self.system);
                         self.prompt(
@@ -43,19 +39,7 @@ impl App {
                             Then::Promote(id),
                         );
                     }
-                    _ => {
-                        let file = settings::active_milestones(&self.ws, &self.system)
-                            .into_iter()
-                            .find(|m| m.id == id)
-                            .map(|m| self.root.join(&m.path));
-                        match file.map(std::fs::read_to_string) {
-                            Some(Ok(text)) => {
-                                self.prompt("Milestone title", title, Then::Retitle(id, text))
-                            }
-                            Some(Err(e)) => self.notice(format!("{id}: {e}"), true),
-                            None => {}
-                        }
-                    }
+                    _ => self.ask_milestone(id, false),
                 }
             }
             ('e', true) => match self.cols.get(self.col).and_then(|c| c.id.clone()) {
@@ -70,6 +54,25 @@ impl App {
             _ => return None,
         }
         Some(Effect::None)
+    }
+
+    /// Asks to close milestone `id`, or for its title. It is read again first,
+    /// so that the question is about what its file holds.
+    pub(super) fn ask_milestone(&mut self, id: String, close: bool) {
+        self.reload();
+        let found = settings::active_milestones(&self.ws, &self.system);
+        let Some(m) = found.into_iter().find(|m| m.id == id) else {
+            return self.notice(format!("{id} is gone"), true);
+        };
+        let title = m.title.clone();
+        match std::fs::read_to_string(self.root.join(&m.path)) {
+            Ok(text) if close => self.confirm(
+                format!("Close {id} {title}? Its tickets keep their milestone value"),
+                Then::CloseMilestone(id, text),
+            ),
+            Ok(text) => self.prompt("Milestone title", title, Then::Retitle(id, text)),
+            Err(e) => self.notice(format!("{id}: {e}"), true),
+        }
     }
 
     /// Asks for the version of a release to plan, with the next one filled in.
@@ -127,8 +130,8 @@ impl App {
                 Ok((id, saved)) => self.saved(saved, format!("created {id}")),
                 Err(e) => self.not_saved(e),
             },
-            Then::CloseMilestone(id) => {
-                let done = settings::close_milestone(&self.ws, sys, &id);
+            Then::CloseMilestone(id, before) => {
+                let done = settings::close_milestone(&self.ws, sys, &id, Some(&before));
                 self.wrote(done, format!("{id}: closed"));
             }
             Then::Retitle(id, before) => {

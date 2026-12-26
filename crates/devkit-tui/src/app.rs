@@ -133,7 +133,8 @@ pub enum Then {
     FilterKey,
     FilterValue(&'static str),
     Milestone,
-    CloseMilestone(String),
+    /// Its ID, and the text of its file when it was asked about.
+    CloseMilestone(String, String),
     /// A milestone's ID, and its file's text when the prompt opened.
     Retitle(String, String),
     /// A milestone's ID.

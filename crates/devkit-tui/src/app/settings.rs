@@ -18,12 +18,12 @@ pub enum Group {
     Relations,
 }
 
-const GROUPS: [(Group, &str, &str); 5] = [
-    (Group::Statuses, "Statuses", "backlog/config.yml"),
-    (Group::Labels, "Labels", "backlog/config.yml"),
-    (Group::Milestones, "Milestones", "backlog/milestones"),
-    (Group::Systems, "Systems", "devkit.toml"),
-    (Group::Relations, "Relation types", "devkit.toml"),
+const GROUPS: [(Group, &str); 5] = [
+    (Group::Statuses, "Statuses"),
+    (Group::Labels, "Labels"),
+    (Group::Milestones, "Milestones"),
+    (Group::Systems, "Systems"),
+    (Group::Relations, "Relation types"),
 ];
 
 pub struct Row {
@@ -41,10 +41,26 @@ pub struct Row {
 pub struct Settings {
     pub rows: Vec<Row>,
     pub at: usize,
-    /// Why a file could not be read.
-    pub why: Option<String>,
     yml: String,
     toml: String,
+    /// Why `config.yml` and `devkit.toml` could not be read.
+    yml_why: Option<String>,
+    toml_why: Option<String>,
+}
+
+impl Settings {
+    /// Why the file of `group` could not be read.
+    fn why(&self, group: Group) -> Option<&String> {
+        match group {
+            Group::Statuses | Group::Labels => self.yml_why.as_ref(),
+            Group::Milestones => None,
+            Group::Systems | Group::Relations => self.toml_why.as_ref(),
+        }
+    }
+
+    pub fn reasons(&self) -> impl Iterator<Item = &String> {
+        self.yml_why.iter().chain(&self.toml_why)
+    }
 }
 
 /// A change a prompt or list is open for, with the text of the file as it
@@ -93,6 +109,24 @@ fn system(s: &SystemDecl) -> System {
     }
 }
 
+fn new_system(name: &str, path: &str) -> System {
+    System {
+        name: name.into(),
+        path: path.into(),
+        tag: None,
+        tests: Vec::new(),
+    }
+}
+
+fn new_relation(name: &str, reverse: &str) -> RelationType {
+    RelationType {
+        name: name.into(),
+        reverse: reverse.into(),
+        from: vec!["any".into()],
+        to: vec!["any".into()],
+    }
+}
+
 fn system_fields(s: &System) -> Vec<String> {
     let tag = s.tag.clone().unwrap_or_default();
     vec![s.path.clone(), tag, s.tests.join(", ")]
@@ -117,24 +151,33 @@ impl App {
         let Some(sys) = self.ws.system(&self.system) else {
             return;
         };
-        let mut why = None;
-        let mut read =
-            |path: std::path::PathBuf| match std::fs::read_to_string(self.root.join(&path)) {
-                Ok(t) => t,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-                Err(e) => {
-                    why = Some(format!("{}: {e}", path.display()));
-                    String::new()
-                }
-            };
-        let yml = read(settings::config_yml(&self.ws, sys));
-        let toml = read(config::FILE_NAME.into());
-        let backlog = BacklogConfig::parse(&yml).map_err(|e| why = Some(e)).ok();
-        let config = Config::parse(&toml)
-            .map_err(|e| why = Some(e.to_string()))
-            .ok();
+        let slash = |p: &std::path::Path| p.to_string_lossy().replace('\\', "/");
+        let read = |path: &std::path::Path| match std::fs::read_to_string(self.root.join(path)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                (String::new(), Some(format!("{}: {e}", slash(path))))
+            }
+            text => (text.unwrap_or_default(), None),
+        };
+        let yml_path = settings::config_yml(&self.ws, sys);
+        let (yml, mut yml_why) = read(&yml_path);
+        let (toml, mut toml_why) = read(config::FILE_NAME.as_ref());
+        let backlog = BacklogConfig::parse(&yml);
+        let backlog = backlog.map_err(|e| {
+            yml_why.get_or_insert(format!("{}: {e}", slash(&yml_path)));
+        });
+        let backlog = backlog.ok().filter(|_| yml_why.is_none());
+        let config = Config::parse(&toml);
+        let config = config.map_err(|e| {
+            toml_why.get_or_insert(e.to_string());
+        });
+        let config = config.ok();
         let mut rows = Vec::new();
-        for (group, title, file) in GROUPS {
+        for (group, title) in GROUPS {
+            let file = match group {
+                Group::Statuses | Group::Labels => slash(&yml_path),
+                Group::Milestones => slash(&yml_path.with_file_name("milestones")),
+                Group::Systems | Group::Relations => config::FILE_NAME.to_string(),
+            };
             rows.push(Row {
                 group,
                 key: None,
@@ -194,7 +237,12 @@ impl App {
                 rows.push(Row {
                     group,
                     key: None,
-                    text: "none: c adds one".into(),
+                    text: match group {
+                        Group::Statuses | Group::Labels if yml_why.is_some() => "cannot be read",
+                        Group::Systems | Group::Relations if toml_why.is_some() => "cannot be read",
+                        _ => "none: c adds one",
+                    }
+                    .into(),
                     heading: false,
                 });
             }
@@ -221,9 +269,10 @@ impl App {
         self.settings = Settings {
             rows,
             at,
-            why,
             yml,
             toml,
+            yml_why,
+            toml_why,
         };
     }
 
@@ -301,6 +350,9 @@ impl App {
     }
 
     fn add_setting(&mut self, group: Group) {
+        if let Some(why) = self.settings.why(group).cloned() {
+            return self.notice(why, true);
+        }
         let (label, then) = match group {
             Group::Statuses => ("New status", self.change(group, Edit::Status(None))),
             Group::Labels => ("New label", self.change(group, Edit::Label(None))),
@@ -328,15 +380,12 @@ impl App {
                 let then = self.change(group, Edit::Label(Some(n)));
                 self.prompt("Label", key, then);
             }
-            (KeyCode::Enter, Group::Milestones) => self.ask_title(key),
+            (KeyCode::Enter, Group::Milestones) => self.ask_milestone(key, false),
             (KeyCode::Enter, _) => {
                 let then = self.change(group, Edit::Fields(group, n));
                 self.ask_fields(group, n, then);
             }
-            (KeyCode::Char('-'), Group::Milestones) => self.confirm(
-                format!("Archive {key}? Its tickets keep their milestone value"),
-                Then::CloseMilestone(key),
-            ),
+            (KeyCode::Char('-'), Group::Milestones) => self.ask_milestone(key, true),
             (KeyCode::Char('-'), _) => {
                 let mut label = format!("Remove `{key}`?");
                 if group == Group::Relations
@@ -375,18 +424,6 @@ impl App {
     fn set(&mut self, edit: Edit, group: Group) {
         if let Then::Setting(c) = self.change(group, edit) {
             self.save_setting(*c, "");
-        }
-    }
-
-    fn ask_title(&mut self, id: String) {
-        let found = settings::active_milestones(&self.ws, &self.system);
-        let Some(m) = found.into_iter().find(|m| m.id == id) else {
-            return;
-        };
-        let title = m.title.clone();
-        match std::fs::read_to_string(self.root.join(&m.path)) {
-            Ok(text) => self.prompt("Milestone title", title, Then::Retitle(id, text)),
-            Err(e) => self.notice(format!("{id}: {e}"), true),
         }
     }
 
@@ -451,8 +488,10 @@ impl App {
     pub(super) fn save_setting(&mut self, c: Change, text: &str) {
         let text = text.trim().to_string();
         if let Edit::New(group, None) = c.edit {
-            if text.is_empty() {
-                return self.notice("the name is empty", true);
+            // Refused before the second question, while the name can be corrected.
+            if let Err(e) = self.check_name(group, &c.base, &text) {
+                self.wrote(Err(e.into()), String::new());
+                return;
             }
             let label = match group {
                 Group::Systems => format!("Path of `{text}`"),
@@ -479,6 +518,19 @@ impl App {
         };
         let what = GROUPS.iter().find(|g| g.0 == group).map_or("", |g| g.1);
         self.wrote(saved, format!("{what}: saved"));
+    }
+
+    /// Whether a system or relation type can be named `name`: core judges it
+    /// with a second answer that nothing else has.
+    fn check_name(&self, group: Group, base: &str, name: &str) -> Result<(), String> {
+        let old = Config::parse(base).map_err(|e| e.to_string())?;
+        let mut systems: Vec<System> = old.systems.iter().map(system).collect();
+        let mut relations = old.relations;
+        match group {
+            Group::Systems => systems.push(new_system(name, "devkit-new-system")),
+            _ => relations.push(new_relation(name, &format!("{name} (reverse)"))),
+        }
+        settings::devkit(&self.ws, base, &systems, &relations).map(|_| ())
     }
 
     /// Does the change: the section, the name of the row it leaves the cursor
@@ -526,14 +578,16 @@ impl App {
                 }
                 Edit::Remove(Group::Labels, n) => _ = new.labels.remove(n),
                 Edit::Remove(_, n) => {
-                    let gone = new.statuses.remove(n);
-                    if gone.eq_ignore_ascii_case(&new.default_status)
-                        && let Some(first) = new.statuses.first()
-                    {
-                        new.default_status = first.clone();
-                    }
+                    new.statuses.remove(n);
                 }
                 _ => {}
+            }
+            // Without a default among them, the first is, as on the web.
+            let is = |s: &String| s.eq_ignore_ascii_case(&new.default_status);
+            if !new.statuses.iter().any(is)
+                && let Some(first) = new.statuses.first()
+            {
+                new.default_status = first.clone();
             }
             let saved = settings::save_backlog(&self.ws, sys, &c.base, &new)?;
             return Ok((group, key, saved));
@@ -567,18 +621,8 @@ impl App {
             Edit::New(g, name) => {
                 let name = name.clone().unwrap_or_default();
                 match g {
-                    Group::Systems => systems.push(System {
-                        name,
-                        path: text.into(),
-                        tag: None,
-                        tests: Vec::new(),
-                    }),
-                    _ => relations.push(RelationType {
-                        name,
-                        reverse: text.into(),
-                        from: vec!["any".into()],
-                        to: vec!["any".into()],
-                    }),
+                    Group::Systems => systems.push(new_system(&name, text)),
+                    _ => relations.push(new_relation(&name, text)),
                 }
             }
             _ => {}

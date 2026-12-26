@@ -142,23 +142,28 @@ fn column_color(app: &App, i: usize) -> Color {
 }
 
 pub fn draw(app: &App, f: &mut Frame) {
+    let area = f.area();
+    let url = app.web.as_ref().map(|u| (u, u.chars().count() as u16 + 1));
+    let url = url.filter(|(_, w)| *w <= area.width);
+    // A message takes the lines it needs, so that a reason can be read to its end.
+    let room = area.width - url.map_or(0, |(_, w)| w);
+    let footer = footer(app, usize::from(room));
+    let rows = (footer.len() as u16).clamp(1, (area.height / 2).max(1));
     let [top, body, bottom] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(1),
-        Constraint::Length(1),
+        Constraint::Length(rows),
     ])
-    .areas(f.area());
+    .areas(area);
     // TUI-011: the web address keeps the right end of the last line.
-    let bottom = match &app.web {
-        Some(url) if (url.chars().count() as u16) < bottom.width => {
-            let w = url.chars().count() as u16 + 1;
-            let [left, right] =
-                Layout::horizontal([Constraint::Min(0), Constraint::Length(w)]).areas(bottom);
-            let line = Line::styled(format!("{url} "), dim()).right_aligned();
-            f.render_widget(Paragraph::new(line), right);
-            left
-        }
-        _ => bottom,
+    if let Some((url, width)) = url {
+        let line = Line::styled(format!("{url} "), dim());
+        let last = Rect::new(area.x + room, area.bottom() - 1, width, 1);
+        f.render_widget(Paragraph::new(line), last);
+    }
+    let bottom = Rect {
+        width: room,
+        ..bottom
     };
     f.render_widget(Paragraph::new(header(app)), top);
     if app.width < 40 || app.height < 10 {
@@ -184,7 +189,7 @@ pub fn draw(app: &App, f: &mut Frame) {
             f.set_cursor_position(Position::new(bottom.x + 1 + p.cursor as u16, bottom.y));
         }
         modal => {
-            f.render_widget(Paragraph::new(footer(app)), bottom);
+            f.render_widget(Paragraph::new(footer), bottom);
             if let Some(m) = modal {
                 popup(app, m, f);
             }
@@ -233,14 +238,15 @@ fn header(app: &App) -> Line<'static> {
     Line::from(spans)
 }
 
-fn footer(app: &App) -> Line<'static> {
+fn footer(app: &App, width: usize) -> Vec<Line<'static>> {
     if let Some(m) = &app.message {
         let style = if m.error {
             fg(app, Color::Red).patch(bold())
         } else {
             fg(app, Color::Green)
         };
-        return Line::styled(format!(" {}", m.text), style);
+        let lines = wrap(&format!(" {}", m.text), width).into_iter();
+        return lines.map(|l| Line::styled(l, style)).collect();
     }
     let keys = match (&app.modal, &app.view) {
         (Some(Modal::Prompt(_)), _) => "Enter save  Esc cancel",
@@ -275,7 +281,7 @@ fn footer(app: &App) -> Line<'static> {
         }
         (None, View::Item { .. }) => "j/k scroll  F find again  ? all keys  Esc back",
     };
-    Line::styled(format!(" {keys}"), dim())
+    vec![Line::styled(format!(" {keys}"), dim())]
 }
 
 fn board(app: &App, f: &mut Frame, area: Rect) {
@@ -573,7 +579,7 @@ fn settings(app: &App, f: &mut Frame, area: Rect) {
     let s = &app.settings;
     let width = usize::from(inner.width);
     let mut top: Vec<Line> = Vec::new();
-    if let Some(why) = &s.why {
+    for why in s.reasons() {
         let style = fg(app, Color::Red).patch(bold());
         top.extend(wrap(why, width).into_iter().map(|l| Line::styled(l, style)));
     }
