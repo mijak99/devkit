@@ -1,10 +1,10 @@
 ---
 id: TASK-108
 title: 'Web: composite releases'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T19:11:00Z'
+updated_date: '2026-12-26T21:47:00Z'
 labels:
   - feat
 dependencies: []
