@@ -4,7 +4,7 @@ title: 'TUI: tick checklist items on the ticket view'
 status: In Progress
 assignee: []
 created_date: '2026-12-11T19:46:00Z'
-updated_date: '2026-12-26T18:50:00Z'
+updated_date: '2026-12-26T18:51:00Z'
 labels:
   - feat
 dependencies:
@@ -34,3 +34,9 @@ UI parity with TASK-27: the terminal board shows Acceptance Criteria and Definit
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Spec: TUI-013. Keys: x opens a list of both checklists that stays open while ticking; D adds a Definition of Done item; - removes an item of either list. This adjusts the existing board design (tui-ux.md), no new UX document.
+<!-- SECTION:NOTES:END -->
