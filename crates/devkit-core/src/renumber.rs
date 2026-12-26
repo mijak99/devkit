@@ -64,7 +64,7 @@ pub fn next_id(
 }
 
 /// What `renumber` will do, worked out before anything is written.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Renumbering {
     pub old: String,
     pub new: String,
@@ -145,12 +145,7 @@ pub fn plan(ws: &Workspace, item: usize, rewrite: &[PathBuf]) -> Result<Renumber
         new: next_id(ws, &it.system, it.kind, code)?,
         any_case: it.kind == Kind::Ticket,
     };
-    let shared = ws.items.iter().enumerate().any(|(n, o)| {
-        n != item
-            && o.system == it.system
-            && o.kind == it.kind
-            && o.id.eq_ignore_ascii_case(&ren.old)
-    });
+    let shared = ws.shares_id(item);
     let rewrite: BTreeSet<String> = rewrite.iter().map(|p| slash(p)).collect();
 
     let mut plan = Renumbering {

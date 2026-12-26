@@ -30,10 +30,7 @@ pub(crate) fn findings(ctx: &Ctx, query: &str) -> Result<Json, (u16, String)> {
     };
     let mut found = check::check(&ws, &opts);
     let names: Vec<&str> = systems.iter().map(String::as_str).collect();
-    // The page shows a revision git does not know beside its field.
-    let bad = |f: &check::Finding| f.path == "git";
-    let since_error = found.iter().find(|f| bad(f)).map(|f| f.message.clone());
-    found.retain(|f| !bad(f));
+    let since_error = check::take_since_error(&mut found);
     check::keep_systems(&ws, &mut found, &names);
     let errors = found
         .iter()

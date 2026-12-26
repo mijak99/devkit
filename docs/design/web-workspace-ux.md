@@ -13,13 +13,14 @@ How the web UI is laid out and how a ticket is read and edited. The page chrome 
 | Plan |  board / list /      |  ticket reader      |
 | Rel. |  results             |  (split view)       |
 | Srch |                      |                     |
+| Check|                      |                     |
 | Sett.|                      |                     |
 | ---- |                      |                     |
 | sys  |                      |                     |
 +------+----------------------+---------------------+
 ```
 
-- **Rail** (left): Board, Planning, Releases, Search, Settings, then the system switcher (only with several systems, as today). Each entry has an icon and a label. A button collapses the rail to icons; the choice is kept per browser. A **Theme** button cycles System, Light and Dark, kept per browser; System follows the operating system, and diagrams follow the choice too. Below 760px the rail becomes a bottom bar.
+- **Rail** (left): Board, Planning, Releases, Search, Check, Settings, then the system switcher (only with several systems, as today). Each entry has an icon and a label. A button collapses the rail to icons; the choice is kept per browser. A **Theme** button cycles System, Light and Dark, kept per browser; System follows the operating system, and diagrams follow the choice too. Below 760px the rail becomes a bottom bar.
 - **Header**: the view's title, the filter chips, **New ticket**, and the search button (opens the palette). Messages appear as a toast at the bottom right that disappears after a few seconds; an error stays until dismissed.
 - **Filter chips**: **Status**, **Label**, **Milestone**, **Assignee**, **Priority**, **Release** as one row of chips. A set filter shows its value and fills the chip; clicking opens its choices; an **x** clears it. **View** holds **Show completed** and **Show archived**. Chips apply to the board, planning and search as the filter row does today.
 - The address bar follows the view as today; a selected ticket adds `?open=<id>` to the board and planning addresses.
@@ -45,7 +46,7 @@ One component shows a ticket, beside the board (split view) or full width at its
 - Sections, top to bottom: title; a facts bar (status, priority, milestone, assignee, labels, blockers); description; acceptance criteria; Definition of Done; implementation plan; notes; final summary; relations with their graph; the ticket's file as written (collapsed).
 - Text sections show rendered Markdown. Clicking one, or pressing Enter on it, turns it into a text box with the Markdown; leaving it saves it.
 - Acceptance criteria and the Definition of Done are checklists: a box checks or unchecks at once, **Add** appends an item, and the **×** beside one removes it (CLI-011, CLI-015). Dependencies are edited in the facts bar.
-- **Archive** or **Unarchive** and **Move up / Move down** are in the reader's menu, beside **Open full page**. **Open full page** goes to the item address, which shows the same reader at full width.
+- **Archive** or **Unarchive** and **Move up / Move down** are in the reader's menu, with **Renumber…** ([repository-check-ux.md](repository-check-ux.md)) and **Open full page**. **Open full page** goes to the item address, which shows the same reader at full width.
 - Below 760px the reader covers the page and **Back** closes it.
 
 ## Saving

@@ -9,7 +9,7 @@ What a person sees and does in the UI that `devkit serve` opens: the board, sear
 
 ## Layout
 
-A rail on the left holds **Board**, **Planning**, **Releases**, **Search** and **Settings** and, when the repository declares more than one system, the system filter. A header holds the filters, the palette's search button and **New ticket**; messages appear as toasts ([web-workspace-ux.md](web-workspace-ux.md)). The address bar follows the view (`#/board`, `#/planning`, `#/search?q=…`, `#/item/<system>/<kind>/<id>`), so Back, Forward, reload and bookmarks work.
+A rail on the left holds **Board**, **Planning**, **Releases**, **Search**, **Check** ([repository-check-ux.md](repository-check-ux.md)) and **Settings** and, when the repository declares more than one system, the system filter. A header holds the filters, the palette's search button and **New ticket**; messages appear as toasts ([web-workspace-ux.md](web-workspace-ux.md)). The address bar follows the view (`#/board`, `#/planning`, `#/search?q=…`, `#/item/<system>/<kind>/<id>`), so Back, Forward, reload and bookmarks work.
 
 ## System filter
 

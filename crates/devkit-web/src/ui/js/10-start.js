@@ -7,6 +7,7 @@ async function watch() {
       if (r.ok && r.data.stamp !== state.stamp) {
         const first = !state.stamp;
         state.stamp = r.data.stamp;
+        await state.writing; // a renumbering changes the address of the page shown
         if (!first) { await refresh(); await loadFacets(); await checkOpen(); }
       }
     } catch { await new Promise((ok) => setTimeout(ok, 2000)); }

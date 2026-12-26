@@ -2179,6 +2179,25 @@ fn findings_through_the_api() {
     );
     assert_eq!((&page["path"], &page["line"]), (&req["path"], &req["line"]));
 
+    // So does that of any other finding about one: here the first has no test.
+    let untested = of("CHECK-007");
+    assert!(untested.len() > 1);
+    for f in untested {
+        let (file, line) = (&f["item"]["file"], &f["item"]["line"]);
+        assert_eq!(file, &f["path"]);
+        let query = format!("file={}&line={line}", file.as_str().unwrap());
+        let page = get(
+            port,
+            &format!("/api/items/app/requirement/AUTH-002?{query}"),
+        );
+        assert_eq!(page["path"], f["path"]);
+    }
+    assert_eq!(
+        nope[0]["item"]["file"],
+        Value::Null,
+        "an ID of its own is enough"
+    );
+
     // SYS-005: the systems of the page's filter.
     let worker = get(port, "/api/check?systems=worker");
     let about = |p: &Value| p["path"].as_str().unwrap().starts_with("docs/");
@@ -2220,6 +2239,19 @@ fn matrix_through_the_api() {
     assert_eq!(rows[0]["targets"][0]["item"]["id"], "tests/auth.rs");
     assert_eq!(rows[0]["targets"][0]["path"].as_array().unwrap().len(), 1);
     assert!(rows[1]["targets"].as_array().unwrap().is_empty());
+    let spec = dir.path().join("docs/specs/auth.md");
+    let text = fs::read_to_string(&spec).unwrap();
+    let (first, second) = text.split_once("### AUTH-002").unwrap();
+    let second = second.replace("Status: approved", "Status: future");
+    fs::write(&spec, format!("{first}### AUTH-002{second}")).unwrap();
+    let count = |q: &str| {
+        let v = get(port, &format!("/api/matrix?from=requirement&to=test{q}"));
+        v["rows"].as_array().unwrap().len()
+    };
+    assert_eq!(
+        (count(""), count("&future="), count("&future=1")),
+        (1, 1, 2)
+    );
     let v = get(port, "/api/matrix?from=requirement&to=test&systems=worker");
     assert!(v["rows"].as_array().unwrap().is_empty());
     let (status, body) = call(port, "GET", "/api/matrix?from=nope&to=test", None, &[]);

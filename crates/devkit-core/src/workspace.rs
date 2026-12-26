@@ -253,6 +253,15 @@ impl Workspace {
         }
     }
 
+    /// Whether another item of the same kind in the same system has the ID of
+    /// item `n`, so that the ID alone does not name it.
+    pub fn shares_id(&self, n: usize) -> bool {
+        let item = &self.items[n];
+        let same = self.indices(&item.system, &item.id).unwrap_or_default();
+        let kind = |i: &&usize| self.items[**i].kind == item.kind;
+        same.iter().filter(kind).count() > 1
+    }
+
     /// As `resolve`, giving indices into `items`; `Err` names an unknown
     /// system.
     pub fn indices(&self, from_system: &str, reference: &str) -> Result<Vec<usize>, String> {

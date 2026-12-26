@@ -82,6 +82,13 @@ pub fn check(ws: &Workspace, opts: &Options) -> Vec<Finding> {
     f
 }
 
+/// Takes out git's reason for not knowing the revision in `Options::since`,
+/// which a UI shows beside that revision.
+pub fn take_since_error(findings: &mut Vec<Finding>) -> Option<String> {
+    let at = findings.iter().position(|f| f.path == NO_REVISION)?;
+    Some(findings.remove(at).message)
+}
+
 /// Keeps the findings in files of `systems`, in files of no system and about
 /// commits (SYS-005).
 pub fn keep_systems(ws: &Workspace, findings: &mut Vec<Finding>, systems: &[&str]) {
@@ -475,6 +482,9 @@ fn unverified(ws: &Workspace, f: &mut Vec<Finding>) {
     }
 }
 
+/// The path of the finding about a revision git does not know.
+const NO_REVISION: &str = "git";
+
 /// CHECK-008, through the same reference rules as the commit-msg hook.
 fn commits(ws: &Workspace, rev: &str, f: &mut Vec<Finding>) {
     let commits = match git::commits_since(&ws.root, rev) {
@@ -483,7 +493,7 @@ fn commits(ws: &Workspace, rev: &str, f: &mut Vec<Finding>) {
             f.push(finding(
                 "CHECK-008",
                 Severity::Error,
-                "git",
+                NO_REVISION,
                 0,
                 format!("cannot list commits after {rev}: {e}"),
             ));

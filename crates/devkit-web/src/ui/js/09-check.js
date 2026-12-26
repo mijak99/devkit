@@ -84,11 +84,9 @@ function findingRow(f) {
       renumber(f.path, f.item.id, f.line) }, "Renumber…") : null);
 }
 
-// A shared ID names several items, so the address says which file and line.
 function findingHref(f) {
   if (f.path.startsWith("commit ")) return `#/item/-/commit/${enc(f.path.slice(7))}`;
-  if (!f.item) return null;
-  return itemHref(f.item) + (f.renumber ? `?file=${enc(f.path)}&line=${f.line}` : "");
+  return f.item && itemHref(f.item);
 }
 
 // ---- matrix ----
@@ -172,11 +170,20 @@ async function renumber(path, id, line) {
     asked++;
     go.disabled = true;
     go.textContent = "Renumbering…";
-    const r = await api("POST", "/api/renumber", { ...ask, version: plan.version });
-    if (r.ok) { dialog.close(); return renumbered(r.data); }
+    for (const f of dialog.querySelectorAll("fieldset")) f.disabled = true;
+    // The page behind is not refreshed until the item it may show has its new address.
+    let done;
+    state.writing = new Promise((ok) => { done = ok; });
+    try {
+      const r = await api("POST", "/api/renumber", { ...ask, version: plan.version });
+      if (r.ok) { dialog.close(); return await renumbered(r.data); }
+      failed(r);
+    } catch { failed({}); } finally { done(); }
+  } });
+  const failed = (r) => {
     const why = r.data ? r.data.error : "renumbering failed";
     draw((r.data && r.data.current) || plan, why);
-  } });
+  };
   let plan;
   const draw = (p, why) => {
     plan = p;
@@ -208,7 +215,7 @@ async function renumbered(d) {
   const beside = d.item.kind === "ticket" && ["board", "planning"].includes(state.view);
   leave();
   if (beside) { await refresh(); await openTicket(d.item.system, d.new);
-    } else location.hash = itemHref({ ...d.item, id: d.new });
+    } else location.hash = itemHref({ system: d.item.system, kind: d.item.kind, id: d.new });
   const left = d.shared.filter((f) => !f.rewrite).map((f) => `${f.path} ${linesText(f)}`);
   say(`Renumbered ${d.old} to ${d.new}${d.committed ? `, committed: ${d.committed}` : ""}.` +
     (left.length ? ` References to ${d.old} left unchanged: ${left.join("; ")}.` : ""), !left.length);

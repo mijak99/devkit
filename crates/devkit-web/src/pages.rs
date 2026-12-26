@@ -11,12 +11,19 @@ use std::path::{Path, PathBuf};
 use crate::request::{decode, location, open, param, version};
 use crate::{Ctx, graph, markdown};
 
-/// One end of a relation as the page links it.
+/// One end of a relation as the page links it, with the file and line that
+/// tell it apart when its ID is shared.
 pub(crate) fn end(ws: &Workspace, e: &End) -> Json {
     match e {
         End::Item(n) => {
             let i = &ws.items[*n];
-            json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title})
+            let mut v =
+                json!({"system": i.system, "kind": i.kind.name(), "id": i.id, "title": i.title});
+            if ws.shares_id(*n) {
+                v["file"] = json!(i.path.to_string_lossy().replace('\\', "/"));
+                v["line"] = json!(i.line);
+            }
+            v
         }
         End::Missing(r) => json!({"missing": r}),
     }

@@ -106,7 +106,8 @@ const initials = (name) => name.replace(/^@/, "").slice(0, 2).toUpperCase();
 // WEB-007: `system:ID` only when the repository has several systems, as the CLI prints it.
 const label = (system, id) => (state.systems.length > 1 && system ? `${system}:${id}` : id);
 const kindTag = (kind) => el("span", { class: `tag kind ${kind}` }, KINDS[kind] || kind);
-const itemHref = (o) => `#/item/${enc(o.system || "-")}/${enc(o.kind)}/${enc(o.id)}`;
+const itemHref = (o) => `#/item/${enc(o.system || "-")}/${enc(o.kind)}/${enc(o.id)}` +
+  (o.file ? `?file=${enc(o.file)}&line=${o.line}` : ""); // one of several sharing the ID
 
 function filterQuery() {
   const q = new URLSearchParams();
