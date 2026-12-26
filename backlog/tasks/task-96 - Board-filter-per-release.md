@@ -7,6 +7,7 @@ created_date: '2026-12-26T12:49:00Z'
 updated_date: '2026-12-26T12:49:00Z'
 labels: []
 dependencies: []
+release: 0.3.0
 ---
 
 ## Definition of Done
