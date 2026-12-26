@@ -4,7 +4,7 @@ title: Make the README explain devkit to new visitors
 status: Review
 assignee: []
 created_date: '2026-12-26T12:29:00Z'
-updated_date: '2026-12-26T12:49:00Z'
+updated_date: '2026-12-26T12:58:00Z'
 labels:
   - docs
 dependencies: []
