@@ -4,7 +4,7 @@ title: 'CLI: order a ticket within its column'
 status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:28:00Z'
+updated_date: '2026-12-26T18:30:00Z'
 labels:
   - feat
 dependencies: []
@@ -36,4 +36,6 @@ The web and terminal boards can reorder a column; the CLI cannot (ADR 0033).
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required. Ambiguity low, impact low, easy to reverse, UI impact new (flags).
+
+Spec: CLI-014. The command is task move, not a flag on task edit, because an order is relative to another ticket and an edit is not.
 <!-- SECTION:NOTES:END -->
