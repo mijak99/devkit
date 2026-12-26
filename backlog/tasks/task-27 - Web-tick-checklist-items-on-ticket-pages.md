@@ -4,7 +4,7 @@ title: 'Web: tick checklist items on ticket pages'
 status: To Do
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-11T19:46:00Z'
+updated_date: '2026-12-26T18:38:00Z'
 labels:
   - feat
 dependencies:
@@ -23,6 +23,7 @@ A ticket's page shows its Acceptance Criteria and Definition of Done checklists 
 - [ ] #2 The file gets the same content as task edit --check-ac/--uncheck-ac or --check-dod/--uncheck-dod would write for that index
 - [ ] #3 A click on a ticket changed on disk since the page loaded is refused without writing, and the page refreshes
 - [ ] #4 Checkboxes elsewhere in the text, and on non-ticket items, stay read-only
+- [ ] #5 Definition of Done items can be added and removed, as --dod and --remove-dod do (ADR 0033)
 <!-- AC:END -->
 
 ## Definition of Done
