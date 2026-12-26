@@ -4,7 +4,7 @@ title: 'TUI: edit every ticket field'
 status: In Progress
 assignee: []
 created_date: '2026-12-26T17:58:00Z'
-updated_date: '2026-12-26T18:18:00Z'
+updated_date: '2026-12-26T18:21:00Z'
 labels:
   - feat
 dependencies: []
@@ -38,4 +38,6 @@ The terminal board edits title, status, priority, labels, assignees, milestone a
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec required. Ambiguity low, impact low, easy to reverse, UI impact adjust.
+
+Spec: TUI-005 and TUI-004 extended. Keys: b blocked by, R release, P N S plan, notes and summary, + and - acceptance criteria. relations::blockers moved from the web crate to core so both UIs read blockers alike.
 <!-- SECTION:NOTES:END -->
