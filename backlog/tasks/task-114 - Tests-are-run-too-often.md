@@ -4,7 +4,7 @@ title: Tests are run too often
 status: Review
 assignee: []
 created_date: '2026-12-27T09:21:00Z'
-updated_date: '2026-12-27T09:32:00Z'
+updated_date: '2026-12-27T09:37:00Z'
 labels:
   - chore
 dependencies: []
@@ -46,10 +46,12 @@ Review: no blockers. Should-fix left open: this repo's CLAUDE.md Checks and defi
 Follow-up f28c387, approved by the user (settles the open should-fix): CLAUDE.md and definition_of_done ask for the tests flow-deliver selects, README no longer calls the CI steps the definition of done. The config.yml that init writes holds only statuses, so it needed no change. Only devkit check was run, as no code changed.
 
 Review of the follow-up: no blockers; the CLAUDE.md wording was fixed. Open: tickets created earlier keep their own copy of 'cargo test passes' (11 To Do, and TASK-35 in progress).
+
+The 12 open tickets now hold 'tests selected by flow-deliver pass' instead of 'cargo test passes'. Confirmed by running devkit init in an empty repository: config.yml has no definition_of_done, a new ticket has no Definition of Done, and no written file mentions cargo.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-flow-deliver runs the full test suite for wide changes and once before a push, PR or release unless CI does, instead of on every ticket. devkit's own CLAUDE.md and default Definition of Done follow it. Follow-up candidates: existing open tickets still hold 'cargo test passes'; CLAUDE.md Checks does not list devkit check, which CI and the Definition of Done require (pre-existing).
+flow-deliver runs the full test suite for wide changes and once before a push, PR or release unless CI does, instead of on every ticket. devkit's own CLAUDE.md, default Definition of Done and open tickets follow it. Follow-up candidate: CLAUDE.md Checks does not list devkit check, which CI and the Definition of Done require (pre-existing).
 <!-- SECTION:FINAL_SUMMARY:END -->
