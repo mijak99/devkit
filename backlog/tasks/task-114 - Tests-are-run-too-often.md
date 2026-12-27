@@ -4,9 +4,10 @@ title: Tests are run too often
 status: To Do
 assignee: []
 created_date: '2026-12-27T09:21:00Z'
-updated_date: '2026-12-27T09:23:00Z'
+updated_date: '2026-12-27T09:25:00Z'
 labels: []
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
