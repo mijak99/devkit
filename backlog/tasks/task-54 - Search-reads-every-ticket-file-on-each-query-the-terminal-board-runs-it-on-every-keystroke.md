@@ -4,7 +4,7 @@ title: Search reads every ticket file on each query; the terminal board runs it 
 status: To Do
 assignee: []
 created_date: '2026-11-19T20:26:00Z'
-updated_date: '2026-11-19T20:26:00Z'
+updated_date: '2026-12-27T09:37:00Z'
 labels:
   - perf
 dependencies: []
@@ -24,8 +24,8 @@ search::search reads every searched file per query (ponytail comment in crates/d
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [ ] #1 cargo clippy -- -D warnings passes
+- [ ] #2 cargo fmt --check passes
+- [ ] #3 devkit check passes
+- [ ] #4 tests selected by flow-deliver pass
 <!-- DOD:END -->
