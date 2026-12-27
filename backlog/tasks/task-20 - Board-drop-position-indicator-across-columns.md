@@ -4,7 +4,7 @@ title: 'Board: drop position indicator across columns'
 status: To Do
 assignee: []
 created_date: '2026-11-13T07:29:00Z'
-updated_date: '2026-11-13T07:29:00Z'
+updated_date: '2026-12-27T09:37:00Z'
 labels:
   - feat
 dependencies:
@@ -25,8 +25,8 @@ While dragging a card over a column, show where it will land (a line between car
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [ ] #1 cargo clippy -- -D warnings passes
+- [ ] #2 cargo fmt --check passes
+- [ ] #3 devkit check passes
+- [ ] #4 tests selected by flow-deliver pass
 <!-- DOD:END -->
