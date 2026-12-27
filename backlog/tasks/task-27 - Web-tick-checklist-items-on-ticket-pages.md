@@ -4,11 +4,12 @@ title: 'Web: tick checklist items on ticket pages'
 status: Review
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-26T18:50:00Z'
+updated_date: '2026-12-27T09:25:00Z'
 labels:
   - feat
 dependencies:
   - TASK-26
+release: 0.4.0
 ---
 
 ## Description
