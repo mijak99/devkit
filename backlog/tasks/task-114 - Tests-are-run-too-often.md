@@ -1,11 +1,12 @@
 ---
 id: TASK-114
 title: Tests are run too often
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27T09:21:00Z'
 updated_date: '2026-12-27T09:25:00Z'
-labels: []
+labels:
+  - chore
 dependencies: []
 release: 0.4.0
 ---
@@ -30,3 +31,9 @@ Suggested change:
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: chore, no spec (docs/specs/agents.md covers shipping the skills, not their wording). Ambiguity low, impact radius low, reversibility easy, UI impact none.
+<!-- SECTION:NOTES:END -->
