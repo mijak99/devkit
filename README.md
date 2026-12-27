@@ -203,7 +203,7 @@ Reinstall after changing the code; the installed binary does not follow the sour
 
 ## CI locally
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs these steps, and they are the definition of done, so run them before pushing:
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs these steps on every push. To catch a failure before it gets there, run them yourself first:
 
 ```sh
 cargo fmt --all --check

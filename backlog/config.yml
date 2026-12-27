@@ -2,7 +2,7 @@ project_name: "devkit"
 default_status: "To Do"
 statuses: ["To Do", "In Progress", "Review", "Done"]
 labels: ["feat", "fix", "chore", "docs", "refactor", "perf", "test", "build", "ci", "security"]
-definition_of_done: ["cargo test passes", "cargo clippy -- -D warnings passes", "cargo fmt --check passes", "devkit check passes"]
+definition_of_done: ["tests selected by flow-deliver pass", "cargo clippy -- -D warnings passes", "cargo fmt --check passes", "devkit check passes"]
 date_format: yyyy-mm-dd hh:mm
 max_column_width: 80
 auto_open_browser: true

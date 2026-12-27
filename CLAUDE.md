@@ -30,13 +30,15 @@ Manage tickets with the most recent devkit built from this repo, never `backlog`
 
 ## Checks
 
-These are the definition of done, and CI runs the same steps:
+A ticket is done when these pass, with the tests that `flow-deliver` selects for the size of the change:
 
 ```
 cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
-cargo test --all
+cargo test ...
 ```
+
+CI runs the full suite, `cargo test --all`, on every push.
 
 You need Rust 1.88 or newer (edition 2024, let-chains). Files use LF line endings, which `.gitattributes` enforces.
 
