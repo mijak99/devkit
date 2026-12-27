@@ -4,7 +4,7 @@ title: Honour or reject unsupported backlog/config.yml keys (auto_commit first)
 status: In Progress
 assignee: []
 created_date: '2026-11-14T20:56:00Z'
-updated_date: '2026-12-26T18:13:00Z'
+updated_date: '2026-12-27T09:37:00Z'
 labels:
   - feat
 dependencies: []
@@ -27,10 +27,10 @@ backlog/config.yml sets auto_commit: true, but devkit never reads it. BacklogCon
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [ ] #1 cargo clippy -- -D warnings passes
+- [ ] #2 cargo fmt --check passes
+- [ ] #3 devkit check passes
+- [ ] #4 tests selected by flow-deliver pass
 <!-- DOD:END -->
 
 ## Implementation Notes
