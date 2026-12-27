@@ -4,7 +4,7 @@ title: migrate should not commit unconditionally
 status: To Do
 assignee: []
 created_date: '2026-11-14T22:27:00Z'
-updated_date: '2026-12-11T19:46:00Z'
+updated_date: '2026-12-27T09:37:00Z'
 labels:
   - fix
 dependencies: []
@@ -26,8 +26,8 @@ devkit migrate always commits what it wrote (devkit-core migrate.rs apply). A mi
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 cargo test passes
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [ ] #1 cargo clippy -- -D warnings passes
+- [ ] #2 cargo fmt --check passes
+- [ ] #3 devkit check passes
+- [ ] #4 tests selected by flow-deliver pass
 <!-- DOD:END -->
