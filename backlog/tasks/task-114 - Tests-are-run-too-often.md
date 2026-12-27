@@ -4,10 +4,23 @@ title: Tests are run too often
 status: To Do
 assignee: []
 created_date: '2026-12-27T09:21:00Z'
-updated_date: '2026-12-27T09:21:00Z'
+updated_date: '2026-12-27T09:23:00Z'
 labels: []
 dependencies: []
 ---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+flow-deliver currently says: 
+> wide or releasing → the full suite. The full suite must run somewhere, so if no CI or merge check runs it, or it is fast, run it whatever the size.
+
+this means every ticket leads to a full suit test if there is no Ci check. This makes a time and token cost on each ticket unnecessarily
+
+Suggested change: 
+
+ narrow → the touched modules and their direct callers; wide → the full suite. Before a push, PR or release, run the full suite once for everything in it, unless CI does. Say in the ticket notes which tests ran.
+<!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
