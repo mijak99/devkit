@@ -1,10 +1,10 @@
 ---
 id: TASK-79
 title: Home,End,Pgup in tui
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-16T17:21:00Z'
-updated_date: '2026-12-28T12:59:00Z'
+updated_date: '2026-12-28T13:09:00Z'
 labels:
   - feat
 dependencies: []
