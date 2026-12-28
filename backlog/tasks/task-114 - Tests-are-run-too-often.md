@@ -1,10 +1,10 @@
 ---
 id: TASK-114
 title: Tests are run too often
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-27T09:21:00Z'
-updated_date: '2026-12-27T09:37:00Z'
+updated_date: '2026-12-28T13:09:00Z'
 labels:
   - chore
 dependencies: []
