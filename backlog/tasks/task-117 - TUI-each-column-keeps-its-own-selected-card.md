@@ -1,7 +1,7 @@
 ---
 id: TASK-117
 title: 'TUI: each column keeps its own selected card'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28T13:03:00Z'
 updated_date: '2026-12-28T13:03:00Z'
@@ -32,3 +32,9 @@ The terminal board has one row index for all columns, so going to another column
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: fix. TUI-002 did not say what a column selects when it is entered, so the behaviour is written there. Ambiguity low, impact radius low, reversibility easy, UI impact adjust.
+<!-- SECTION:NOTES:END -->
