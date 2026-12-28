@@ -1,10 +1,10 @@
 ---
 id: TASK-116
 title: The Unreleased release page takes 7 seconds to load in a repository with a long history
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-28T11:16:00Z'
-updated_date: '2026-12-28T12:50:00Z'
+updated_date: '2026-12-28T13:09:00Z'
 labels:
   - perf
 milestone: m-1
