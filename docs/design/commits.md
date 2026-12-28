@@ -21,7 +21,7 @@ Each reference carries its targets and, when it is not acceptable, a problem say
 
 - a `Kind::Commit` item per commit: ID the 7-character hash, title the subject, system the one owning its changed files or none;
 - an `implements` relation from the commit to each reference's targets, or to `End::Missing` for a reference naming nothing;
-- a `changes` relation from each ticket the commit names to each document whose text it changes, once per ticket and document. An ADR or design document counts as a whole. In a spec file, the commit's changed line ranges (`git show --unified=0`) are mapped to the requirement headings of the file as committed, so only the requirements whose sections changed are linked.
+- a `changes` relation from each ticket the commit names to each document whose text it changes, once per ticket and document. An ADR or design document counts as a whole. In a spec file, the commit's changed line ranges are mapped to the requirement headings of the file as committed, so only the requirements whose sections changed are linked. `git::file_changes` reads the ranges and the texts for all commits at once, with one `git diff-tree --stdin` per hundred spec files and one `git cat-file --batch`, so the number of git processes does not grow with the history. When git cannot read one of them (an object a partial clone cannot fetch), it asks for each by itself and leaves out those that fail.
 
 Relations from history are declared at `commit <hash>` and are not CHECK-002 findings: history cannot be corrected, and CHECK-008 covers new commits. Opening a workspace does not read history; `trace` and `matrix` add it.
 

@@ -86,8 +86,8 @@ pub fn release(ws: &Workspace, system: &str, version: Option<&str>) -> Result<Re
 }
 
 /// REL-013: the version to suggest for the unreleased changes of `system`.
-/// It does not work out their tickets and requirements, which runs git for
-/// every spec file a commit changed.
+/// It does not work out their tickets and requirements, so it reads only the
+/// commit log.
 pub fn suggested(ws: &Workspace, system: &str) -> Result<Option<String>, String> {
     Ok(suggest(ws, &collect(ws, system, None, false)?))
 }
@@ -126,6 +126,7 @@ fn collect(
         shipped: BTreeMap::new(),
         partial: BTreeMap::new(),
     };
+    let mut found = Vec::new();
     for c in git::log(&ws.root, &range)? {
         if !c.files.iter().any(|f| counts(ws, system, Path::new(f))) {
             continue;
@@ -135,27 +136,19 @@ fn collect(
         } else {
             Vec::new()
         };
-        let targets: Vec<usize> = refs
-            .iter()
-            .flat_map(|r| r.targets.iter().copied())
-            .collect();
-        let tickets: Vec<usize> = targets
-            .iter()
-            .copied()
-            .filter(|t| ws.items[*t].kind == Kind::Ticket)
-            .collect();
-        let mut reqs: BTreeSet<usize> = targets
-            .iter()
-            .copied()
-            .filter(|t| ws.items[*t].kind == Kind::Requirement)
-            .collect();
-        if !tickets.is_empty() {
-            reqs.extend(
-                ws.changed_documents(&c.hash, &c.files)
-                    .into_iter()
-                    .filter(|d| ws.items[*d].kind == Kind::Requirement),
-            );
-        }
+        let of_kind = |kind: Kind| {
+            let targets = refs.iter().flat_map(|r| r.targets.iter().copied());
+            targets.filter(move |t| ws.items[*t].kind == kind)
+        };
+        let tickets: Vec<usize> = of_kind(Kind::Ticket).collect();
+        let reqs: BTreeSet<usize> = of_kind(Kind::Requirement).collect();
+        found.push((c, tickets, reqs));
+    }
+    let named = found.iter().filter(|(_, tickets, _)| !tickets.is_empty());
+    let changed = ws.changed_documents(named.map(|(c, ..)| c));
+    for (c, tickets, mut reqs) in found {
+        let docs = changed.get(&c.hash).into_iter().flatten().copied();
+        reqs.extend(docs.filter(|d| ws.items[*d].kind == Kind::Requirement));
         for t in &tickets {
             out.shipped
                 .entry(*t)

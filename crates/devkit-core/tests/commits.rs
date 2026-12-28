@@ -205,6 +205,68 @@ fn tickets_change_the_documents_their_commits_change() {
     );
 }
 
+// GIT-005 for a devkit root below the repository's, a file name with a space
+// and a letter outside ASCII, text that reads like a diff, and a spec that a
+// later commit deletes and another restores.
+#[test]
+fn changed_requirements_in_awkward_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let top = dir.path();
+    let d = &top.join("sub");
+    write(
+        d,
+        "devkit.toml",
+        "schema = 1\n[[system]]\nname = \"app\"\npath = \".\"\n",
+    );
+    for n in 1..=4 {
+        let text = format!("---\nid: TASK-{n}\ntitle: T{n}\n---\n");
+        write(d, &format!("backlog/tasks/task-{n} - T.md"), &text);
+    }
+    let spec = "docs/specs/väg auth.md";
+    write(d, spec, SPEC);
+    git(top, &["init", "-q"]);
+    git(top, &["config", "user.email", "t@example.com"]);
+    git(top, &["config", "user.name", "T"]);
+    commit(d, "chore: start\n\nTask: TASK-1");
+    let diff_like = "First.\n++ b/x\n@@ -1 +1 @@\n-- a/x\n";
+    let first = SPEC.replace("First.\n", diff_like);
+    write(d, spec, &first);
+    commit(d, "docs: first\n\nTask: TASK-2");
+    // Without a line feed at the end, which git remarks on in the diff.
+    let second = first.replace("Second.\n", "Second, revised.");
+    write(d, spec, &second);
+    commit(d, "docs: second\n\nTask: TASK-3");
+    fs::remove_file(d.join(spec)).unwrap();
+    commit(d, "docs: drop\n\nTask: TASK-4");
+    write(d, spec, &second);
+    commit(d, "docs: restore");
+
+    let changed = |id: &str| -> Vec<String> {
+        let all = links(d, "app", id);
+        all.into_iter()
+            .filter(|l| l.starts_with("changes"))
+            .collect()
+    };
+    let (one, two) = ("changes requirement:One", "changes requirement:Two");
+    assert_eq!(changed("TASK-1"), [one, two], "the first commit");
+    assert_eq!(changed("TASK-2"), [one]);
+    assert_eq!(changed("TASK-3"), [two]);
+    assert!(changed("TASK-4").is_empty(), "a deleted file has no text");
+
+    // An object git cannot read costs only the commits that need it.
+    let out = Command::new("git")
+        .args(["rev-parse", &format!("HEAD~3:./{spec}")])
+        .current_dir(d)
+        .output()
+        .unwrap();
+    let blob = String::from_utf8(out.stdout).unwrap();
+    let (folder, name) = blob.trim().split_at(2);
+    let object = top.join(".git/objects").join(folder).join(name);
+    fs::rename(&object, top.join("gone")).unwrap();
+    assert_eq!(changed("TASK-1"), [one, two]);
+    assert!(changed("TASK-2").is_empty());
+}
+
 // History is read on request, and its dangling references are not CHECK-002 errors.
 #[test]
 fn history_is_opt_in_and_not_checked_for_dangling() {

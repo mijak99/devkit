@@ -1,6 +1,7 @@
 //! The git queries devkit needs, through the `git` command, and the
 //! references a commit message carries.
 
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -29,8 +30,14 @@ fn run(cmd: &mut Command) -> Result<String, String> {
 
 /// As `git`, with `input` on standard input.
 pub fn git_with_input(dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
+    Ok(String::from_utf8_lossy(&bytes_with_input(dir, args, input)?).into_owned())
+}
+
+/// As `git_with_input`, with the output as git wrote it.
+fn bytes_with_input(dir: &Path, args: &[&str], input: &str) -> Result<Vec<u8>, String> {
     use std::io::Write;
     use std::process::Stdio;
+    let failed = |e: std::io::Error| format!("cannot run git: {e}");
     let mut child = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -38,20 +45,21 @@ pub fn git_with_input(dir: &Path, args: &[&str], input: &str) -> Result<String, 
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("cannot run git: {e}"))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(input.as_bytes())
-            .map_err(|e| format!("cannot run git: {e}"))?;
+        .map_err(failed)?;
+    let mut stdin = child.stdin.take().expect("stdin is piped");
+    // Written beside the reading: git answers before it has read everything,
+    // and both sides would wait once the pipes are full.
+    let (written, out) = std::thread::scope(|s| {
+        let writer = s.spawn(move || stdin.write_all(input.as_bytes()));
+        let out = child.wait_with_output();
+        (writer.join().expect("the writer does not panic"), out)
+    });
+    let out = out.map_err(failed)?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
-    let out = child
-        .wait_with_output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-    }
+    written.map_err(failed)?;
+    Ok(out.stdout)
 }
 
 pub fn is_repository(dir: &Path) -> bool {
@@ -130,33 +138,174 @@ pub fn history(dir: &Path) -> Result<Vec<Commit>, String> {
     log(dir, "HEAD")
 }
 
-/// The new-side line ranges (1-based start, count) that commit `hash`
-/// changed in `path`; a count of 0 is a deletion after line `start`.
-pub fn changed_lines(dir: &Path, hash: &str, path: &str) -> Result<Vec<(usize, usize)>, String> {
-    let out = git(
-        dir,
-        &[
-            "show",
-            "--format=",
-            "--unified=0",
-            "--no-color",
-            hash,
-            "--",
-            path,
-        ],
-    )?;
-    Ok(out
-        .lines()
-        .filter_map(|l| {
-            let new = l
-                .strip_prefix("@@ ")?
-                .split(' ')
-                .nth(1)?
-                .strip_prefix('+')?;
-            let (start, count) = new.split_once(',').unwrap_or((new, "1"));
-            Some((start.parse().ok()?, count.parse().ok()?))
-        })
-        .collect())
+/// What a commit did to a file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FileChange {
+    /// The new-side line ranges (1-based start, count) that changed; a count
+    /// of 0 is a deletion after line `start`.
+    pub lines: Vec<(usize, usize)>,
+    /// The file as committed.
+    pub text: String,
+}
+
+/// What each non-merge commit did to each file in `wanted` (a commit's full
+/// hash and a path relative to `dir`), by hash and path. A file the commit
+/// deleted or did not change is left out, and so is one git cannot read, such
+/// as an object a partial clone cannot fetch.
+pub fn file_changes(
+    dir: &Path,
+    wanted: &BTreeSet<(&str, &str)>,
+) -> HashMap<(String, String), FileChange> {
+    read_changes(dir, wanted).unwrap_or_else(|_| {
+        // One unreadable object fails them all: ask for each by itself.
+        let each = wanted.iter().map(|w| BTreeSet::from([*w]));
+        each.filter_map(|w| read_changes(dir, &w).ok())
+            .flatten()
+            .collect()
+    })
+}
+
+/// `file_changes` with one `git diff-tree` per hundred files and one `git
+/// cat-file`, however many commits there are; fails when git cannot read
+/// any one of them.
+fn read_changes(
+    dir: &Path,
+    wanted: &BTreeSet<(&str, &str)>,
+) -> Result<HashMap<(String, String), FileChange>, String> {
+    let hashes: BTreeSet<&str> = wanted.iter().map(|(h, _)| *h).collect();
+    let input: String = hashes.iter().map(|h| format!("{h}\n")).collect();
+    let files: BTreeSet<&str> = wanted.iter().map(|(_, p)| *p).collect();
+    let files: Vec<&str> = files.into_iter().collect();
+    let mut hunks = Vec::new();
+    // A command line has a length limit.
+    for files in files.chunks(100) {
+        let mut args = vec!["-c", "core.quotePath=false", "--literal-pathspecs"];
+        args.extend(["diff-tree", "--stdin", "--root", "-r", "-p", "--unified=0"]);
+        args.extend(["--full-index", "--no-renames", "--no-color", "--relative"]);
+        args.push("--");
+        args.extend(files);
+        let diff = git_with_input(dir, &args, &input)?;
+        let found = changed_lines(&diff, &hashes).into_iter();
+        hunks.extend(found.filter(|c| wanted.contains(&(c.hash.as_str(), c.path.as_str()))));
+    }
+    if hunks.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let input: String = hunks.iter().map(|c| format!("{}\n", c.blob)).collect();
+    let blobs = bytes_with_input(dir, &["cat-file", "--batch"], &input)?;
+    let mut rest = blobs.as_slice();
+    let mut out = HashMap::new();
+    for c in hunks {
+        // `<hash> blob <size>`, the content and a line feed.
+        let blob = rest.iter().position(|b| *b == b'\n').and_then(|end| {
+            let head = std::str::from_utf8(&rest[..end]).ok()?;
+            let size: usize = head.rsplit_once(" blob ")?.1.parse().ok()?;
+            let text = rest.get(end + 1..end + 1 + size)?;
+            Some((text, rest.get(end + 2 + size..)?))
+        });
+        let (text, after) = blob.ok_or_else(|| format!("git cannot read {}", c.path))?;
+        rest = after;
+        let text = String::from_utf8_lossy(text).into_owned();
+        let lines = c.lines;
+        out.insert((c.hash, c.path), FileChange { lines, text });
+    }
+    Ok(out)
+}
+
+/// The hunks of one file in one commit.
+#[derive(Debug, PartialEq, Eq)]
+struct Hunks {
+    hash: String,
+    path: String,
+    /// The object holding the file as committed.
+    blob: String,
+    lines: Vec<(usize, usize)>,
+}
+
+/// The new-side line ranges in the output of `git diff-tree --stdin -p
+/// --unified=0 --full-index`; deleted files are left out.
+fn changed_lines(diff: &str, hashes: &BTreeSet<&str>) -> Vec<Hunks> {
+    let range = |r: &str| -> Option<(usize, usize)> {
+        let (start, count) = r.split_once(',').unwrap_or((r, "1"));
+        Some((start.parse().ok()?, count.parse().ok()?))
+    };
+    let mut out: Vec<Hunks> = Vec::new();
+    let (mut hash, mut blob, mut kept) = ("", "", false);
+    let mut lines = diff.split('\n');
+    while let Some(l) = lines.next() {
+        if hashes.contains(l) {
+            hash = l;
+        } else if let Some(i) = l.strip_prefix("index ") {
+            let new = i.split_once("..").map_or("", |(_, new)| new);
+            blob = new.split(' ').next().unwrap_or("");
+        } else if let Some(name) = l.strip_prefix("+++ ") {
+            let name = unquoted(name);
+            let path = name.strip_prefix("b/");
+            kept = path.is_some();
+            out.extend(path.map(|p| Hunks {
+                hash: hash.to_string(),
+                path: p.to_string(),
+                blob: blob.to_string(),
+                lines: Vec::new(),
+            }));
+        } else if let Some(hunk) = l.strip_prefix("@@ -") {
+            let mut ranges = hunk.split(' ');
+            let old = ranges.next().and_then(range);
+            let new = ranges.next().and_then(|r| range(r.strip_prefix('+')?));
+            let (Some(old), Some(new)) = (old, new) else {
+                continue;
+            };
+            if let Some(c) = out.last_mut().filter(|_| kept) {
+                c.lines.push(new);
+            }
+            // The changed lines themselves can look like any of the above.
+            let mut left = old.1 + new.1;
+            while left > 0 {
+                match lines.next() {
+                    Some(l) if l.starts_with('\\') => {}
+                    Some(_) => left -= 1,
+                    None => break,
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A file name in a diff header as it is: git puts one holding a quote, a
+/// backslash or a control character in quotes, C style, and ends another one
+/// holding a space with a tab.
+fn unquoted(name: &str) -> String {
+    let quoted = name.strip_prefix('"').and_then(|n| n.strip_suffix('"'));
+    let Some(quoted) = quoted else {
+        return name.trim_end_matches('\t').to_string();
+    };
+    let mut out = String::new();
+    let mut chars = quoted.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        out.push(match chars.next().unwrap_or('\\') {
+            'a' => '\x07',
+            'b' => '\x08',
+            't' => '\t',
+            'n' => '\n',
+            'v' => '\x0b',
+            'f' => '\x0c',
+            'r' => '\r',
+            // Three octal digits: a control character, as quotePath is off.
+            d @ '0'..='7' => {
+                let digits = [Some(d), chars.next(), chars.next()];
+                let value = digits.iter().flatten().filter_map(|d| d.to_digit(8));
+                char::from_u32(value.fold(0, |n, d| n * 8 + d)).unwrap_or('?')
+            }
+            other => other,
+        });
+    }
+    out
 }
 
 /// Non-merge commits in `range` (anything `git log` takes), oldest first,
@@ -306,6 +455,27 @@ pub fn is_migration(message: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // GIT-005: Windows has no files with such names, so only the parsing is tested.
+    #[test]
+    fn hunks_of_a_file_with_a_quoted_name() {
+        let hash = "a".repeat(40);
+        let diff = format!(
+            "{hash}\ndiff --git \"a/x \\\"2\\\".md\" \"b/x \\\"2\\\".md\"\nindex 00..11 100644\n--- \"a/x \\\"2\\\".md\"\n+++ \"b/x \\\"2\\\".md\"\n@@ -1 +1,2 @@\n-a\n+b\n+c\n@@ -9,2 +10,0 @@\n-d\n-e\ndiff --git a/y.md b/y.md\ndeleted file mode 100644\nindex 22..00\n--- a/y.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-z\n"
+        );
+        let found = changed_lines(&diff, &BTreeSet::from([hash.as_str()]));
+        assert_eq!(
+            found,
+            [Hunks {
+                hash: hash.clone(),
+                path: "x \"2\".md".into(),
+                blob: "11".into(),
+                lines: vec![(1, 2), (10, 0)],
+            }]
+        );
+        assert_eq!(unquoted(r#""b/a\\b\tc\001d""#), "b/a\\b\tc\x01d");
+        assert_eq!(unquoted("b/a b.md\t"), "b/a b.md");
+    }
 
     // GIT-001, GIT-004
     #[test]

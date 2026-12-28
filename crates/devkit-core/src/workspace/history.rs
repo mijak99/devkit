@@ -6,7 +6,7 @@ use super::sources::owner;
 use crate::item::{Item, Kind, Location};
 use crate::relations::{End, Relation};
 use crate::{commits, git};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -24,7 +24,9 @@ impl Workspace {
         let mut items = Vec::new();
         let mut relations = Vec::new();
         let mut changes: BTreeSet<(usize, usize)> = BTreeSet::new();
-        for (n, c) in git::history(&self.root)?.iter().enumerate() {
+        let history = git::history(&self.root)?;
+        let mut named: Vec<(&git::Commit, BTreeSet<usize>)> = Vec::new();
+        for (n, c) in history.iter().enumerate() {
             let me = base + n;
             let short = c.hash[..c.hash.len().min(7)].to_string();
             let at = PathBuf::from(format!("commit {short}"));
@@ -37,21 +39,25 @@ impl Workspace {
                 .filter(|t| self.items[*t].kind == Kind::Ticket)
                 .collect();
             if !tickets.is_empty() {
-                let docs = self.changed_documents(&c.hash, &c.files);
-                for t in &tickets {
-                    // One relation per ticket and document, from the first commit.
-                    for d in docs.iter().filter(|d| changes.insert((*t, **d))) {
-                        relations.push(Relation {
-                            name: "changes".into(),
-                            from: End::Item(*t),
-                            to: End::Item(*d),
-                            path: at.clone(),
-                            line: 0,
-                        });
-                    }
-                }
+                named.push((c, tickets));
             }
             items.push(self.commit_item(c, short));
+        }
+        let docs = self.changed_documents(named.iter().map(|(c, _)| *c));
+        for (c, tickets) in &named {
+            let at = PathBuf::from(format!("commit {}", &c.hash[..c.hash.len().min(7)]));
+            for t in tickets {
+                // One relation per ticket and document, from the first commit.
+                for d in docs[&c.hash].iter().filter(|d| changes.insert((*t, **d))) {
+                    relations.push(Relation {
+                        name: "changes".into(),
+                        from: End::Item(*t),
+                        to: End::Item(*d),
+                        path: at.clone(),
+                        line: 0,
+                    });
+                }
+            }
         }
         self.items.extend(items);
         self.relations.extend(relations);
@@ -84,45 +90,47 @@ impl Workspace {
         }
     }
 
-    /// The requirements, ADRs and design documents whose text commit `hash`
-    /// changed: a whole ADR or design document, and in a spec file each
-    /// requirement whose section, in the file as committed, holds a changed
-    /// line. Items are matched by their current path and ID.
-    pub(crate) fn changed_documents(&self, hash: &str, files: &[String]) -> BTreeSet<usize> {
-        let mut out = BTreeSet::new();
-        for f in files {
-            let path = Path::new(f);
-            let here: Vec<usize> = (0..self.items.len())
-                .filter(|&n| self.items[n].path == path)
-                .collect();
-            if here
-                .iter()
-                .any(|&n| matches!(self.items[n].kind, Kind::Adr | Kind::Design))
-            {
-                out.extend(here);
-                continue;
+    /// The requirements, ADRs and design documents whose text each of
+    /// `commits` changed, by its hash: a whole ADR or design document, and in
+    /// a spec file each requirement whose section, in the file as committed,
+    /// holds a changed line. Items are matched by their current path and ID.
+    pub(crate) fn changed_documents<'a>(
+        &self,
+        commits: impl Iterator<Item = &'a git::Commit>,
+    ) -> HashMap<String, BTreeSet<usize>> {
+        let mut at: HashMap<&Path, Vec<usize>> = HashMap::new();
+        for (n, i) in self.items.iter().enumerate() {
+            at.entry(&i.path).or_default().push(n);
+        }
+        let mut out: HashMap<String, BTreeSet<usize>> = HashMap::new();
+        let mut specs = BTreeSet::new();
+        for c in commits {
+            let docs = out.entry(c.hash.clone()).or_default();
+            for f in &c.files {
+                let Some(here) = at.get(Path::new(f)) else {
+                    continue;
+                };
+                let any = |of: fn(Kind) -> bool| here.iter().any(|&n| of(self.items[n].kind));
+                if any(|k| matches!(k, Kind::Adr | Kind::Design)) {
+                    docs.extend(here);
+                } else if any(|k| k == Kind::Requirement) {
+                    specs.insert((c.hash.as_str(), f.as_str()));
+                }
             }
-            if !here
-                .iter()
-                .any(|&n| self.items[n].kind == Kind::Requirement)
-            {
-                continue;
-            }
-            let (Ok(ranges), Ok(text)) = (
-                git::changed_lines(&self.root, hash, f),
-                git::show(&self.root, hash, f),
-            ) else {
-                continue;
-            };
-            let headings: Vec<(usize, &str)> = text
+        }
+        for ((hash, path), change) in git::file_changes(&self.root, &specs) {
+            let here = &at[Path::new(&path)];
+            let docs = out.entry(hash).or_default();
+            let headings: Vec<(usize, &str)> = change
+                .text
                 .lines()
                 .enumerate()
                 .filter_map(|(i, l)| requirement_heading(l).map(|(id, _)| (i + 1, id)))
                 .collect();
-            for (start, count) in ranges {
+            for (start, count) in change.lines {
                 for line in start..start + count.max(1) {
                     if let Some((_, id)) = headings.iter().rev().find(|(h, _)| *h <= line) {
-                        out.extend(here.iter().copied().filter(|&n| self.items[n].id == *id));
+                        docs.extend(here.iter().copied().filter(|&n| self.items[n].id == *id));
                     }
                 }
             }
