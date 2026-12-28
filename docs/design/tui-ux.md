@@ -23,6 +23,7 @@ What a person sees and presses on the board of `devkit tui`. Its other views, op
 - With `tui --serve` the web board's address is at the right end of the last line (`http://127.0.0.1:7777/`), dim like the keys, whatever the mode; on a terminal narrower than the address it is left out.
 - `v` adds the completed and archived tickets to their status columns, their titles dimmed and `completed` or `archived` after the ID; the top line then reads `+completed +archived`. Archiving asks nothing: `A` on the archived ticket brings it back, to the active tickets also when it was completed. The message says that `v` on the board shows it.
 - Every status column is shown, the last as the others; a long column scrolls.
+- Each column remembers its selected card and stays scrolled to it: `h` and `l` go to the card last selected there, the first one the first time. When that card has left the column, the one that took its place is selected. Planning's columns do the same.
 
 ## Keys
 

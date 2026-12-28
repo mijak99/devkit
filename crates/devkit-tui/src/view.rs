@@ -340,11 +340,12 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
             inner.height = inner.height.saturating_sub(1);
         }
         let per = usize::from(inner.height / CARD_HEIGHT).max(1);
-        let start = if selected && app.row >= per {
-            app.row + 1 - per
+        let row = if selected {
+            app.row
         } else {
-            0
+            app.row_in(first + i)
         };
+        let start = (row + 1).saturating_sub(per);
         for (j, &item) in col.cards.iter().skip(start).take(per).enumerate() {
             let this = selected && start + j == app.row;
             let item = &app.ws.items[item];

@@ -66,6 +66,7 @@ impl App {
         let at = self.systems.iter().position(|s| *s == self.system);
         self.system = self.systems[(at.unwrap_or(0) + 1) % self.systems.len()].clone();
         (self.col, self.row, self.sel) = (0, 0, None);
+        self.places.clear();
         self.rebuild();
         self.refresh_view();
     }
@@ -146,9 +147,13 @@ impl App {
         }
         match k.code {
             KeyCode::Char('q') => return Effect::Quit,
-            KeyCode::Left | KeyCode::Char('h') => self.col = self.col.saturating_sub(1),
+            KeyCode::Left | KeyCode::Char('h') => {
+                self.col = self.col.saturating_sub(1);
+                self.row = self.row_in(self.col);
+            }
             KeyCode::Right | KeyCode::Char('l') => {
-                self.col = (self.col + 1).min(self.cols.len().saturating_sub(1))
+                self.col = (self.col + 1).min(self.cols.len().saturating_sub(1));
+                self.row = self.row_in(self.col);
             }
             KeyCode::Up | KeyCode::Char('k') => self.row = self.row.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => self.row += 1,
@@ -215,10 +220,10 @@ impl App {
             KeyCode::Char(c) => return self.edit_key(c).unwrap_or(Effect::None),
             _ => {}
         }
-        // Moving the cursor may have left the column or the end of it.
+        // Moving the cursor may have left the end of the column.
         let len = self.cols.get(self.col).map_or(0, |c| c.cards.len());
         self.row = self.row.min(len.saturating_sub(1));
-        self.sel = self.current_board().map(|n| self.ws.items[n].id.clone());
+        self.select_row();
         Effect::None
     }
 

@@ -3422,3 +3422,141 @@ fn paging_up_from_a_long_option_shows_the_one_above_the_screen() {
     let s = screen(&mut a, 60, 12);
     assert!(s.contains("C14x") && !s.contains("C15x"), "{s}");
 }
+
+// TUI-002, TUI-015: a column is come back to where it was left.
+#[test]
+fn each_column_keeps_its_own_selected_card() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    let add = |n: u32, status: &str, extra: &str| {
+        let text = ticket(&format!("TASK-{n}"), status, None, extra, "x");
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &text);
+    };
+    for n in 10..20 {
+        add(n, "In Progress", "milestone: m-1\n");
+        add(n + 20, "Done", "milestone: m-2\nrelease: 9.9.0\n");
+    }
+    let mut a = app(r);
+    screen(&mut a, 120, 16);
+    let at = |a: &App| (a.col, ids(a, a.col)[a.row].clone());
+    let is = |c: usize, id: &str| (c, id.to_string());
+
+    // The first card goes to the end of a longer column; its neighbour is
+    // first when its column is selected again. TASK-3 is left where it is.
+    press(&mut a, "l");
+    assert_eq!(at(&a), is(1, "TASK-3"), "first card on the first visit");
+    add(40, "In Progress", "milestone: m-1\npriority: high\n");
+    a.tick();
+    press(&mut a, "g");
+    assert_eq!(at(&a), is(1, "TASK-40"));
+    add(40, "Done", "milestone: m-1\n");
+    a.tick();
+    assert_eq!(at(&a), is(2, "TASK-40"), "the selection follows");
+    assert_eq!(a.row, 10);
+    press(&mut a, "h");
+    assert_eq!(at(&a), is(1, "TASK-3"));
+
+    // Another column's row does not matter, and each stays scrolled.
+    press(&mut a, "G");
+    let last = at(&a);
+    press(&mut a, "lg");
+    assert!(screen(&mut a, 120, 16).contains("TASK-19"));
+    // A ticket added above does not change which card is selected.
+    add(9, "In Progress", "priority: high\n");
+    a.tick();
+    press(&mut a, "h");
+    assert_eq!(at(&a), last);
+
+    // Planning has places of its own, by milestone and by release.
+    press(&mut a, "2hhhlg");
+    let first = at(&a);
+    press(&mut a, "lGh");
+    assert_eq!(at(&a), first);
+    press(&mut a, "l");
+    assert_eq!(a.row, ids(&a, a.col).len() - 1);
+    press(&mut a, "ohhhglGh");
+    assert!(a.by_release);
+    assert_eq!((a.col, a.row), (0, 0));
+    press(&mut a, "l");
+    assert_eq!((a.col, a.row), (1, 9));
+}
+
+// TUI-002: moving the first card away with the key selects its successor on return.
+#[test]
+fn moving_the_first_card_away_leaves_its_column_at_the_top() {
+    let dir = repo(false);
+    let r = dir.path();
+    for n in 10..15 {
+        let text = ticket(
+            &format!("TASK-{n}"),
+            "In Progress",
+            None,
+            "priority: high\n",
+            "x",
+        );
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &text);
+        let text = ticket(&format!("TASK-{}", n + 10), "To Do", None, "", "x");
+        write(r, &format!("backlog/tasks/task-{} - X.md", n + 10), &text);
+    }
+    let text = ticket("TASK-1", "To Do", None, "", "x");
+    write(r, "backlog/tasks/task-1 - One.md", &text);
+    let mut a = app(r);
+    let (moved, next) = (ids(&a, 0)[0].clone(), ids(&a, 0)[1].clone());
+    press(&mut a, "L");
+    assert_eq!((a.col, &ids(&a, 1)[a.row]), (1, &moved));
+    assert!(a.row > 1);
+    press(&mut a, "h");
+    assert_eq!((a.col, a.row, &ids(&a, 0)[0]), (0, 0, &next));
+}
+
+// TUI-002, TUI-015: a selected ticket that has no column in the view opened
+// does not lend its row to another column.
+#[test]
+fn a_ticket_without_a_column_leaves_the_others_places_alone() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    write(
+        r,
+        "backlog/archive/milestones/m-9 - Old.md",
+        "---\nid: m-9\ntitle: \"Old\"\n---\n",
+    );
+    for n in 10..20 {
+        let old = ticket(&format!("TASK-{n}"), "To Do", None, "milestone: m-9\n", "x");
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &old);
+        let id = format!("TASK-{}", n + 10);
+        let text = ticket(&id, "Done", None, "", "x");
+        write(r, &format!("backlog/tasks/task-{} - X.md", n + 10), &text);
+    }
+    let mut a = app(r);
+    press(&mut a, "G");
+    assert!(a.row > 5);
+    let gone = ids(&a, 0)[a.row].clone();
+    press(&mut a, "2");
+    assert!((0..a.cols.len()).all(|c| !ids(&a, c).contains(&gone)));
+    assert_eq!((a.col, a.row), (0, 0));
+}
+
+// TUI-002: a column left on a card finds its place although cards above it
+// went first and the card itself later.
+#[test]
+fn a_place_follows_its_card_while_another_column_is_selected() {
+    let dir = repo(false);
+    let r = dir.path();
+    let path = |n: u32| format!("backlog/tasks/task-{n} - X.md");
+    for n in 10..20 {
+        let text = ticket(&format!("TASK-{n}"), "To Do", None, "", "x");
+        write(r, &path(n), &text);
+    }
+    let mut a = app(r);
+    let at = ids(&a, 0).iter().position(|i| i == "TASK-15").unwrap();
+    press(&mut a, &"j".repeat(at));
+    press(&mut a, "l");
+    for n in 10..13 {
+        fs::remove_file(r.join(path(n))).unwrap();
+    }
+    a.tick();
+    fs::remove_file(r.join(path(15))).unwrap();
+    a.tick();
+    press(&mut a, "h");
+    assert_eq!(ids(&a, 0)[a.row], "TASK-16");
+}

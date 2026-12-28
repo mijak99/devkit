@@ -16,6 +16,7 @@ use devkit_core::plans::Plan;
 use devkit_core::search::Filter;
 use devkit_core::{CheckItem, Checklist, Section, TicketDoc, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -249,6 +250,9 @@ pub struct App {
     pub row: usize,
     /// The selected ticket's ID, which the selection follows across reloads.
     sel: Option<String>,
+    /// The card last selected in each column, by view and column key: its ID
+    /// and its row.
+    places: HashMap<(Option<bool>, String), (String, usize)>,
     pub words: String,
     /// Filters in force, as (name, value).
     pub filters: Vec<(&'static str, String)>,
@@ -377,6 +381,7 @@ impl App {
             col: 0,
             row: 0,
             sel: None,
+            places: HashMap::new(),
             words: String::new(),
             filters: Vec::new(),
             all: false,

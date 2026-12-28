@@ -137,6 +137,17 @@ impl App {
     }
 
     pub(super) fn place_selection(&mut self) {
+        // Rows follow their cards, for when a card is gone the next time.
+        for (c, col) in self.cols.iter().enumerate() {
+            if let Some(place) = self.place_key(c).and_then(|k| self.places.get_mut(&k))
+                && let Some(row) = col
+                    .cards
+                    .iter()
+                    .position(|n| self.ws.items[*n].id == place.0)
+            {
+                place.1 = row;
+            }
+        }
         let found = self.sel.as_ref().and_then(|id| {
             self.cols.iter().enumerate().find_map(|(c, col)| {
                 col.cards
@@ -149,10 +160,34 @@ impl App {
             (self.col, self.row) = (c, r);
         } else {
             self.col = self.col.min(self.cols.len().saturating_sub(1));
-            let len = self.cols.get(self.col).map_or(0, |c| c.cards.len());
-            self.row = self.row.min(len.saturating_sub(1));
+            self.row = self.row_in(self.col);
         }
+        self.select_row();
+    }
+
+    /// Makes the card at the cursor the selected one, also for when its
+    /// column is come back to.
+    pub(super) fn select_row(&mut self) {
         self.sel = self.current_board().map(|n| self.ws.items[n].id.clone());
+        if let (Some(id), Some(key)) = (&self.sel, self.place_key(self.col)) {
+            self.places.insert(key, (id.clone(), self.row));
+        }
+    }
+
+    fn place_key(&self, col: usize) -> Option<(Option<bool>, String)> {
+        let by = (self.tab == Tab::Planning).then_some(self.by_release);
+        Some((by, self.cols.get(col)?.key.clone()))
+    }
+
+    /// The row column `col` was left on: that of its card, or the same place
+    /// when the card is gone.
+    pub(crate) fn row_in(&self, col: usize) -> usize {
+        let Some((id, row)) = self.place_key(col).and_then(|k| self.places.get(&k)) else {
+            return 0;
+        };
+        let cards = &self.cols[col].cards;
+        let at = cards.iter().position(|n| self.ws.items[*n].id == *id);
+        at.unwrap_or((*row).min(cards.len().saturating_sub(1)))
     }
 
     pub(super) fn current_board(&self) -> Option<usize> {
@@ -233,6 +268,7 @@ impl App {
                     // not end up in another one.
                     let gone = std::mem::replace(&mut self.system, self.systems[0].clone());
                     (self.modal, self.found, self.view) = (None, None, View::Board);
+                    self.places.clear();
                     self.notice(format!("system `{gone}` is gone"), true);
                 }
             }

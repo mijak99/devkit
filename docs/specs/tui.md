@@ -19,12 +19,17 @@ Status: approved
 
 ### TUI-002: Board
 Status: approved
-The board SHALL show the active tickets of the shown system (and on request the others, TUI-012) in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. Text SHALL be cut and padded to the width it takes on the screen, so that wide characters do not overrun a column. The selection SHALL be kept by ticket ID when the board is redrawn after a change. Below 40 columns by 10 rows the board SHALL say that the terminal is too small.
+The board SHALL show the active tickets of the shown system (and on request the others, TUI-012) in one column per configured status, in `config.yml` order, each headed by its status and the number of tickets shown. Tickets whose status is not configured SHALL get a trailing column. Within a column, cards SHALL be in the web board's order (WEB-002): ordinal, then priority, then ID. A card SHALL show the ID, title, priority, assignee and acceptance-criteria progress. A column longer than the screen and a board wider than the screen SHALL scroll to keep the selected card in view. Text SHALL be cut and padded to the width it takes on the screen, so that wide characters do not overrun a column. The selection SHALL be kept by ticket ID when the board is redrawn after a change. Each column SHALL keep its own selected card and stay scrolled to it while another column is selected; going back to a column SHALL select that card, or the one in its place when it is gone, and a column not visited before SHALL start at its first card. Below 40 columns by 10 rows the board SHALL say that the terminal is too small.
 
 #### Scenario: Wide characters
 - GIVEN a ticket titled with Chinese characters longer than its column
 - WHEN the board is drawn
 - THEN the title is cut with an ellipsis within the column's width
+
+#### Scenario: Back to the column a ticket was moved from
+- GIVEN the first card of a column selected, and a next column with more cards
+- WHEN the ticket is moved to the next column, where it is last, and the column it came from is selected again
+- THEN the first of the cards left there is selected
 
 #### Scenario: Small terminal
 - GIVEN a terminal 30 columns wide and 8 rows high
@@ -231,7 +236,7 @@ A person SHALL be able to type words and get a list of the tickets, requirements
 
 ### TUI-015: Planning
 Status: approved
-The terminal UI SHALL have a planning view beside the board, each opened with one key and named in the top line. It SHALL show the columns of WEB-011 for the shown system, by milestone or by planned release, with each column's progress and each card's status, narrowed by the board's words and filters. Moving a card to another column SHALL change only its milestone or release, as WEB-011 says, and every edit of TUI-005, TUI-012 and TUI-013 SHALL work on the selected card. A person SHALL be able to create, rename and close a milestone, promote one to a planned release (REL-020) and plan a release (REL-015), with the version filled in as REL-021 says. Closing SHALL ask first. A title that changed on disk after its prompt opened SHALL NOT be overwritten. Every write SHALL give the files the content the same operation gives in the web UI, and be committed as WEB-018 says; a refused one SHALL change nothing and show the reason. Without a `tag` pattern the view SHALL show the reason and stay by milestone.
+The terminal UI SHALL have a planning view beside the board, each opened with one key and named in the top line. It SHALL show the columns of WEB-011 for the shown system, by milestone or by planned release, with each column's progress and each card's status, narrowed by the board's words and filters. Its columns SHALL keep their selected card as the board's do (TUI-002), by milestone and by release separately. Moving a card to another column SHALL change only its milestone or release, as WEB-011 says, and every edit of TUI-005, TUI-012 and TUI-013 SHALL work on the selected card. A person SHALL be able to create, rename and close a milestone, promote one to a planned release (REL-020) and plan a release (REL-015), with the version filled in as REL-021 says. Closing SHALL ask first. A title that changed on disk after its prompt opened SHALL NOT be overwritten. Every write SHALL give the files the content the same operation gives in the web UI, and be committed as WEB-018 says; a refused one SHALL change nothing and show the reason. Without a `tag` pattern the view SHALL show the reason and stay by milestone.
 
 #### Scenario: Assigning a ticket
 - GIVEN a ticket in `m-1` and the planning view by milestone
