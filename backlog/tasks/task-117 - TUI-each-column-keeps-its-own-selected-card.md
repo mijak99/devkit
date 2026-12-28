@@ -1,10 +1,10 @@
 ---
 id: TASK-117
 title: 'TUI: each column keeps its own selected card'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-12-28T13:03:00Z'
-updated_date: '2026-12-28T13:06:00Z'
+updated_date: '2026-12-28T13:09:00Z'
 labels:
   - fix
 dependencies: []
