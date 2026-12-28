@@ -139,8 +139,7 @@ pub fn next_version(ws: &Workspace, system_name: &str) -> Result<String, String>
         let (major, minor) = (p.next().unwrap_or(0), p.next().unwrap_or(0));
         format!("{major}.{}.0", minor.saturating_add(1))
     };
-    let unreleased = releases::release(ws, system_name, None)?;
-    let next = releases::suggest(ws, &unreleased).map_or_else(
+    let next = releases::suggested(ws, system_name)?.map_or_else(
         || {
             let made = releases::versions(ws, system_name)?;
             Ok::<_, String>(made.first().map_or_else(|| "0.1.0".into(), |v| minor(v)))

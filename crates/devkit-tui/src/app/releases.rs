@@ -130,8 +130,7 @@ impl App {
 
     fn system_releases(&self) -> Result<Vec<(Shown, String)>, String> {
         let (ws, system) = (&self.ws, &self.system);
-        let unreleased = releases::release(ws, system, None)?;
-        let next = match releases::suggest(ws, &unreleased) {
+        let next = match releases::suggested(ws, system)? {
             Some(v) => format!("suggested {v}"),
             None => "no commits".into(),
         };
@@ -374,14 +373,14 @@ impl App {
     /// Starts making `shown`: asks for the version, or opens the notes.
     fn ask_release(&mut self, shown: &Shown) {
         match shown {
-            Shown::Unreleased => {
-                let next = releases::release(&self.ws, &self.system, None)
-                    .map(|r| releases::suggest(&self.ws, &r).unwrap_or_default());
-                match next {
-                    Ok(v) => self.prompt("Version of the release", v, Then::ReleaseVersion),
-                    Err(e) => self.notice(e, true),
-                }
-            }
+            Shown::Unreleased => match releases::suggested(&self.ws, &self.system) {
+                Ok(v) => self.prompt(
+                    "Version of the release",
+                    v.unwrap_or_default(),
+                    Then::ReleaseVersion,
+                ),
+                Err(e) => self.notice(e, true),
+            },
             Shown::Planned(v) => self.write_notes(v),
             Shown::Made(_) => self.notice("this release is made", false),
             Shown::Composite(_) => {

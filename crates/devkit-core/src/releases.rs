@@ -82,6 +82,23 @@ pub fn versions(ws: &Workspace, system: &str) -> Result<Vec<String>, String> {
 /// The release `version` of `system`, or its unreleased changes (REL-009)
 /// when `version` is `None`.
 pub fn release(ws: &Workspace, system: &str, version: Option<&str>) -> Result<Release, String> {
+    collect(ws, system, version, true)
+}
+
+/// REL-013: the version to suggest for the unreleased changes of `system`.
+/// It does not work out their tickets and requirements, which runs git for
+/// every spec file a commit changed.
+pub fn suggested(ws: &Workspace, system: &str) -> Result<Option<String>, String> {
+    Ok(suggest(ws, &collect(ws, system, None, false)?))
+}
+
+/// `release`; without `references` its tickets and requirements stay empty.
+fn collect(
+    ws: &Workspace,
+    system: &str,
+    version: Option<&str>,
+    references: bool,
+) -> Result<Release, String> {
     let pattern = pattern(ws, system)?;
     let mut versions = tagged_versions(ws, pattern)?;
     let (tag, end) = match version {
@@ -113,7 +130,11 @@ pub fn release(ws: &Workspace, system: &str, version: Option<&str>) -> Result<Re
         if !c.files.iter().any(|f| counts(ws, system, Path::new(f))) {
             continue;
         }
-        let refs = commits::references(ws, &c.message, &c.files);
+        let refs = if references {
+            commits::references(ws, &c.message, &c.files)
+        } else {
+            Vec::new()
+        };
         let targets: Vec<usize> = refs
             .iter()
             .flat_map(|r| r.targets.iter().copied())

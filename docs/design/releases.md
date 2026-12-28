@@ -20,7 +20,7 @@ How devkit works out what a system has shipped and is about to ship, and creates
 
 ## Suggested version
 
-`releases::suggest(workspace, release)` reads the unreleased commits' subjects and bodies: a `!` before the colon of the conventional-commit subject, or a `BREAKING CHANGE` trailer, is breaking; `feat` is a feature. The result is the next major, minor or patch of the latest release (REL-013); `0.1.0` without one. It is advice only.
+`releases::suggest(workspace, release)` reads the unreleased commits' subjects and bodies: a `!` before the colon of the conventional-commit subject, or a `BREAKING CHANGE` trailer, is breaking; `feat` is a feature. The result is the next major, minor or patch of the latest release (REL-013); `0.1.0` without one. It is advice only. `releases::suggested(workspace, system)` gives the same version without working out the tickets and requirements of the unreleased commits, which costs git calls per commit; views that need only the version, such as planning, use it.
 
 ## Creating a release
 

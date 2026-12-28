@@ -279,7 +279,10 @@ fn mini(tags: &[&str], messages: &[&str]) -> tempfile::TempDir {
 fn suggested(tags: &[&str], messages: &[&str]) -> Option<String> {
     let r = mini(tags, messages);
     let ws = Workspace::open(r.path()).unwrap();
-    suggest(&ws, &release(&ws, "app", None).unwrap())
+    let v = suggest(&ws, &release(&ws, "app", None).unwrap());
+    let direct = devkit_core::releases::suggested(&ws, "app").unwrap();
+    assert_eq!(direct, v, "without working out the tickets");
+    v
 }
 
 // REL-013
