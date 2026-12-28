@@ -2462,6 +2462,15 @@ fn a_long_release_question_scrolls() {
         code(&mut a, KeyCode::PageUp);
     }
     assert!(screen(&mut a, 60, 12).contains("Tags"));
+    // TUI-019: reading to the end does not change the answer.
+    code(&mut a, KeyCode::End);
+    let s = screen(&mut a, 60, 12);
+    assert!(
+        s.contains("PgUp: 0 more lines") && s.contains("▶ No"),
+        "{s}"
+    );
+    code(&mut a, KeyCode::Home);
+    assert!(screen(&mut a, 60, 12).contains("Tags"));
 }
 
 /// `planning_repo` with TASK-3 in two files, TASK-1 blocked by it, a
@@ -3235,4 +3244,181 @@ fn an_open_ticket_that_comes_to_share_its_id_is_not_edited() {
     assert!(!page(&mut a).contains("Aaa.md"), "{}", page(&mut a));
     press(&mut a, "t");
     assert!(a.modal.is_none());
+}
+
+// TUI-019: a screen of cards at a time, on the board and in planning, where
+// a line above the cards leaves room for one less.
+#[test]
+fn paging_keys_move_by_a_screen_of_cards() {
+    let dir = planning_repo("");
+    let r = dir.path();
+    for n in 10..30 {
+        let text = ticket(&format!("TASK-{n}"), "To Do", None, "", "x");
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &text);
+    }
+    let mut a = app(r);
+    for (tab, height, page) in [("1", 22, 6), ("2", 22, 5)] {
+        press(&mut a, tab);
+        press(&mut a, "hhh");
+        screen(&mut a, 120, height);
+        code(&mut a, KeyCode::Home);
+        let last = a.cols[a.col].cards.len() - 1;
+        assert!(last > 2 * page, "{last}");
+        assert_eq!(a.row, 0);
+        // The page is what the screen shows: one more card scrolls it.
+        let top = a.cols[a.col].cards[0];
+        let top = format!("{} ", a.ws.items[top].id);
+        for _ in 1..page {
+            code(&mut a, KeyCode::Down);
+        }
+        assert!(screen(&mut a, 120, height).contains(&top));
+        code(&mut a, KeyCode::Down);
+        assert!(!screen(&mut a, 120, height).contains(&top));
+
+        code(&mut a, KeyCode::PageUp);
+        assert_eq!(a.row, 0);
+        code(&mut a, KeyCode::PageDown);
+        assert_eq!(a.row, page);
+        code(&mut a, KeyCode::End);
+        assert_eq!(a.row, last);
+        code(&mut a, KeyCode::PageDown);
+        assert_eq!(a.row, last);
+        code(&mut a, KeyCode::PageUp);
+        assert_eq!(a.row, last - page);
+        code(&mut a, KeyCode::Home);
+        code(&mut a, KeyCode::PageUp);
+        assert_eq!(a.row, 0);
+    }
+}
+
+// TUI-019: Home and End in the other views and in a list to choose from.
+#[test]
+fn home_and_end_reach_the_ends_everywhere() {
+    let dir = released_repo();
+    let r = dir.path();
+    let text = ticket("TASK-1", "To Do", Some(1), "", &"Lock line\n\n".repeat(60));
+    write(r, "backlog/tasks/task-1 - One.md", &text);
+    let mut a = app(r);
+    screen(&mut a, 80, 20);
+
+    code(&mut a, KeyCode::Enter);
+    let at = |a: &App| match a.view {
+        View::Ticket { scroll, .. } => scroll,
+        _ => panic!("a ticket is open"),
+    };
+    code(&mut a, KeyCode::End);
+    assert!(at(&a) > 60);
+    code(&mut a, KeyCode::Home);
+    assert_eq!(at(&a), 0);
+
+    let chosen = |a: &App| match &a.modal {
+        Some(Modal::Choice(c)) => (c.at, c.options.len() - 1),
+        _ => panic!("a list is open"),
+    };
+    press(&mut a, "p");
+    for (key, end) in [
+        (KeyCode::End, true),
+        (KeyCode::Home, false),
+        (KeyCode::PageDown, true),
+        (KeyCode::PageUp, false),
+    ] {
+        code(&mut a, key);
+        let (at, last) = chosen(&a);
+        assert_eq!(at, if end { last } else { 0 }, "{key:?}");
+    }
+    code(&mut a, KeyCode::Esc);
+    code(&mut a, KeyCode::Esc);
+
+    press(&mut a, "FTASK");
+    code(&mut a, KeyCode::Enter);
+    let found = |a: &App| {
+        let f = a.found.as_ref().unwrap();
+        (f.at, f.hits.len() - 1)
+    };
+    code(&mut a, KeyCode::End);
+    assert!(found(&a).0 > 0 && found(&a).0 == found(&a).1);
+    code(&mut a, KeyCode::Home);
+    assert_eq!(found(&a).0, 0);
+
+    press(&mut a, "3");
+    settle(&mut a);
+    let last = rows(&a).len() - 1;
+    code(&mut a, KeyCode::End);
+    assert!(last > 0 && a.releases.as_ref().unwrap().at == last);
+    code(&mut a, KeyCode::Home);
+    assert_eq!(a.releases.as_ref().unwrap().at, 0);
+
+    press(&mut a, "5g");
+    let first = a.settings.at;
+    press(&mut a, "G");
+    let last = a.settings.at;
+    assert!(last > first);
+    code(&mut a, KeyCode::Home);
+    assert_eq!(a.settings.at, first);
+    code(&mut a, KeyCode::End);
+    assert_eq!(a.settings.at, last);
+}
+
+// TUI-019: options that wrap over several lines are all shown while paging.
+#[test]
+fn paging_a_list_of_long_options_passes_none_unseen() {
+    let dir = repo(true);
+    let r = dir.path();
+    let items: String = (1..=25)
+        .map(|n| format!("- [ ] #{n} C{n}x {}\n", "word ".repeat(12 + n % 3 * 12)))
+        .collect();
+    let text = file(r, "task-1").replace("- [ ] #1 Works\n", &items);
+    write(r, "backlog/tasks/task-1 - One.md", &text);
+    let mut a = app(r);
+    screen(&mut a, 60, 14);
+    press(&mut a, "x");
+    for key in [KeyCode::PageDown, KeyCode::PageUp] {
+        let (mut seen, mut presses) = (screen(&mut a, 60, 14), 0);
+        loop {
+            let before = match &a.modal {
+                Some(Modal::Choice(c)) => c.at,
+                _ => panic!("the list is open"),
+            };
+            code(&mut a, key);
+            seen += &screen(&mut a, 60, 14);
+            presses += 1;
+            if matches!(&a.modal, Some(Modal::Choice(c)) if c.at == before) {
+                break;
+            }
+        }
+        assert!((3..15).contains(&presses), "{presses}");
+        for n in 1..=25 {
+            assert!(seen.contains(&format!("C{n}x")), "{key:?}: {n}");
+        }
+    }
+}
+
+// TUI-019: an option just above the ones shown is not passed, whatever the
+// number of lines of the chosen one.
+#[test]
+fn paging_up_from_a_long_option_shows_the_one_above_the_screen() {
+    let dir = repo(true);
+    let r = dir.path();
+    // #14 takes two lines and #22 three; the other options take one.
+    let items: String = (1..=22)
+        .map(|n| {
+            let words = match n {
+                14 => 12,
+                22 => 24,
+                _ => 0,
+            };
+            format!("- [ ] #{n} C{n}x {}\n", "word ".repeat(words))
+        })
+        .collect();
+    let text = file(r, "task-1").replace("- [ ] #1 Works\n", &items);
+    write(r, "backlog/tasks/task-1 - One.md", &text);
+    let mut a = app(r);
+    screen(&mut a, 60, 12);
+    press(&mut a, "x");
+    code(&mut a, KeyCode::End);
+    let s = screen(&mut a, 60, 12);
+    assert!(s.contains("C15x") && !s.contains("C14x"), "{s}");
+    code(&mut a, KeyCode::PageUp);
+    let s = screen(&mut a, 60, 12);
+    assert!(s.contains("C14x") && !s.contains("C15x"), "{s}");
 }

@@ -30,7 +30,8 @@ What a person sees and presses on the board of `devkit tui`. Its other views, op
 |---|---|---|
 | board | `h` `l` or ← → | previous, next column |
 | board | `j` `k` or ↓ ↑ | next, previous card |
-| board | `g` `G` | first, last card of the column |
+| board | `g` `G` or Home End | first, last card of the column |
+| board | PgDn PgUp | a screen of cards down, up in the column |
 | board | `Enter` | open the ticket |
 | board | `H` `L` | move the ticket to the previous, next column |
 | board | `K` `J` | move the ticket up, down in its column |
@@ -42,7 +43,7 @@ What a person sees and presses on the board of `devkit tui`. Its other views, op
 | board | `Tab` | next system (several systems) |
 | board | `?` | key list |
 | board | `q` or Ctrl+C | quit |
-| ticket | `j` `k` or ↓ ↑, PgDn PgUp | scroll |
+| ticket | `j` `k` or ↓ ↑, PgDn PgUp, Home End | scroll by a line, by a screen, to the start or end |
 | ticket | `t` `s` `p` `#` `a` `m` | edit title, status, priority, labels, assignees, milestone |
 | ticket | `b` `R` | edit what blocks it (IDs), choose its planned release |
 | ticket | `E` `P` `N` `S` | edit the description, plan, notes, final summary in the editor |
@@ -54,7 +55,7 @@ What a person sees and presses on the board of `devkit tui`. Its other views, op
 | ticket | `r` | switch between the ticket and its relationships |
 | ticket | `Esc` or `q` | back to the board |
 
-All of these but scrolling, `r` and `Esc` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves.
+All of these but scrolling, `r` and `Esc` also work on the board, on the selected card; labels use `#` because `l` moves right. Arrows are accepted wherever a letter moves. PgDn, PgUp, Home and End work in every view and list; in a dialog with text above its options they scroll the text, so that reading a question never changes its answer.
 
 ## Ticket view
 

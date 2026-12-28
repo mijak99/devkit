@@ -13,7 +13,7 @@ use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 const COLUMN_WIDTH: u16 = 24;
-const CARD_HEIGHT: u16 = 3;
+pub(crate) const CARD_HEIGHT: u16 = 3;
 const BOARD_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  K/J reorder  / search  F find all  f filter  n new  q quit";
 const PLANNING_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by release  c new milestone  C close  U promote  e rename  Esc board";
 const PLANNED_KEYS: &str = "? help  h/l column  j/k card  Enter open  H/L move  o by milestone  c plan a release  Esc board";
@@ -28,6 +28,7 @@ const TICKET_KEYS: &str = "? all keys  j/k scroll  r relations  t title  s statu
 const HELP: &[&str] = &[
     "Board        1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  h l / j k    column / card (arrows too)    g G  first / last",
+    "  PgDn PgUp    a screen of cards down / up   Home End  as g G",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
     "  K J          move up / down in the column",
@@ -44,12 +45,13 @@ const HELP: &[&str] = &[
     "  + D -        add a criterion / Definition of Done item, remove one",
     "  A I          archive or bring back, renumber",
     "Ticket",
-    "  j k scroll   r relations   Esc back",
+    "  j k scroll (PgDn PgUp Home End too)   r relations   Esc back",
     "Any key closes this.",
 ];
 const PLANNING_HELP: &[&str] = &[
     "Planning     1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  h l / j k    column / card (arrows too)    g G  first / last",
+    "  PgDn PgUp    a screen of cards down / up   Home End  as g G",
     "  Enter        open the ticket",
     "  H L          move to the previous / next column",
     "  o            by milestone / by planned release",
@@ -64,7 +66,7 @@ const PLANNING_HELP: &[&str] = &[
 
 const RELEASES_HELP: &[&str] = &[
     "Releases     1 Board   2 Planning   3 Releases   4 Check   5 Settings",
-    "  j k g G      choose             Enter  open",
+    "  j k g G      choose (PgDn PgUp Home End too)   Enter  open",
     "  c            plan a release",
     "  M            make the unreleased changes or a planned release",
     "  Tab          next system        Esc  back to the board",
@@ -77,7 +79,7 @@ const RELEASES_HELP: &[&str] = &[
 
 const CHECK_HELP: &[&str] = &[
     "Check        1 Board   2 Planning   3 Releases   4 Check   5 Settings",
-    "  j k          choose             Enter  open the item",
+    "  j k          choose (PgDn PgUp Home End too)   Enter  open the item",
     "  o            findings / matrix",
     "  Tab          next system        Esc  back to the board",
     "Findings",
@@ -93,6 +95,7 @@ const CHECK_HELP: &[&str] = &[
 const SETTINGS_HELP: &[&str] = &[
     "Settings     1 Board   2 Planning   3 Releases   4 Check   5 Settings",
     "  j k g G      choose             ] [  next / previous section",
+    "  PgDn PgUp    a screen down / up            Home End  as g G",
     "  Enter        edit; a system or relation type lists its fields",
     "  c            add to this section",
     "  -            remove, archive a milestone, or undo a changed",

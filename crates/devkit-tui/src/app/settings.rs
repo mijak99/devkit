@@ -319,8 +319,8 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => self.step_setting(-1),
             KeyCode::PageDown => self.step_setting(page),
             KeyCode::PageUp => self.step_setting(-page),
-            KeyCode::Char('g') => self.step_setting(isize::MIN),
-            KeyCode::Char('G') => self.step_setting(isize::MAX),
+            KeyCode::Char('g') | KeyCode::Home => self.step_setting(isize::MIN),
+            KeyCode::Char('G') | KeyCode::End => self.step_setting(isize::MAX),
             code => {
                 let Some((group, n, key)) = self.setting() else {
                     return Effect::None;

@@ -274,3 +274,17 @@ The terminal UI SHALL have a settings view that lists what WEB-009 lets a person
 - GIVEN a ticket with status `Review`
 - WHEN `Review` is renamed to `Checking`
 - THEN no file is written, the reason names the ticket, and the prompt still holds `Checking`
+
+### TUI-019: Paging keys
+Status: approved
+In every list, column of cards and scrollable text of the terminal UI, Home and End SHALL go to the first and last entry or line, and PgDn and PgUp SHALL move by a screen, stopping at the last and first. In a dialog with text above its options these keys SHALL scroll that text and leave the chosen option as it is. In a one-line prompt Home and End SHALL move the cursor to the start and end of the text.
+
+#### Scenario: A column longer than the screen
+- GIVEN a column of 10 cards on a screen that shows 6, with the first selected
+- WHEN PgDn is pressed twice
+- THEN the 7th card is selected after the first press and the 10th after the second
+
+#### Scenario: A question longer than the screen
+- GIVEN the question to make a release, with No chosen
+- WHEN End is pressed
+- THEN the end of the question is shown and No is still chosen

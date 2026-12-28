@@ -295,8 +295,8 @@ impl App {
                     KeyCode::Up | KeyCode::Char('k') => r.at = r.at.saturating_sub(1),
                     KeyCode::PageDown => r.at = (r.at + page).min(last),
                     KeyCode::PageUp => r.at = r.at.saturating_sub(page),
-                    KeyCode::Char('g') => r.at = 0,
-                    KeyCode::Char('G') => r.at = last,
+                    KeyCode::Char('g') | KeyCode::Home => r.at = 0,
+                    KeyCode::Char('G') | KeyCode::End => r.at = last,
                     KeyCode::Enter | KeyCode::Char('M') => {
                         if let Some((shown, _)) = r.rows.get(r.at) {
                             let shown = shown.clone();

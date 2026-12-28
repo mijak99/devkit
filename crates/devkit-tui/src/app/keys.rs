@@ -4,6 +4,7 @@ use super::{
     App, Choice, Effect, FILTERS, Field, Modal, NONE, PRIORITIES, Place, Prompt, TABS, Tab, Then,
     View, check_items,
 };
+use crate::view::CARD_HEIGHT;
 use devkit_core::item::{Item, Kind, Location};
 use devkit_core::{Checklist, Section, TicketDoc, plans, relations, renumber};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -85,8 +86,8 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => f.at = f.at.saturating_sub(1),
             KeyCode::PageDown => f.at = (f.at + page).min(last),
             KeyCode::PageUp => f.at = f.at.saturating_sub(page),
-            KeyCode::Char('g') => f.at = 0,
-            KeyCode::Char('G') => f.at = last,
+            KeyCode::Char('g') | KeyCode::Home => f.at = 0,
+            KeyCode::Char('G') | KeyCode::End => f.at = last,
             KeyCode::Char('?') => self.modal = Some(Modal::Help),
             KeyCode::Enter => {
                 if let Some(n) = f.hits.get(f.at).map(|h| h.0) {
@@ -122,6 +123,9 @@ impl App {
 
     pub(super) fn board_key(&mut self, k: KeyEvent) -> Effect {
         let rows = self.cols.get(self.col).map_or(0, |c| c.cards.len());
+        // Planning has a line of its own above the cards.
+        let above = 4 + u16::from(self.tab == Tab::Planning);
+        let page = usize::from(self.height.saturating_sub(above) / CARD_HEIGHT).max(1);
         // Shift+arrow does what H/L/K/J do.
         if k.modifiers.contains(KeyModifiers::SHIFT) {
             match k.code {
@@ -148,8 +152,10 @@ impl App {
             }
             KeyCode::Up | KeyCode::Char('k') => self.row = self.row.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => self.row += 1,
-            KeyCode::Char('g') => self.row = 0,
-            KeyCode::Char('G') => self.row = rows.saturating_sub(1),
+            KeyCode::PageDown => self.row += page,
+            KeyCode::PageUp => self.row = self.row.saturating_sub(page),
+            KeyCode::Char('g') | KeyCode::Home => self.row = 0,
+            KeyCode::Char('G') | KeyCode::End => self.row = rows.saturating_sub(1),
             KeyCode::Enter => {
                 if let Some(n) = self.current_board() {
                     self.open_item(n);
@@ -242,8 +248,8 @@ impl App {
                 KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
                 KeyCode::PageDown => *scroll = (*scroll + page).min(max),
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(page),
-                KeyCode::Char('g') => *scroll = 0,
-                KeyCode::Char('G') => *scroll = max,
+                KeyCode::Char('g') | KeyCode::Home => *scroll = 0,
+                KeyCode::Char('G') | KeyCode::End => *scroll = max,
                 KeyCode::Char('?') => self.modal = Some(Modal::Help),
                 KeyCode::Char('I') if item.is_some() => {
                     if let Some(p) = item {
@@ -293,17 +299,47 @@ impl App {
                     c.at = (c.at + 1).min(c.options.len().saturating_sub(1));
                     self.modal = Some(Modal::Choice(c));
                 }
-                KeyCode::PageDown | KeyCode::PageUp => {
-                    let (lines, seen) = self.choice_body(&c);
-                    let step = seen.max(1);
-                    c.scroll = match k.code {
-                        KeyCode::PageDown => (c.scroll + step).min(lines.len() - seen),
-                        _ => c.scroll.saturating_sub(step),
-                    };
+                KeyCode::PageDown | KeyCode::PageUp | KeyCode::Home | KeyCode::End => {
+                    // With text above the options these keys read it, and
+                    // leave the answer to its question alone.
+                    if c.body.is_empty() {
+                        c.at = self.page_options(&c, k.code);
+                    } else {
+                        let (lines, seen) = self.choice_body(&c);
+                        let last = lines.len() - seen;
+                        c.scroll = match k.code {
+                            KeyCode::PageDown => (c.scroll + seen.max(1)).min(last),
+                            KeyCode::PageUp => c.scroll.saturating_sub(seen.max(1)),
+                            KeyCode::Home => 0,
+                            _ => last,
+                        };
+                    }
                     self.modal = Some(Modal::Choice(c));
                 }
                 _ => self.modal = Some(Modal::Choice(c)),
             },
+        }
+    }
+
+    /// The option a paging key goes to. An option may take several lines, so a
+    /// screen is counted in lines, and no option is passed without being shown.
+    fn page_options(&self, c: &Choice, key: KeyCode) -> usize {
+        let of: Vec<usize> = self.choice_options(c).into_iter().map(|o| o.0).collect();
+        let last = c.options.len().saturating_sub(1);
+        let rows = usize::from(self.height.saturating_sub(2));
+        let last_line = of.iter().rposition(|o| *o == c.at).unwrap_or(0);
+        match key {
+            KeyCode::PageDown => of
+                .get(last_line + rows + 1)
+                .map_or(last, |beyond| (beyond - 1).max(c.at + 1)),
+            KeyCode::PageUp => {
+                // The list is drawn with the end of the chosen option in view.
+                let first_line = of.iter().position(|o| *o == c.at).unwrap_or(0);
+                let top = first_line.min((last_line + 1).saturating_sub(rows));
+                top.checked_sub(1).map_or(0, |above| of[above])
+            }
+            KeyCode::Home => 0,
+            _ => last,
         }
     }
 
