@@ -4,11 +4,12 @@ title: Planning takes 7 seconds to load in a repository with a long history
 status: Review
 assignee: []
 created_date: '2026-12-28T08:47:00Z'
-updated_date: '2026-12-28T08:48:00Z'
+updated_date: '2026-12-28T12:50:00Z'
 labels:
   - perf
 milestone: m-1
 dependencies: []
+release: 0.4.0
 ---
 
 ## Description
