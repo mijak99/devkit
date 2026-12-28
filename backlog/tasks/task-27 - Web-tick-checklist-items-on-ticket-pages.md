@@ -1,10 +1,10 @@
 ---
 id: TASK-27
 title: 'Web: tick checklist items on ticket pages'
-status: Review
+status: Done
 assignee: []
 created_date: '2026-11-14T17:27:00Z'
-updated_date: '2026-12-27T09:25:00Z'
+updated_date: '2026-12-28T13:09:00Z'
 labels:
   - feat
 dependencies:
