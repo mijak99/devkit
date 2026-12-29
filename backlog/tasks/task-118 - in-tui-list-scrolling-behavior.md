@@ -1,10 +1,10 @@
 ---
 id: TASK-118
 title: in tui, list scrolling behavior
-status: Review
+status: In Progress
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2026-12-29T19:04:00Z'
+updated_date: '2026-12-29T19:05:00Z'
 labels:
   - fix
 dependencies: []
@@ -34,6 +34,8 @@ Triage: fix. The intended scrolling was never written down, so TUI-002 and TUI-0
 Spec: TUI-020 (added; the triage note's TUI-002 and TUI-019 are unchanged). Every list of the terminal UI goes through one function, not only the board: planning, releases, findings, matrix, settings, search results and option dialogs.
 Tests run: cargo test -p devkit-tui (narrow change), clippy --all-targets, fmt --check, devkit check. One TUI-019 assertion changed: after PgUp the options now start at the chosen one instead of ending at it.
 Review: no blockers. Fixed: test for a list that fills a taller screen, wording on headings. Left: no test that ticking a file in the renumber dialog keeps its scroll position; a heading that does not fit together with its long entry can still scroll by a line (rare, cosmetic).
+
+Scope extended by the user in review: sideways scrolling of the board follows the same rule.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
