@@ -1,10 +1,10 @@
 ---
 id: TASK-118
 title: in tui, list scrolling behavior
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2026-12-29T19:05:00Z'
+updated_date: '2026-12-29T19:06:00Z'
 labels:
   - fix
 dependencies: []
@@ -36,11 +36,13 @@ Tests run: cargo test -p devkit-tui (narrow change), clippy --all-targets, fmt -
 Review: no blockers. Fixed: test for a list that fills a taller screen, wording on headings. Left: no test that ticking a file in the renumber dialog keeps its scroll position; a heading that does not fit together with its long entry can still scroll by a line (rare, cosmetic).
 
 Scope extended by the user in review: sideways scrolling of the board follows the same rule.
+
+Sideways scrolling done for the board and planning. Tests run: cargo test -p devkit-tui, clippy --all-targets, fmt --check, devkit check. Second review: no blockers or should-fix. Left: planning by release has no sideways test of its own.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Lists in the terminal UI stand still while the selection moves within what is shown, and scroll only when it goes past the top or bottom (TUI-020).
-Follow-up candidates, not changed: the board's sideways scrolling still sticks to the right edge in the same way; a finding taller than the screen shows only its end; the design docs' Specs lines leave out TUI-019.
+Lists, columns and the board itself in the terminal UI stand still while the selection moves within what is shown, and scroll only when it goes past an edge: up, down and sideways (TUI-020).
+Follow-up candidates, not changed: a finding taller than the screen shows only its end; the design docs' Specs lines leave out TUI-019.
 <!-- SECTION:FINAL_SUMMARY:END -->
