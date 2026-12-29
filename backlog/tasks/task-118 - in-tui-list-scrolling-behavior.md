@@ -1,11 +1,12 @@
 ---
 id: TASK-118
 title: in tui, list scrolling behavior
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2026-12-29T18:57:00Z'
-labels: []
+updated_date: '2026-12-29T18:58:00Z'
+labels:
+  - fix
 dependencies: []
 ---
 
