@@ -1,10 +1,10 @@
 ---
 id: TASK-118
 title: in tui, list scrolling behavior
-status: In Progress
+status: Review
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2026-12-29T18:59:00Z'
+updated_date: '2026-12-29T19:04:00Z'
 labels:
   - fix
 dependencies: []
@@ -20,14 +20,25 @@ So, scrolling should only happens when trying to traverse list beyond the visibl
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 tests selected by flow-deliver pass
-- [ ] #2 cargo clippy -- -D warnings passes
-- [ ] #3 cargo fmt --check passes
-- [ ] #4 devkit check passes
+- [x] #1 tests selected by flow-deliver pass
+- [x] #2 cargo clippy -- -D warnings passes
+- [x] #3 cargo fmt --check passes
+- [x] #4 devkit check passes
 <!-- DOD:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Triage: fix. The intended scrolling was never written down, so TUI-002 and TUI-019 get it. Ambiguity low, impact radius low (devkit-tui only), reversibility easy, UI impact adjust. The same cause (the first visible row is derived from the selection on each draw) affects every list of the terminal UI, so all are fixed together.
+
+Spec: TUI-020 (added; the triage note's TUI-002 and TUI-019 are unchanged). Every list of the terminal UI goes through one function, not only the board: planning, releases, findings, matrix, settings, search results and option dialogs.
+Tests run: cargo test -p devkit-tui (narrow change), clippy --all-targets, fmt --check, devkit check. One TUI-019 assertion changed: after PgUp the options now start at the chosen one instead of ending at it.
+Review: no blockers. Fixed: test for a list that fills a taller screen, wording on headings. Left: no test that ticking a file in the renumber dialog keeps its scroll position; a heading that does not fit together with its long entry can still scroll by a line (rare, cosmetic).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Lists in the terminal UI stand still while the selection moves within what is shown, and scroll only when it goes past the top or bottom (TUI-020).
+Follow-up candidates, not changed: the board's sideways scrolling still sticks to the right edge in the same way; a finding taller than the screen shows only its end; the design docs' Specs lines leave out TUI-019.
+<!-- SECTION:FINAL_SUMMARY:END -->
