@@ -4,10 +4,18 @@ title: in tui, list scrolling behavior
 status: To Do
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2026-12-29T18:55:00Z'
+updated_date: '2026-12-29T18:57:00Z'
 labels: []
 dependencies: []
 ---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+currenly, when on the last item in a list (on the board) that overflows the column, the column scrolls when pressing UP. 
+Expected behaviour is to move the selection one step up, and only scroll upwards when UP is pressed and the selection is at the top of screen. 
+So, scrolling should only happens when trying to traverse list beyond the visible (up and down both)
+<!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
