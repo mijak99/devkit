@@ -296,7 +296,7 @@ In every list, column of cards and scrollable text of the terminal UI, Home and 
 
 ### TUI-020: Scrolling to the selection
 Status: approved
-A list or column of cards longer than the screen SHALL scroll up or down only when the selection moves to an entry that is not whole on the screen, and then no further than it takes to show that entry. A heading directly above an entry counts as part of it when both fit. A list SHALL NOT leave room below its last entry while entries above are hidden.
+A list or column of cards longer than the screen SHALL scroll up or down only when the selection moves to an entry that is not whole on the screen, and then no further than it takes to show that entry. A heading directly above an entry counts as part of it when both fit. A list SHALL NOT leave room below its last entry while entries above are hidden. A board or planning view wider than the screen SHALL scroll sideways to the selected column by the same rules.
 
 #### Scenario: Up from the last card
 - GIVEN a column of 10 cards on a screen that shows 6, with the last selected and the 5th at the top

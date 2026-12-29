@@ -163,6 +163,8 @@ pub enum Then {
 pub enum List {
     /// A column of cards, by its view and key.
     Column(Option<bool>, String),
+    /// The columns themselves, sideways, by view.
+    Columns(Option<bool>),
     Results,
     Releases,
     Findings,

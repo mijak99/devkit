@@ -17,7 +17,7 @@ What a person sees and presses on the board of `devkit tui`. Its other views, op
 ```
 
 - The top line names the views, the shown one in bold, the system (with several), and the words and filters in force. When they do not fit, the views that are not shown keep only their digits.
-- Columns are as wide as the terminal allows, equal width, at least 24 characters. When they do not fit, the board scrolls sideways to keep the selected column in view.
+- Columns are as wide as the terminal allows, equal width, at least 24 characters. When they do not fit, the board scrolls sideways to keep the selected column in view, and stands still while the selection moves between columns that are shown (TUI-020).
 - A card is three lines: ID with a priority mark (`!` high, `·` medium, blank low or none), the title cut to the width, then labels, the assignee and acceptance progress `2/5`. The selected card is marked `▶` and in reverse video.
 - The last line holds the keys that apply in the current mode, and messages: a message shows there for a few seconds, and an error stays until the next key. A message longer than the line takes more lines, at most half the screen, and the web address is not shown meanwhile.
 - With `tui --serve` the web board's address is at the right end of the last line (`http://127.0.0.1:7777/`), dim like the keys, whatever the mode; on a terminal narrower than the address it is left out.

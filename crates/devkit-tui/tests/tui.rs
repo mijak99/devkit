@@ -3494,6 +3494,37 @@ fn every_list_scrolls_only_when_the_selection_leaves_the_screen() {
     scrolls_only_at_the_edges(&mut a, "options");
 }
 
+// TUI-020: sideways, on the board and in planning, each with three columns
+// on a screen that shows two.
+#[test]
+fn the_board_scrolls_sideways_only_when_the_selection_leaves_the_screen() {
+    let dir = planning_repo("");
+    let mut a = app(dir.path());
+    for (tab, names) in [
+        ("1", ["To Do (", "In Progress (", "Done ("]),
+        ("2", ["No milestone (", "MVP (", "Later ("]),
+    ] {
+        press(&mut a, tab);
+        press(&mut a, "hhh");
+        for (key, shown) in [
+            ("", [true, true, false]),
+            ("l", [true, true, false]),
+            ("l", [false, true, true]),
+            ("h", [false, true, true]),
+            ("h", [true, true, false]),
+        ] {
+            press(&mut a, key);
+            let s = screen(&mut a, 60, 20);
+            assert_eq!(names.map(|n| s.contains(n)), shown, "{tab} {key}\n{s}");
+        }
+        // A wider terminal is filled.
+        press(&mut a, "ll");
+        screen(&mut a, 60, 20);
+        let s = screen(&mut a, 120, 20);
+        assert!(names.iter().all(|n| s.contains(n)), "{s}");
+    }
+}
+
 // TUI-020: a column stays scrolled as it was while another one is selected.
 #[test]
 fn a_column_left_and_come_back_to_is_scrolled_as_it_was() {

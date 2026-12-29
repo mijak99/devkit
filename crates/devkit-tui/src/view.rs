@@ -300,11 +300,9 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
         return;
     }
     let visible = usize::from((area.width / COLUMN_WIDTH).max(1)).min(n);
-    let first = if app.col >= visible {
-        app.col + 1 - visible
-    } else {
-        0
-    };
+    let first = app.place_key(app.col).map_or(0, |(by, _)| {
+        app.scroll(List::Columns(by), app.col, app.col + 1, visible, n)
+    });
     let w = area.width / visible as u16;
     for (i, col) in app.cols[first..first + visible].iter().enumerate() {
         let x = area.x + i as u16 * w;
