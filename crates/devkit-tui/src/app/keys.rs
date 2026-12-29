@@ -191,6 +191,7 @@ impl App {
                     label: "Filter by".into(),
                     body: Vec::new(),
                     scroll: 0,
+                    top: Default::default(),
                     options: FILTERS.iter().map(|s| s.to_string()).collect(),
                     at: 0,
                     then: Then::FilterKey,
@@ -293,6 +294,10 @@ impl App {
                 KeyCode::Char(' ') if matches!(c.then, Then::Renumber(_)) => {
                     if let Then::Renumber(r) = c.then {
                         self.tick_renumber(*r, c.at);
+                        // The same list again stays where it was scrolled to.
+                        if let Some(Modal::Choice(again)) = &mut self.modal {
+                            again.top = c.top;
+                        }
                     }
                 }
                 KeyCode::Enter => self.submit_choice(c),
@@ -338,10 +343,12 @@ impl App {
                 .get(last_line + rows + 1)
                 .map_or(last, |beyond| (beyond - 1).max(c.at + 1)),
             KeyCode::PageUp => {
-                // The list is drawn with the end of the chosen option in view.
+                // The first option that is whole in the screen above this one.
                 let first_line = of.iter().position(|o| *o == c.at).unwrap_or(0);
-                let top = first_line.min((last_line + 1).saturating_sub(rows));
-                top.checked_sub(1).map_or(0, |above| of[above])
+                let top = first_line.saturating_sub(rows);
+                let cut = top > 0 && of[top - 1] == of[top];
+                let to = of.get(top).map_or(0, |o| o + usize::from(cut));
+                to.min(c.at.saturating_sub(1))
             }
             KeyCode::Home => 0,
             _ => last,
@@ -414,6 +421,7 @@ impl App {
                 label: label.into(),
                 body: Vec::new(),
                 scroll: 0,
+                top: Default::default(),
                 options,
                 at,
                 then: then.clone(),

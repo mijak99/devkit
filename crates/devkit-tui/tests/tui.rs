@@ -3420,7 +3420,106 @@ fn paging_up_from_a_long_option_shows_the_one_above_the_screen() {
     assert!(s.contains("C15x") && !s.contains("C14x"), "{s}");
     code(&mut a, KeyCode::PageUp);
     let s = screen(&mut a, 60, 12);
-    assert!(s.contains("C14x") && !s.contains("C15x"), "{s}");
+    assert!(s.contains("C14x") && !s.contains("C12x"), "{s}");
+}
+
+/// Goes through the list shown from its end to its start and checks that it
+/// scrolls only when the selection leaves the screen.
+fn scrolls_only_at_the_edges(a: &mut App, name: &str) {
+    let shown = |a: &mut App| screen(a, 100, 16).replace('▶', " ");
+    code(a, KeyCode::Home);
+    let start = shown(a);
+    code(a, KeyCode::End);
+    let end = shown(a);
+    assert_ne!(start, end, "{name}: longer than the screen");
+    let mut ups = 0;
+    while shown(a) == end {
+        code(a, KeyCode::Up);
+        ups += 1;
+        assert!(ups < 50, "{name}: never scrolls up");
+    }
+    assert!(ups > 2, "{name}: scrolled after {ups}\n{end}");
+    let above = shown(a);
+    code(a, KeyCode::Down);
+    assert_eq!(shown(a), above, "{name}: down from the top");
+    for _ in 0..50 {
+        code(a, KeyCode::Up);
+        shown(a);
+    }
+    assert_eq!(shown(a), start, "{name}: back at the start");
+    code(a, KeyCode::Down);
+    assert_eq!(shown(a), start, "{name}: down from the start");
+}
+
+// TUI-020
+#[test]
+fn every_list_scrolls_only_when_the_selection_leaves_the_screen() {
+    let dir = released_repo();
+    let r = dir.path();
+    let mut spec = "---\ncode: AUTH\n---\n# Auth\n".to_string();
+    let mut items = String::new();
+    for n in 10..30 {
+        let text = ticket(&format!("TASK-{n}"), "To Do", None, "", "x");
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &text);
+        write(r, &format!("releases/r-{n}.toml"), "app = \"0.1.0\"\n");
+        spec += &format!("\n### AUTH-0{n}: Lock\nStatus: approved\nText.\n");
+        items += &format!("- [ ] #{} C{n}\n", n - 9);
+    }
+    write(r, "docs/specs/auth.md", &spec);
+    let text = file(r, "task-1").replace("- [ ] #1 Works\n", &items);
+    write(r, "backlog/tasks/task-1 - One.md", &text);
+    let mut a = app(r);
+    scrolls_only_at_the_edges(&mut a, "board");
+    press(&mut a, "2hhh");
+    scrolls_only_at_the_edges(&mut a, "planning");
+    press(&mut a, "3");
+    settle(&mut a);
+    scrolls_only_at_the_edges(&mut a, "releases");
+    press(&mut a, "4");
+    settle(&mut a);
+    scrolls_only_at_the_edges(&mut a, "findings");
+    press(&mut a, "o");
+    settle(&mut a);
+    scrolls_only_at_the_edges(&mut a, "matrix");
+    press(&mut a, "5");
+    scrolls_only_at_the_edges(&mut a, "settings");
+    press(&mut a, "1FTASK");
+    code(&mut a, KeyCode::Enter);
+    scrolls_only_at_the_edges(&mut a, "results");
+    code(&mut a, KeyCode::Esc);
+    let one = ids(&a, a.col).iter().position(|i| i == "TASK-1").unwrap();
+    code(&mut a, KeyCode::Home);
+    press(&mut a, &"j".repeat(one));
+    press(&mut a, "x");
+    scrolls_only_at_the_edges(&mut a, "options");
+}
+
+// TUI-020: a column stays scrolled as it was while another one is selected.
+#[test]
+fn a_column_left_and_come_back_to_is_scrolled_as_it_was() {
+    let dir = repo(false);
+    let r = dir.path();
+    for n in 10..20 {
+        let text = ticket(&format!("TASK-{n}"), "To Do", None, "", "x");
+        write(r, &format!("backlog/tasks/task-{n} - X.md"), &text);
+    }
+    let mut a = app(r);
+    code(&mut a, KeyCode::End);
+    screen(&mut a, 120, 16);
+    press(&mut a, "kk");
+    let before = screen(&mut a, 120, 16);
+    press(&mut a, "l");
+    let away = screen(&mut a, 120, 16);
+    let last = ids(&a, 0).last().unwrap().clone();
+    assert!(before.contains(&last) && away.contains(&last), "{away}");
+    press(&mut a, "h");
+    assert_eq!(screen(&mut a, 120, 16), before);
+    // A taller terminal is filled: no room below the last card.
+    code(&mut a, KeyCode::End);
+    screen(&mut a, 120, 16);
+    let first = format!("{} ", ids(&a, 0)[0]);
+    assert!(!screen(&mut a, 120, 16).contains(&first));
+    assert!(screen(&mut a, 120, 50).contains(&first));
 }
 
 // TUI-002, TUI-015: a column is come back to where it was left.

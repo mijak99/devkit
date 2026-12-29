@@ -16,6 +16,7 @@ use devkit_core::plans::Plan;
 use devkit_core::search::Filter;
 use devkit_core::{CheckItem, Checklist, Section, TicketDoc, Workspace};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -157,6 +158,27 @@ pub enum Then {
     Seen,
 }
 
+/// A list that scrolls by its selection.
+#[derive(PartialEq, Eq, Hash)]
+pub enum List {
+    /// A column of cards, by its view and key.
+    Column(Option<bool>, String),
+    Results,
+    Releases,
+    Findings,
+    Matrix,
+    Settings,
+}
+
+/// The first line to show of `len` in a window of `per` (TUI-020): `top`, the
+/// one shown first until now, moved no further than it takes to show the
+/// selection, lines `first` up to `end`. When that is too long its end shows.
+pub(crate) fn scrolled(top: usize, first: usize, end: usize, per: usize, len: usize) -> usize {
+    top.min(first)
+        .max(end.saturating_sub(per))
+        .min(len.saturating_sub(per))
+}
+
 pub struct Prompt {
     pub label: String,
     pub text: String,
@@ -173,6 +195,8 @@ pub struct Choice {
     pub scroll: usize,
     pub options: Vec<String>,
     pub at: usize,
+    /// The first line of the options on the screen, kept by the view.
+    pub top: Cell<usize>,
     pub then: Then,
 }
 
@@ -253,6 +277,8 @@ pub struct App {
     /// The card last selected in each column, by view and column key: its ID
     /// and its row.
     places: HashMap<(Option<bool>, String), (String, usize)>,
+    /// The first line of each list on the screen, kept by the view.
+    tops: RefCell<HashMap<List, usize>>,
     pub words: String,
     /// Filters in force, as (name, value).
     pub filters: Vec<(&'static str, String)>,
@@ -382,6 +408,7 @@ impl App {
             row: 0,
             sel: None,
             places: HashMap::new(),
+            tops: RefCell::default(),
             words: String::new(),
             filters: Vec::new(),
             all: false,
@@ -402,6 +429,21 @@ impl App {
         };
         app.rebuild();
         Ok(app)
+    }
+
+    /// Where `list` is scrolled to, as `scrolled` has it, from where it was.
+    pub(crate) fn scroll(
+        &self,
+        list: List,
+        first: usize,
+        end: usize,
+        per: usize,
+        len: usize,
+    ) -> usize {
+        let mut tops = self.tops.borrow_mut();
+        let top = tops.entry(list).or_default();
+        *top = scrolled(*top, first, end, per, len);
+        *top
     }
 
     pub fn set_size(&mut self, width: u16, height: u16) {

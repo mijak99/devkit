@@ -1,5 +1,5 @@
 # Terminal UI: UX
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-020
 
 What a person sees and presses on the board of `devkit tui`. Its other views, opened with `1` to `5`: [tui-views-ux.md](tui-views-ux.md). How it is built: [tui.md](tui.md). The browser's board is [web-ux.md](web-ux.md).
 
@@ -22,7 +22,7 @@ What a person sees and presses on the board of `devkit tui`. Its other views, op
 - The last line holds the keys that apply in the current mode, and messages: a message shows there for a few seconds, and an error stays until the next key. A message longer than the line takes more lines, at most half the screen, and the web address is not shown meanwhile.
 - With `tui --serve` the web board's address is at the right end of the last line (`http://127.0.0.1:7777/`), dim like the keys, whatever the mode; on a terminal narrower than the address it is left out.
 - `v` adds the completed and archived tickets to their status columns, their titles dimmed and `completed` or `archived` after the ID; the top line then reads `+completed +archived`. Archiving asks nothing: `A` on the archived ticket brings it back, to the active tickets also when it was completed. The message says that `v` on the board shows it.
-- Every status column is shown, the last as the others; a long column scrolls.
+- Every status column is shown, the last as the others. A long column, like every list, stands still while the selection moves within what is shown, and scrolls by just enough when it goes past the top or bottom (TUI-020).
 - Each column remembers its selected card and stays scrolled to it: `h` and `l` go to the card last selected there, the first one the first time. When that card has left the column, the one that took its place is selected. Planning's columns do the same.
 
 ## Keys

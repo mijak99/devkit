@@ -449,6 +449,7 @@ impl App {
             },
             label,
             scroll: 0,
+            top: Default::default(),
             options: names
                 .iter()
                 .zip(&values)

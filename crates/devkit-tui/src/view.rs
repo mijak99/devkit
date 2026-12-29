@@ -1,6 +1,7 @@
-//! Draws the model (TUI-002, TUI-004). No state of its own.
+//! Draws the model (TUI-002, TUI-004). No state of its own: where a list is
+//! scrolled to is kept in the model.
 
-use crate::app::{App, Column, Modal, Shown, TABS, Tab, Then, View};
+use crate::app::{App, Column, List, Modal, Shown, TABS, Tab, Then, View, scrolled};
 use crate::graph::Tone;
 use crate::markdown::{Face, Ink};
 use crate::text::{cut, tail, width as cells, wrap};
@@ -345,7 +346,9 @@ fn board(app: &App, f: &mut Frame, area: Rect) {
         } else {
             app.row_in(first + i)
         };
-        let start = (row + 1).saturating_sub(per);
+        let start = app.place_key(first + i).map_or(0, |(by, key)| {
+            app.scroll(List::Column(by, key), row, row + 1, per, col.cards.len())
+        });
         for (j, &item) in col.cards.iter().skip(start).take(per).enumerate() {
             let this = selected && start + j == app.row;
             let item = &app.ws.items[item];
@@ -463,7 +466,7 @@ fn results(app: &App, f: &mut Frame, area: Rect) {
         return;
     }
     let per = usize::from(inner.height / 2).max(1);
-    let start = (found.at + 1).saturating_sub(per);
+    let start = app.scroll(List::Results, found.at, found.at + 1, per, found.hits.len());
     let width = usize::from(inner.width);
     let mut lines = Vec::new();
     for (i, (n, snippet)) in found.hits.iter().enumerate().skip(start).take(per) {
@@ -508,7 +511,7 @@ fn releases(app: &App, f: &mut Frame, area: Rect) {
         top.extend(wrap(why, width).into_iter().map(|l| Line::styled(l, style)));
     }
     let per = usize::from(inner.height).saturating_sub(top.len()).max(1);
-    let start = (r.at + 1).saturating_sub(per);
+    let start = app.scroll(List::Releases, r.at, r.at + 1, per, r.rows.len());
     let rows = r.rows.iter().enumerate().skip(start).take(per);
     top.extend(rows.map(|(i, (_, text))| choice_line(text, i == r.at, width)));
     if !r.rows.iter().any(|(s, _)| *s != Shown::Unreleased) {
@@ -553,7 +556,8 @@ fn check(app: &App, f: &mut Frame, area: Rect) {
     top.extend(wrap(&list.summary, width).into_iter().map(Line::raw));
     let room = usize::from(inner.height).saturating_sub(top.len()).max(1);
     // A long message takes several lines; the chosen row stays whole in view.
-    let (mut lines, mut end) = (Vec::new(), 0);
+    // The headings right above it come along, as the cursor never stops there.
+    let (mut lines, mut above, mut first, mut end) = (Vec::new(), 0, 0, 0);
     for (n, row) in list.rows.iter().enumerate() {
         if !app.check_shows(row) {
             continue;
@@ -573,10 +577,17 @@ fn check(app: &App, f: &mut Frame, area: Rect) {
             lines.push(Line::styled(format!("{mark}{l}"), style));
         }
         if chosen {
-            end = lines.len();
+            (first, end) = (above, lines.len());
+        }
+        if row.stop {
+            above = lines.len();
         }
     }
-    let start = end.saturating_sub(room);
+    let shown = match c.matrix {
+        true => List::Matrix,
+        false => List::Findings,
+    };
+    let start = app.scroll(shown, first, end, room, lines.len());
     top.extend(lines.into_iter().skip(start).take(room));
     f.render_widget(Paragraph::new(top), inner);
 }
@@ -594,7 +605,10 @@ fn settings(app: &App, f: &mut Frame, area: Rect) {
         top.extend(wrap(why, width).into_iter().map(|l| Line::styled(l, style)));
     }
     let per = usize::from(inner.height).saturating_sub(top.len()).max(1);
-    let start = (s.at + 1).saturating_sub(per);
+    // A heading right above comes along, as the cursor never stops there.
+    let before = s.rows.iter().take(s.at);
+    let first = s.at - before.rev().take_while(|r| r.heading).count();
+    let start = app.scroll(List::Settings, first, s.at + 1, per, s.rows.len());
     let rows = s.rows.iter().enumerate().skip(start).take(per);
     top.extend(rows.map(|(i, r)| match (r.heading, &r.key) {
         (true, _) => Line::styled(cut(&r.text, width), bold()),
@@ -774,7 +788,10 @@ fn popup(app: &App, m: &Modal, f: &mut Frame) {
             let per = usize::from(inner.height).max(1);
             let first = options.iter().position(|o| o.0 == c.at).unwrap_or(0);
             let last = options.iter().rposition(|o| o.0 == c.at).unwrap_or(0);
-            let start = (last + 1).saturating_sub(per).min(first);
+            // An option longer than the list shows its start.
+            let end = (last + 1).min(first + per);
+            let start = scrolled(c.top.get(), first, end, per, options.len());
+            c.top.set(start);
             let lines: Vec<Line> = options
                 .iter()
                 .enumerate()

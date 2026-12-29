@@ -1,5 +1,5 @@
 # Terminal UI
-Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-015, TUI-016, TUI-017, TUI-018
+Specs: TUI-001, TUI-002, TUI-003, TUI-004, TUI-005, TUI-006, TUI-007, TUI-008, TUI-009, TUI-010, TUI-011, TUI-012, TUI-013, TUI-014, TUI-015, TUI-016, TUI-017, TUI-018, TUI-020
 
 How `devkit tui` is built. What the user sees and presses: [tui-ux.md](tui-ux.md), [tui-views-ux.md](tui-views-ux.md), [tui-settings-ux.md](tui-settings-ux.md) and [repository-check-ux.md](repository-check-ux.md). The choice of library: [ADR 0021](../adr/0021-terminal-ui-on-ratatui.md).
 
@@ -11,7 +11,7 @@ The code is three layers:
 
 - **model**: `App` holds the opened workspace, the shown system, the selection by ticket ID, the search words and filters, the shown view (`Tab`, named in the top line), what is open in it (`View`: nothing, results, ticket, item or release) and the prompt or choice above it. It knows nothing of the terminal.
 - **update**: `App::key(key) -> Effect` changes the model, performs the writes through core, and returns what is left to do outside it: nothing, run the editor, or quit. What waits longest for git (reading the releases view's list and pages and the check view's lists, making the tag) is queued instead, and `App::work`, called after each draw, does it, so the screen first says that it is reading.
-- **view**: `draw(&App, &mut Frame)` renders the model and returns nothing.
+- **view**: `draw(&App, &mut Frame)` renders the model and returns nothing. Where a list is scrolled to depends on how much of it fits, which only drawing knows, so the view works it out from the selection and the position at the last draw, and leaves it in the model for the next (TUI-020). One function does this for every list.
 
 Tests drive `key` with scripted keys on a temporary repository, assert on the files written, and draw into ratatui's `TestBackend` to assert on the text of the board.
 

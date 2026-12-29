@@ -408,6 +408,7 @@ impl App {
                     label: if c == 'f' { "From" } else { "To" }.into(),
                     body: Vec::new(),
                     scroll: 0,
+                    top: Default::default(),
                     options: Kind::ALL.iter().map(|k| k.name().to_string()).collect(),
                     at: Kind::ALL.iter().position(|k| *k == now).unwrap_or(0),
                     then: Then::MatrixKind { from: c == 'f' },
@@ -539,6 +540,7 @@ impl App {
             label: format!("Renumber {} to {}", plan.old, plan.new),
             body,
             scroll: 0,
+            top: Default::default(),
             options: shared
                 .iter()
                 .map(|f| format!("[{}] {}", if f.rewrite { "x" } else { " " }, lines_text(f)))
@@ -607,6 +609,7 @@ impl App {
                 label: format!("References to {old} left unchanged"),
                 body: Vec::new(),
                 scroll: 0,
+                top: Default::default(),
                 options: left,
                 at: 0,
                 then: Then::Seen,

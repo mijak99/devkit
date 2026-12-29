@@ -95,6 +95,7 @@ impl App {
             label,
             body: Vec::new(),
             scroll: 0,
+            top: Default::default(),
             options: vec!["No".into(), "Yes".into()],
             at: 0,
             then,

@@ -324,6 +324,7 @@ impl App {
                 self.modal = Some(Modal::Choice(Choice {
                     body: Vec::new(),
                     scroll: 0,
+                    top: Default::default(),
                     label: format!("Filter {key}"),
                     options: values,
                     at: 0,

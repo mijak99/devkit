@@ -174,7 +174,7 @@ impl App {
         }
     }
 
-    fn place_key(&self, col: usize) -> Option<(Option<bool>, String)> {
+    pub(crate) fn place_key(&self, col: usize) -> Option<(Option<bool>, String)> {
         let by = (self.tab == Tab::Planning).then_some(self.by_release);
         Some((by, self.cols.get(col)?.key.clone()))
     }

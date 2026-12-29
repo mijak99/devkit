@@ -293,3 +293,13 @@ In every list, column of cards and scrollable text of the terminal UI, Home and 
 - GIVEN the question to make a release, with No chosen
 - WHEN End is pressed
 - THEN the end of the question is shown and No is still chosen
+
+### TUI-020: Scrolling to the selection
+Status: approved
+A list or column of cards longer than the screen SHALL scroll up or down only when the selection moves to an entry that is not whole on the screen, and then no further than it takes to show that entry. A heading directly above an entry counts as part of it when both fit. A list SHALL NOT leave room below its last entry while entries above are hidden.
+
+#### Scenario: Up from the last card
+- GIVEN a column of 10 cards on a screen that shows 6, with the last selected and the 5th at the top
+- WHEN Up is pressed 5 times
+- THEN the 5th card is selected and the column has not scrolled
+- AND pressing Up once more selects the 4th card and shows it at the top
