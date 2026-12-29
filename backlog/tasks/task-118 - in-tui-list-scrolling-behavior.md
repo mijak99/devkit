@@ -4,7 +4,7 @@ title: in tui, list scrolling behavior
 status: In Progress
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2026-12-29T18:58:00Z'
+updated_date: '2026-12-29T18:59:00Z'
 labels:
   - fix
 dependencies: []
@@ -25,3 +25,9 @@ So, scrolling should only happens when trying to traverse list beyond the visibl
 - [ ] #3 cargo fmt --check passes
 - [ ] #4 devkit check passes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Triage: fix. The intended scrolling was never written down, so TUI-002 and TUI-019 get it. Ambiguity low, impact radius low (devkit-tui only), reversibility easy, UI impact adjust. The same cause (the first visible row is derived from the selection on each draw) affects every list of the terminal UI, so all are fixed together.
+<!-- SECTION:NOTES:END -->
