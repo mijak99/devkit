@@ -3,8 +3,10 @@
 
 use crate::Workspace;
 use crate::item::{Item, Kind, TicketFields};
+use crate::workspace::stamp;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
 
 /// The kinds search covers, in result order.
 pub const KINDS: [Kind; 4] = [Kind::Ticket, Kind::Requirement, Kind::Adr, Kind::Design];
@@ -120,26 +122,42 @@ pub struct Hit<'a> {
 }
 
 /// An item's text as written: a requirement's section, a commit's message,
-/// any other item's file. Files are read once per `cache`.
-pub fn content(
-    ws: &Workspace,
-    item: &Item,
-    cache: &mut HashMap<PathBuf, String>,
-) -> Result<String, String> {
+/// any other item's file.
+pub fn content(ws: &Workspace, item: &Item) -> Result<String, String> {
     if item.kind == Kind::Commit {
         return crate::git::git(&ws.root, &["show", "-s", "--format=%B", &item.id]);
     }
-    if !cache.contains_key(&item.path) {
-        let text = std::fs::read_to_string(ws.root.join(&item.path))
-            .map_err(|e| format!("{}: {e}", item.path.display()))?;
-        cache.insert(item.path.clone(), text);
-    }
-    let text = &cache[&item.path];
+    let text =
+        read(&ws.root.join(&item.path)).map_err(|e| format!("{}: {e}", item.path.display()))?;
     Ok(if item.kind == Kind::Requirement {
-        section(text, item.line)
+        section(&text, item.line)
     } else {
-        text.clone()
+        text.to_string()
     })
+}
+
+/// A file's modification time and length when it was read, and its text.
+type Texts = Mutex<HashMap<PathBuf, ((i64, u64), Arc<str>)>>;
+static TEXTS: LazyLock<Texts> = LazyLock::new(Mutex::default);
+
+/// The text of `path`, kept for the life of the process and read again when
+/// the file's modification time or length differs, as the index does.
+// ponytail: entries of moved or deleted files stay until the process ends; evict if a long `serve` grows too large.
+fn read(path: &Path) -> std::io::Result<Arc<str>> {
+    // Stamp first: a write in between makes the next call read again.
+    let now = stamp(Some(std::fs::metadata(path)?));
+    if let Some((at, text)) = TEXTS.lock().unwrap().get(path)
+        && *at == now
+        && now.0 != 0
+    {
+        return Ok(text.clone());
+    }
+    let text: Arc<str> = std::fs::read_to_string(path)?.into();
+    TEXTS
+        .lock()
+        .unwrap()
+        .insert(path.to_path_buf(), (now, text.clone()));
+    Ok(text)
 }
 
 /// The heading on 1-based `line` and what follows it up to the next heading
@@ -200,12 +218,10 @@ fn snippet(text: &str, words: &[Vec<String>]) -> String {
 /// whose ID is the whole query first, then title matches, then by kind, ID
 /// number, ID and system. No words and no filter find nothing; a filter alone lists the
 /// matching tickets without reading their files.
-// ponytail: reads every searched file per query; keep text in the index when repositories outgrow it.
 pub fn search<'a>(ws: &'a Workspace, q: &Query) -> Vec<Hit<'a>> {
     if q.words.is_empty() && !q.filter.is_set() {
         return Vec::new();
     }
-    let mut cache = HashMap::new();
     let mut hits = Vec::new();
     for item in &ws.items {
         if !q.kinds.contains(&item.kind)
@@ -219,7 +235,7 @@ pub fn search<'a>(ws: &'a Workspace, q: &Query) -> Vec<Hit<'a>> {
         let text = if q.words.is_empty() {
             String::new()
         } else {
-            content(ws, item, &mut cache).unwrap_or_default()
+            content(ws, item).unwrap_or_default()
         };
         let low = text.to_lowercase();
         let holds = |text: &str, w: &[String]| w.iter().any(|w| text.contains(w));

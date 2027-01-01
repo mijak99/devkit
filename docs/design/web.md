@@ -85,7 +85,7 @@ Moving a card between columns is an ordinary ticket edit: the page reads the tic
 
 `devkit_core::search` does the work for both this API and `devkit search` ([cli.md](cli.md#search)). Search scans the items of the selected systems: tickets in every location, requirements, ADRs and design documents, or one kind when `kind` is given, and only tickets when a filter is set. An item matches when every word of `q`, lowercased, occurs in its ID and title or its text; a word of letters then digits (`web006`) also matches with a dash between them (`web-006`), as an ID is written. Results sort by whether the query is the item's ID, then by whether the title holds every word, then by kind in that order, then by ID number, ID and system; each carries the first line of its text holding a word, cut to 160 characters around it. An empty `q` with a filter lists the matching tickets without reading their files.
 
-There is no text index: each query reads the files it searches, each once. That is fast enough at this repository's size; text can move into the index when it is not.
+There is no text index. Core keeps the text of each file it has read for the life of the process, with the file's modification time and length, and a query or an item page reads again only the files where either differs. So `serve` and the terminal board read a file once until it changes, while each `devkit search` is its own process and reads every file it searches. The text stays out of the index because every command loads all of the index's rows when it opens the workspace ([index.md](index.md#opening-through-the-index)).
 
 ## Item content and relations
 

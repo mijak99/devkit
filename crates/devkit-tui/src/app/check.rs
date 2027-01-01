@@ -7,7 +7,6 @@ use devkit_core::item::{Item, Kind};
 use devkit_core::renumber::{self, Renumbering, SharedFile};
 use devkit_core::{Error, Workspace, search};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// What tells an item from others with its ID, also after the files are read again.
@@ -472,7 +471,7 @@ impl App {
             req_status: None,
             ticket: None,
         };
-        match search::content(&self.ws, &item, &mut HashMap::new()) {
+        match search::content(&self.ws, &item) {
             Ok(message) => {
                 self.view = View::Item {
                     lines: vec![

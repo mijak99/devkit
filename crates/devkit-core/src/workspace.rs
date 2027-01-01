@@ -14,6 +14,7 @@ mod write;
 pub(crate) use parse::adr_number;
 use sources::owner;
 pub use sources::remember_walks;
+pub(crate) use sources::stamp;
 pub use write::Change;
 
 use crate::config::{self, Config, ConfigError, SystemDecl};

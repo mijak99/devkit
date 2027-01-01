@@ -154,7 +154,7 @@ impl Workspace {
 }
 
 /// Modification time (ns since the epoch) and length from `meta`.
-fn stamp(meta: Option<fs::Metadata>) -> (i64, u64) {
+pub(crate) fn stamp(meta: Option<fs::Metadata>) -> (i64, u64) {
     meta.map_or((0, 0), |m| {
         let t = m
             .modified()

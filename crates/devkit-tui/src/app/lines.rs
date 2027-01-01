@@ -10,7 +10,6 @@ use devkit_core::relations::End;
 use devkit_core::search;
 use devkit_core::star;
 use devkit_core::{Checklist, Section, TicketDoc};
-use std::collections::HashMap;
 
 pub(super) fn line(s: String, ink: Ink) -> Part {
     Part::Line(vec![(s, ink.into())])
@@ -105,7 +104,7 @@ impl App {
             lines.insert(1, line(format!("ticket, {file}"), Ink::Name));
             return lines;
         }
-        let text = search::content(&self.ws, item, &mut HashMap::new()).unwrap_or_else(|e| e);
+        let text = search::content(&self.ws, item).unwrap_or_else(|e| e);
         let file = item.path.to_string_lossy().replace('\\', "/");
         vec![
             line(format!("{}  {}", item.id, item.title), Ink::Title),

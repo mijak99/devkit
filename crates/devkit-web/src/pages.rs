@@ -5,7 +5,6 @@ use devkit_core::relations;
 use devkit_core::search;
 use devkit_core::{Checklist, End, Resolution, Section, TicketDoc, Workspace};
 use serde_json::{Value as Json, json};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::request::{decode, location, open, param, version};
@@ -61,7 +60,7 @@ pub(crate) fn page(
         })
         .ok_or_else(|| (404, format!("no {} {system_name}:{id}", kind.name())))?;
     let item = &ws.items[n];
-    let text = search::content(&ws, item, &mut HashMap::new()).map_err(|e| (500, e))?;
+    let text = search::content(&ws, item).map_err(|e| (500, e))?;
     let html = (item.kind != Kind::Commit && item.path.extension().is_some_and(|e| e == "md"))
         .then(|| rendered(&ws, item, &text));
     let links = ws.links(n);
