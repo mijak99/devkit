@@ -1,10 +1,10 @@
 ---
 id: TASK-54
 title: Search reads every ticket file on each query; the terminal board runs it on every keystroke
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-19T20:26:00Z'
-updated_date: '2026-12-27T09:37:00Z'
+updated_date: '2027-01-01T13:25:00Z'
 labels:
   - perf
 dependencies: []
