@@ -4,7 +4,7 @@ title: Search reads every ticket file on each query; the terminal board runs it 
 status: In Progress
 assignee: []
 created_date: '2026-11-19T20:26:00Z'
-updated_date: '2027-01-01T13:25:00Z'
+updated_date: '2027-01-01T13:26:00Z'
 labels:
   - perf
 dependencies: []
@@ -18,8 +18,8 @@ search::search reads every searched file per query (ponytail comment in crates/d
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A query does not read ticket files that are unchanged since the last query
-- [ ] #2 Search results and ordering are unchanged for CLI, web and terminal
+- [ ] #1 Search results and ordering are unchanged for CLI, web and terminal
+- [ ] #2 Within one running process (serve, terminal board), a query does not read files that are unchanged since they were last read
 <!-- AC:END -->
 
 ## Definition of Done
