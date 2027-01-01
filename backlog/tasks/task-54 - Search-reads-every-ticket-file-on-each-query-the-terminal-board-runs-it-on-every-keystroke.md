@@ -4,10 +4,11 @@ title: Search reads every ticket file on each query; the terminal board runs it 
 status: Done
 assignee: []
 created_date: '2026-11-19T20:26:00Z'
-updated_date: '2027-01-01T14:49:00Z'
+updated_date: '2027-01-01T14:50:00Z'
 labels:
   - perf
 dependencies: []
+release: 0.4.1
 ---
 
 ## Description

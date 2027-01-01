@@ -4,10 +4,11 @@ title: in tui, list scrolling behavior
 status: Done
 assignee: []
 created_date: '2026-12-29T18:55:00Z'
-updated_date: '2027-01-01T14:49:00Z'
+updated_date: '2027-01-01T14:50:00Z'
 labels:
   - fix
 dependencies: []
+release: 0.4.1
 ---
 
 ## Description
